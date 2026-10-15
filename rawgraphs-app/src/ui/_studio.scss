@@ -1,0 +1,900 @@
+// Studio layout, data grid, drop targets and dialogs. Imported by ui.module.scss
+// so every class here is part of the same CSS module.
+
+// ================================================================ top bar
+.topCenter {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.chartPicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 340px;
+  padding: 6px 12px;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: 999px;
+  background: var(--ig-surface);
+  color: var(--ig-text);
+  font-size: var(--ig-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  img {
+    width: 20px;
+    height: 20px;
+  }
+  span:first-of-type {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &:hover {
+    background: var(--ig-surface-2);
+  }
+}
+.chartPickerOn {
+  border-color: var(--ig-accent);
+  background: var(--ig-accent-soft);
+}
+.undo {
+  display: inline-flex;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: var(--ig-radius-sm);
+  overflow: hidden;
+
+  button {
+    border: 0;
+    background: var(--ig-surface);
+    width: 32px;
+    height: 30px;
+    font-size: 16px;
+    cursor: pointer;
+    color: var(--ig-text);
+
+    &:hover:not(:disabled) {
+      background: var(--ig-surface-2);
+    }
+    &:disabled {
+      color: var(--ig-text-3);
+      opacity: 0.5;
+      cursor: default;
+    }
+    & + button {
+      border-left: 1px solid var(--ig-border);
+    }
+  }
+}
+.hideNarrow {
+  @media (max-width: 1100px) {
+    display: none;
+  }
+}
+.templatesBtn {
+  margin-top: var(--ig-space-3);
+  width: 100%;
+  justify-content: center;
+}
+
+// ================================================================ studio grid
+.studio {
+  --gutter: 6px;
+  display: grid;
+  height: calc(100vh - 56px);
+  grid-template-columns: var(--left) var(--gutter) minmax(0, 1fr) var(--gutter) var(--right);
+  grid-template-rows: minmax(0, 1fr) var(--gutter) var(--bottom);
+  grid-template-areas:
+    'left gl center gr right'
+    'gb gb gb gb gb'
+    'bottom bottom bottom bottom bottom';
+  background: var(--ig-border);
+
+  @media (max-width: 900px) {
+    height: auto;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    grid-template-areas: 'center' 'left' 'right' 'bottom';
+    gap: 1px;
+    .gutter {
+      display: none;
+    }
+    .paneLeft {
+      grid-template-rows: auto auto;
+    }
+    .center {
+      min-height: 60vh;
+    }
+    .paneBottom {
+      height: 70vh;
+    }
+  }
+}
+.paneLeft {
+  grid-area: left;
+  display: grid;
+  grid-template-rows: var(--cols) var(--gutter) minmax(0, 1fr);
+  min-height: 0;
+  background: var(--ig-border);
+}
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--ig-surface);
+  overflow: hidden;
+}
+.paneRight {
+  grid-area: right;
+}
+.paneBottom {
+  grid-area: bottom;
+}
+.center {
+  grid-area: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--ig-bg);
+  display: flex;
+  flex-direction: column;
+
+  .canvasArea {
+    flex: 1;
+  }
+}
+.paneHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ig-space-2);
+  min-height: 34px;
+  padding: 3px 8px 3px 12px;
+  border-bottom: 1px solid var(--ig-border);
+  background: var(--ig-surface-2);
+  flex-shrink: 0;
+}
+.paneTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ig-text-2);
+  white-space: nowrap;
+}
+.paneExtra {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ig-text-3);
+}
+.paneTools {
+  display: flex;
+  align-items: center;
+  gap: var(--ig-space-2);
+  min-width: 0;
+  overflow-x: auto;
+
+  .dataBar {
+    margin: 0;
+    flex-wrap: nowrap;
+  }
+  .dataMeta {
+    flex-wrap: nowrap;
+    font-size: var(--ig-fs-sm);
+  }
+  .select,
+  .input {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .btn {
+    padding: 3px 10px;
+  }
+}
+.paneBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--ig-space-3);
+}
+.paneHint {
+  margin: 0 0 var(--ig-space-3);
+  font-size: var(--ig-fs-sm);
+  color: var(--ig-text-3);
+}
+
+// ================================================================ gutters
+.gutter {
+  position: relative;
+  z-index: 5;
+  background: var(--ig-border);
+  touch-action: none;
+  outline: none;
+  transition: background 0.15s;
+
+  &::after {
+    content: '';
+    position: absolute;
+    border-radius: 2px;
+    background: var(--ig-border-strong);
+  }
+  &:hover,
+  &:focus-visible,
+  &.gutterActive {
+    background: var(--ig-accent);
+    &::after {
+      background: #fff;
+    }
+  }
+}
+.gutterX {
+  cursor: col-resize;
+  &::after {
+    top: 50%;
+    left: 2px;
+    width: 2px;
+    height: 28px;
+    margin-top: -14px;
+  }
+}
+.gutterY {
+  cursor: row-resize;
+  &::after {
+    left: 50%;
+    top: 2px;
+    height: 2px;
+    width: 28px;
+    margin-left: -14px;
+  }
+}
+.gutterActive {
+  z-index: 6;
+}
+.gutterLeft {
+  grid-area: gl;
+}
+.gutterRight {
+  grid-area: gr;
+}
+.gutterBottom {
+  grid-area: gb;
+  background: var(--ig-border);
+}
+
+.btnSm {
+  composes: btn;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.danger {
+  color: var(--ig-danger);
+  &:hover:not(:disabled) {
+    background: var(--ig-danger-soft) !important;
+  }
+}
+
+// ================================================================ columns pane
+.chipList {
+  list-style: none;
+  margin: 0 0 var(--ig-space-2);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.colChip {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid var(--ig-border);
+  border-left-width: 3px;
+  border-radius: var(--ig-radius-sm);
+  background: var(--ig-surface);
+  color: var(--ig-text);
+  font-size: var(--ig-fs-sm);
+  text-align: left;
+  cursor: grab;
+
+  &:hover {
+    border-color: var(--ig-border-strong);
+    background: var(--ig-surface-2);
+  }
+  &:active {
+    cursor: grabbing;
+  }
+}
+.colChipOn {
+  border-color: var(--ig-accent) !important;
+  background: var(--ig-accent-soft) !important;
+}
+.chipIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--ig-surface-2);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ig-text-2);
+}
+.chipName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.chipUsed {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ig-success);
+}
+.chipRole {
+  font-size: 11px;
+  color: var(--ig-text-3);
+}
+.chip_category {
+  border-left-color: #7a5fb8;
+}
+.chip_measure {
+  border-left-color: var(--ig-accent);
+}
+.chip_code {
+  border-left-color: #b8875f;
+}
+.chip_date {
+  border-left-color: var(--ig-success);
+}
+.chip_id,
+.chip_text,
+.chip_empty {
+  border-left-color: var(--ig-border-strong);
+}
+.chipItemOpen {
+  margin-bottom: 4px;
+}
+.colEditor {
+  margin: 4px 0 4px 10px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--ig-accent);
+  background: var(--ig-surface-2);
+  border-radius: 0 var(--ig-radius-sm) var(--ig-radius-sm) 0;
+
+  .fieldRow {
+    margin-top: 6px;
+  }
+}
+.colActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+
+  .btn {
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+}
+
+// ================================================================ variables: drop targets
+.dim {
+  border-radius: var(--ig-radius-sm);
+  transition: background 0.12s, box-shadow 0.12s;
+}
+.dimDropOk {
+  background: var(--ig-success-soft);
+  box-shadow: inset 0 0 0 1px var(--ig-success);
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.dimDropNo {
+  opacity: 0.45;
+}
+.dimDropOver {
+  box-shadow: inset 0 0 0 2px var(--ig-success);
+  background: #d3ecdf;
+}
+
+// ================================================================ fit notice
+.fit {
+  margin-bottom: var(--ig-space-3);
+  padding: 10px 12px;
+  border-radius: var(--ig-radius-sm);
+  font-size: var(--ig-fs-sm);
+  border: 1px solid transparent;
+}
+.fitOk {
+  background: var(--ig-success-soft);
+  color: var(--ig-success);
+  .fitHead {
+    font-weight: 500;
+  }
+}
+.fitWarn {
+  background: var(--ig-warning-soft);
+  border-color: #ecd8a9;
+}
+.fitBad {
+  background: var(--ig-danger-soft);
+  border-color: #f0c8c3;
+}
+.fitHead {
+  display: flex;
+  gap: 8px;
+
+  span {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+  }
+}
+.fitWarn .fitHead {
+  font-weight: 600;
+  span {
+    background: var(--ig-warning);
+  }
+}
+.fitBad .fitHead {
+  font-weight: 600;
+  span {
+    background: var(--ig-danger);
+  }
+}
+.fitOk .fitHead span {
+  background: var(--ig-success);
+}
+.fitList {
+  margin: 6px 0 0;
+  padding-left: 26px;
+  color: var(--ig-text);
+
+  li + li {
+    margin-top: 4px;
+  }
+}
+.fitActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  &:empty {
+    display: none;
+  }
+}
+
+// ================================================================ data grid
+.tablePane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+
+  > .notice {
+    margin: 6px 8px 0;
+  }
+}
+.grid {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gridBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--ig-border);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.gridErrors {
+  margin-left: auto;
+  color: var(--ig-danger);
+  font-weight: 500;
+}
+.gridScroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  font-size: 12.5px;
+}
+.gridTable {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+
+  th,
+  td {
+    padding: 0 8px;
+    border-right: 1px solid var(--ig-border);
+    border-bottom: 1px solid var(--ig-border);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 27px;
+  }
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--ig-surface-2);
+    font-weight: 600;
+    text-align: left;
+    cursor: grab;
+    user-select: none;
+
+    &:hover {
+      background: var(--ig-border);
+    }
+  }
+  td {
+    cursor: cell;
+    background: var(--ig-surface);
+  }
+}
+.gridNum {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: right !important;
+  color: var(--ig-text-3);
+  background: var(--ig-surface-2) !important;
+  cursor: pointer !important;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+th.gridNum {
+  z-index: 3;
+}
+.gridType {
+  display: inline-block;
+  min-width: 18px;
+  margin-right: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ig-text-3);
+}
+.gridN {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.gridColActive {
+  box-shadow: inset 0 -2px 0 var(--ig-accent);
+}
+td.gridColOn {
+  background: #f3f8fb;
+}
+th.gridColOn {
+  background: var(--ig-accent-soft) !important;
+  color: var(--ig-accent);
+}
+.gridRowPicked td {
+  background: var(--ig-accent-soft);
+}
+.gridBad {
+  background: var(--ig-danger-soft) !important;
+  color: var(--ig-danger);
+}
+td.gridActive {
+  box-shadow: inset 0 0 0 2px var(--ig-accent);
+}
+.gridInput {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  height: 27px;
+  padding: 0 7px;
+  border: 2px solid var(--ig-accent);
+  outline: none;
+  font: inherit;
+  background: #fff;
+}
+.gridEmpty {
+  padding: 24px;
+  color: var(--ig-text-3);
+  text-align: center;
+}
+
+// ================================================================ gallery inside the studio
+.gallery {
+  padding: var(--ig-space-4) var(--ig-space-5) var(--ig-space-5);
+}
+.galleryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ig-space-3);
+
+  .h1 {
+    margin-bottom: 4px;
+  }
+}
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+// ================================================================ dialogs
+.dialogWide {
+  width: 920px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+.dialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--ig-space-3);
+
+  .h2 {
+    margin: 0;
+  }
+}
+.tplLayout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--ig-space-4);
+
+  @media (max-width: 700px) {
+    grid-template-columns: 1fr;
+  }
+}
+.tplList {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 0 0;
+  max-height: 62vh;
+  overflow: auto;
+  border-right: 1px solid var(--ig-border);
+}
+.tplItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--ig-radius-sm);
+  background: transparent;
+  text-align: left;
+  font-size: var(--ig-fs-sm);
+  cursor: pointer;
+
+  img {
+    width: 22px;
+    height: 22px;
+  }
+  &:hover {
+    background: var(--ig-surface-2);
+  }
+}
+.tplItemOn {
+  background: var(--ig-accent-soft) !important;
+  color: var(--ig-accent);
+  font-weight: 600;
+}
+.tplMain {
+  min-width: 0;
+
+  .tableWrap {
+    margin: var(--ig-space-3) 0 0;
+    max-height: 300px;
+    border: 1px solid var(--ig-border);
+    border-radius: var(--ig-radius-sm);
+  }
+}
+.tplName {
+  margin: 0 0 4px;
+  font-size: var(--ig-fs-lg);
+}
+.tplDim {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--ig-accent);
+  white-space: nowrap;
+}
+.reshapeGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ig-space-4);
+  margin-bottom: var(--ig-space-3);
+
+  @media (max-width: 700px) {
+    grid-template-columns: 1fr;
+  }
+}
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 200px;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--ig-border);
+  border-radius: var(--ig-radius-sm);
+  font-size: var(--ig-fs-sm);
+
+  label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    cursor: pointer;
+  }
+  input {
+    accent-color: var(--ig-accent);
+  }
+}
+.checkOff {
+  color: var(--ig-text-3);
+  cursor: default !important;
+}
+.radioOn {
+  border-color: var(--ig-accent);
+  background: var(--ig-accent-soft);
+}
+.segmented .radio {
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--ig-surface);
+  text-align: left;
+
+  small {
+    color: var(--ig-text-2);
+    font-weight: 400;
+  }
+}
+.segmented .radioOn {
+  border-color: var(--ig-accent);
+  background: var(--ig-accent-soft);
+}
+.catTools {
+  display: flex;
+  gap: 6px;
+  margin: var(--ig-space-3) 0 6px;
+
+  .input {
+    flex: 1;
+  }
+}
+.catList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid var(--ig-border);
+  border-radius: var(--ig-radius-sm);
+
+  li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 48px auto;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--ig-border);
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+  .input {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+}
+.catMove {
+  display: inline-flex;
+}
+.catCount {
+  text-align: right;
+  color: var(--ig-text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.catDrop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ig-text-2);
+  cursor: pointer;
+}
+.catDropped {
+  background: var(--ig-danger-soft);
+  .input {
+    text-decoration: line-through;
+  }
+}
+.catMerged {
+  border-color: var(--ig-warning) !important;
+  background: var(--ig-warning-soft) !important;
+}
+
+// ================================================================ canvas
+.canvasFit {
+  min-height: 0;
+  justify-content: flex-start;
+}
+.canvasSheet {
+  flex-shrink: 0;
+  max-width: none;
+  padding: 12px;
+
+  svg {
+    max-width: none;
+    height: auto;
+    display: block;
+  }
+}
+.zoomBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  align-self: stretch;
+  justify-content: flex-end;
+}
+.zoomBtn {
+  border: 1px solid var(--ig-border-strong);
+  background: var(--ig-surface);
+  border-radius: var(--ig-radius-sm);
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--ig-text-2);
+}
+.zoomOn {
+  background: var(--ig-accent-soft);
+  border-color: var(--ig-accent);
+  color: var(--ig-accent);
+}
+
+// inputs never overflow narrow panes
+.fieldRow {
+  grid-template-columns: minmax(64px, 90px) minmax(0, 1fr);
+
+  > .input,
+  > .select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+.gridErrors {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+.reshapeGrid .fieldRow {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.dialog .tableWrap {
+  margin: 6px 0 0;
+  border: 1px solid var(--ig-border);
+  border-radius: var(--ig-radius-sm);
+}

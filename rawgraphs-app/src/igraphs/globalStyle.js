@@ -1,0 +1,189 @@
+// Chart-independent styling layer. It is applied to the rendered SVG after any
+// chart draws itself, so every chart (current and future) gets the same
+// customisation without touching its render code. Because the export reads the
+// SVG from the DOM, everything here also ends up in SVG/PNG/JPG exports.
+
+export const FONT_OPTIONS = [
+  { value: '', label: 'Chart default' },
+  { value: 'Inter, sans-serif', label: 'Inter' },
+  { value: 'Arial, Helvetica, sans-serif', label: 'Arial' },
+  { value: '"Helvetica Neue", Helvetica, sans-serif', label: 'Helvetica' },
+  { value: 'Georgia, serif', label: 'Georgia' },
+  { value: '"Times New Roman", Times, serif', label: 'Times New Roman' },
+  { value: '"IBM Plex Mono", Menlo, Consolas, monospace', label: 'Monospace' },
+]
+
+export const PALETTES = [
+  { id: '', label: 'Chart default', colors: [] },
+  { id: 'okabe', label: 'Okabe-Ito (colorblind safe)', colors: ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'] },
+  { id: 'tableau', label: 'Tableau 10', colors: ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'] },
+  { id: 'npg', label: 'Nature style', colors: ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F', '#8491B4', '#91D1C2', '#DC0000', '#7E6148', '#B09C85'] },
+  { id: 'dark2', label: 'Dark 2', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02', '#a6761d', '#666666'] },
+  { id: 'set2', label: 'Soft (Set 2)', colors: ['#66c2a5', '#fc8d62', '#8da0cb', '#e78ac3', '#a6d854', '#ffd92f', '#e5c494', '#b3b3b3'] },
+  { id: 'blues', label: 'Blues', colors: ['#08306b', '#2171b5', '#6baed6', '#c6dbef', '#deebf7'] },
+  { id: 'gray', label: 'Grayscale (print)', colors: ['#252525', '#636363', '#969696', '#cccccc', '#f0f0f0'] },
+]
+
+export const STYLE_PRESETS = [
+  { id: 'publication', label: 'Publication', style: { fontFamily: '"Times New Roman", Times, serif', fontScale: 100, palette: 'okabe', textColor: '#000000', padding: 10 } },
+  { id: 'presentation', label: 'Presentation', style: { fontFamily: 'Inter, sans-serif', fontScale: 140, palette: 'tableau', titleSize: 30, padding: 20 } },
+  { id: 'print', label: 'Black and white', style: { fontFamily: 'Arial, Helvetica, sans-serif', palette: 'gray', textColor: '#000000' } },
+]
+
+export const DEFAULT_STYLE = {
+  palette: '',
+  paletteReverse: false,
+  title: '',
+  subtitle: '',
+  caption: '',
+  titleSize: 22,
+  titleAlign: 'left',
+  textColor: '',
+  fontFamily: '',
+  fontScale: 100,
+  borderShow: false,
+  borderColor: '#c9ced6',
+  borderWidth: 1,
+  padding: 0,
+}
+
+const NS = 'http://www.w3.org/2000/svg'
+
+function el(name, attrs, text) {
+  const node = document.createElementNS(NS, name)
+  Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v))
+  if (text != null) node.textContent = text
+  return node
+}
+
+function readSize(svg) {
+  const vb = svg.viewBox && svg.viewBox.baseVal
+  const w = parseFloat(svg.getAttribute('width')) || (vb && vb.width) || svg.clientWidth
+  const h = parseFloat(svg.getAttribute('height')) || (vb && vb.height) || svg.clientHeight
+  return { w, h }
+}
+
+const SHAPES = 'path, rect, circle, ellipse, polygon, polyline, line'
+const MAX_CATEGORIES = 20
+
+function toHex(r, g, b) {
+  return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')
+}
+
+// Greys, black and white are structure (axes, backgrounds), not data colours.
+function isNeutral(r, g, b) {
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 510
+  const sat = max === min ? 0 : (max - min) / (255 - Math.abs(max + min - 255))
+  return sat < 0.15 || l > 0.96 || l < 0.06
+}
+
+function parseRgb(str) {
+  const m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(str || '')
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null
+}
+
+/** Maps each distinct data colour (in order of appearance) to the palette. */
+function recolor(svg, palette, reverse) {
+  const colors = reverse ? [...palette].reverse() : palette
+  const shapes = Array.from(svg.querySelectorAll(SHAPES))
+  const map = new Map()
+  const found = []
+  shapes.forEach((el) => {
+    const cs = getComputedStyle(el)
+    ;['fill', 'stroke'].forEach((prop) => {
+      const rgb = parseRgb(cs[prop])
+      if (!rgb || isNeutral(...rgb)) return
+      const key = toHex(...rgb)
+      if (!map.has(key)) map.set(key, null)
+      found.push([el, prop, key])
+    })
+  })
+  if (map.size === 0 || map.size > MAX_CATEGORIES) return // continuous scale: leave alone
+  let i = 0
+  map.forEach((_, key) => map.set(key, colors[i++ % colors.length]))
+  found.forEach(([el, prop, key]) => {
+    el.style[prop] = map.get(key)
+  })
+}
+
+const isDefault = (s) =>
+  Object.keys(DEFAULT_STYLE).every((k) => s[k] === DEFAULT_STYLE[k])
+
+/**
+ * @param {Element} container  node the chart rendered into (svg is firstChild)
+ * @param {object} style       values shaped like DEFAULT_STYLE
+ * @param {string} background  the chart's own background colour option
+ */
+export function applyGlobalStyle(container, style, background = '#FFFFFF') {
+  const svg = container && container.firstChild
+  if (!svg || svg.nodeName.toLowerCase() !== 'svg') return
+  const s = { ...DEFAULT_STYLE, ...style }
+  if (isDefault(s)) return
+
+  // 0. categorical palette
+  const pal = PALETTES.find((p) => p.id === s.palette)
+  if (pal && pal.colors.length) recolor(svg, pal.colors, s.paletteReverse)
+
+  // 1. text: font family, scale, colour (before adding our own texts)
+  const texts = Array.from(svg.querySelectorAll('text, tspan'))
+  const sizes = texts.map((t) => parseFloat(getComputedStyle(t).fontSize) || 10)
+  texts.forEach((t, i) => {
+    if (s.fontFamily) t.style.fontFamily = s.fontFamily
+    if (s.fontScale !== 100) t.style.fontSize = `${(sizes[i] * s.fontScale) / 100}px`
+    if (s.textColor) t.style.fill = s.textColor
+  })
+
+  // 2. header / footer blocks
+  const { w, h } = readSize(svg)
+  const pad = Number(s.padding) || 0
+  const family = s.fontFamily || 'Inter, sans-serif'
+  const color = s.textColor || '#1b1f27'
+  const x = s.titleAlign === 'center' ? w / 2 : s.titleAlign === 'right' ? w - 20 : 20
+  const anchor = s.titleAlign === 'center' ? 'middle' : s.titleAlign === 'right' ? 'end' : 'start'
+  const header = []
+  let y = 0
+  if (s.title) {
+    y += s.titleSize * 1.5
+    header.push(el('text', { x, y, 'text-anchor': anchor, 'font-size': s.titleSize, 'font-weight': 600, 'font-family': family, fill: color }, s.title))
+    y += 4
+  }
+  if (s.subtitle) {
+    const size = Math.max(11, s.titleSize * 0.6)
+    y += size * 1.3
+    header.push(el('text', { x, y, 'text-anchor': anchor, 'font-size': size, 'font-family': family, fill: s.textColor || '#5b6472' }, s.subtitle))
+    y += 4
+  }
+  const headerH = header.length ? y + 12 : 0
+  const footerH = s.caption ? 30 : 0
+
+  // 3. wrap existing content so it can be shifted without touching the chart
+  const inner = el('g', { transform: `translate(${pad}, ${headerH + pad})` })
+  while (svg.firstChild) inner.appendChild(svg.firstChild)
+
+  const totalW = w + pad * 2
+  const totalH = Math.round(h + headerH + footerH + pad * 2)
+  svg.setAttribute('width', totalW)
+  svg.setAttribute('height', totalH)
+  svg.setAttribute('viewBox', `0 0 ${totalW} ${totalH}`)
+
+  svg.appendChild(el('rect', { x: 0, y: 0, width: totalW, height: totalH, fill: background }))
+  svg.appendChild(inner)
+  header.forEach((n) => {
+    n.setAttribute('x', Number(n.getAttribute('x')) + pad)
+    n.setAttribute('y', Number(n.getAttribute('y')) + pad)
+    svg.appendChild(n)
+  })
+  if (s.caption) {
+    svg.appendChild(
+      el('text', { x: 20 + pad, y: totalH - pad - 10, 'font-size': 11, 'font-family': family, fill: s.textColor || '#8b93a1' }, s.caption)
+    )
+  }
+  if (s.borderShow) {
+    const bw = Number(s.borderWidth) || 1
+    svg.appendChild(
+      el('rect', { x: bw / 2, y: bw / 2, width: totalW - bw, height: totalH - bw, fill: 'none', stroke: s.borderColor, 'stroke-width': bw })
+    )
+  }
+}

@@ -1,0 +1,23 @@
+# dependencies and build output
+node_modules/
+.vite/
+build/
+rawgraphs-app/build/
+
+# original RAWGraphs git history of each folder (kept locally, not published)
+.git-upstream/
+
+# local editor/agent settings
+.claude/
+
+# real lab data stays off the public repo; only synthetic examples are shared
+samples/*
+!samples/make-sample.mjs
+!samples/muestras.xlsx
+
+.DS_Store
+Thumbs.db
+
+# copies of the real lab files used for manual testing
+rawgraphs-app/public/samples/*
+!rawgraphs-app/public/samples/muestras.xlsx

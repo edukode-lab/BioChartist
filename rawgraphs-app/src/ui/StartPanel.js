@@ -1,0 +1,419 @@
+// Home screen: load data (file, paste, examples) in one panel, and browse the
+// charts below it ("start with this one" keeps the chart for when data arrives).
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useDropzone } from 'react-dropzone'
+import S from './ui.module.scss'
+import { useLang, useT } from '../igraphs/i18n'
+import {
+  getExcelSession,
+  setExcelSession,
+  sheetToCsv,
+  subscribeExcelSession,
+} from '../igraphs/excelSession'
+import { GOALS, chartInfo } from '../igraphs/chartGuide'
+import { hasTemplate } from '../igraphs/templates'
+import { samplesList } from '../components/DataSamples/DataSamples'
+import PasteZone from './PasteZone'
+
+const EXCEL_EXT = /\.(xlsx|xlsm|xlsb|xls|ods)$/i
+const RAW_SAMPLES = [
+  'Iris flowers',
+  'Felidae classification (cats and friends)',
+  'Estimated migration flows between macro-areas from 1960 to 1970',
+  'Weather in New York, 2012-2015',
+]
+  .map((n) => samplesList.find((s) => s.name === n))
+  .filter(Boolean)
+// lab examples built from the chart templates
+const EXAMPLES = [
+  ['rawgraphs.boxplot', '🌱'],
+  ['rawgraphs.linechart', '🧫'],
+  ['rawgraphs.barchart', '🐦'],
+  ['rawgraphs.bubblechart', '🌾'],
+  ['rawgraphs.treemap', '🌿'],
+  ['rawgraphs.sankeydiagram', '🧬'],
+  ['rawgraphs.matrixplot', '🗺'],
+  ['rawgraphs.ganttchart', '📅'],
+]
+const HERO_CHARTS = [
+  ['rawgraphs.barchart', { left: '4%', top: 34, rotate: -8 }],
+  ['rawgraphs.boxplot', { left: '2%', top: 190, rotate: 6 }],
+  ['rawgraphs.linechart', { right: '4%', top: 26, rotate: 7 }],
+  ['rawgraphs.bubblechart', { right: '3%', top: 178, rotate: -5 }],
+]
+const TABS = ['file', 'paste', 'sample']
+
+const isTyping = (el) => {
+  const tag = (el && el.tagName ? el.tagName : '').toLowerCase()
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || (el && el.isContentEditable)
+}
+
+export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onExample, picked, setPicked, loadError }) {
+  const t = useT()
+  const lang = useLang()
+  const [tab, setTab] = useState('file')
+  const [pasted, setPasted] = useState('')
+  const [error, setError] = useState(null)
+  const [goal, setGoal] = useState('all')
+  const projectInput = useRef(null)
+  const panel = useRef(null)
+  const byId = useMemo(() => Object.fromEntries(charts.map((c) => [c.metadata.id, c])), [charts])
+
+  const readExcel = useCallback(
+    async (file) => {
+      const XLSX = await import('xlsx')
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true })
+      const sheets = workbook.SheetNames.map((name) => {
+        const ref = workbook.Sheets[name]['!ref']
+        const range = ref ? XLSX.utils.decode_range(ref) : null
+        return { name, rows: range ? range.e.r + 1 : 0, cols: range ? range.e.c + 1 : 0 }
+      })
+      // start on the largest sheet: it is usually the data, not a summary
+      const first = [...sheets].sort((a, b) => b.rows * b.cols - a.rows * a.cols)[0]
+      const { csv, info } = sheetToCsv(XLSX, workbook, first.name)
+      setExcelSession({ XLSX, workbook, fileName: file.name, sheets, active: first.name, headerRow: null, info })
+      dataLoader.setUserInput(csv, { type: 'upload' })
+    },
+    [dataLoader]
+  )
+
+  const onDrop = useCallback(
+    async (files) => {
+      if (!files.length) return
+      const file = files[0]
+      setError(null)
+      try {
+        if (EXCEL_EXT.test(file.name)) {
+          await readExcel(file)
+        } else {
+          setExcelSession({ fileName: file.name, sheets: [], info: null })
+          dataLoader.setUserInput(await file.text(), { type: 'upload' })
+        }
+      } catch (e) {
+        setExcelSession(null)
+        setError(e.message)
+      }
+    },
+    [dataLoader, readExcel]
+  )
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({ onDrop, maxFiles: 1, noClick: true })
+
+  // Ctrl+V anywhere on the page opens the paste preview
+  useEffect(() => {
+    const onPaste = (e) => {
+      if (isTyping(e.target)) return
+      const text = e.clipboardData && e.clipboardData.getData('text/plain')
+      if (!text || !text.trim()) return
+      e.preventDefault()
+      setTab('paste')
+      setPasted(text)
+      panel.current && panel.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [])
+
+  const usePasted = (text) => {
+    setExcelSession({ fileName: t('data.paste'), sheets: [], info: null })
+    dataLoader.setUserInput(text, { type: 'paste' })
+  }
+
+  const loadRawSample = async (sample) => {
+    const text = await (await fetch(sample.url)).text()
+    setExcelSession({ fileName: sample.name, sheets: [], info: null })
+    dataLoader.loadSample(text, sample.delimiter)
+  }
+
+  const pick = (chart) => {
+    setPicked(chart)
+    panel.current && panel.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  const entries = charts
+    .map((chart) => ({ chart, info: chartInfo(chart, lang) }))
+    .sort((a, b) => a.info.rank - b.info.rank || a.info.name.localeCompare(b.info.name, lang))
+  const goals = GOALS.filter((g) => entries.some((e) => e.info.goals.includes(g)))
+  const shown = entries.filter((e) => goal === 'all' || e.info.goals.includes(goal))
+  const pickedInfo = picked ? chartInfo(picked, lang) : null
+
+  return (
+    <div className={S.home}>
+      <section className={S.homeHero}>
+        {HERO_CHARTS.map(([id, pos]) =>
+          byId[id] ? (
+            <div
+              key={id}
+              className={S.heroFloat}
+              aria-hidden="true"
+              style={{ left: pos.left, right: pos.right, top: pos.top, transform: `rotate(${pos.rotate}deg)` }}
+            >
+              <img src={byId[id].metadata.thumbnail} alt="" />
+            </div>
+          ) : null
+        )}
+        <h1 className={S.homeTitle}>
+          {t('home.title1')} <em>{t('home.title2')}</em>
+        </h1>
+        <p className={S.homeLead}>{t('home.lead')}</p>
+      </section>
+
+      <section className={S.homePanel} ref={panel}>
+        <div className={S.homeTabs} role="tablist">
+          {TABS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              className={tab === id ? S.homeTabOn : undefined}
+              onClick={() => setTab(id)}
+            >
+              {{ file: '⇪', paste: '⎘', sample: '★' }[id]} {t('home.' + id)}
+            </button>
+          ))}
+        </div>
+
+        {picked && (
+          <div className={S.picked}>
+            <img src={picked.metadata.icon} alt="" />
+            <span>{t('home.picked', { name: pickedInfo.name })}</span>
+            <button type="button" className={S.iconBtn} onClick={() => setPicked(null)} aria-label={t('home.unpick')} title={t('home.unpick')}>
+              ✕
+            </button>
+          </div>
+        )}
+        {(error || loadError) && (
+          <div className={`${S.notice} ${S.error}`} style={{ margin: '12px 18px 0' }}>
+            {t('data.parseError', { msg: error || loadError })}
+          </div>
+        )}
+
+        <div className={S.homeBody}>
+          {tab === 'file' && (
+            <>
+              <div {...getRootProps({ className: `${S.bigDrop} ${isDragActive ? S.bigDropActive : ''}` })}>
+                <input {...getInputProps()} />
+                <div className={S.zoneInner}>
+                  <div className={S.zoneIcon} aria-hidden="true">
+                    ⤒
+                  </div>
+                  <b className={S.zoneTitle}>{isDragActive ? t('home.dropActive') : t('home.drop')}</b>
+                  <div className={S.small}>
+                    {t('home.or')}{' '}
+                    <button type="button" className={S.link} onClick={open}>
+                      {t('home.browse')}
+                    </button>{' '}
+                    ·{' '}
+                    <button type="button" className={S.link} onClick={() => projectInput.current && projectInput.current.click()}>
+                      {t('home.openProject')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <p className={S.homeHint}>{t('home.pasteAnywhere')}</p>
+              <input
+                ref={projectInput}
+                type="file"
+                accept=".igraphs,.rawgraphs,.json"
+                hidden
+                onChange={async (e) => {
+                  const file = e.target.files && e.target.files[0]
+                  if (!file) return
+                  try {
+                    onOpenProject(await file.text())
+                  } catch (err) {
+                    setError(err.message)
+                  }
+                  e.target.value = ''
+                }}
+              />
+            </>
+          )}
+
+          {tab === 'paste' && <PasteZone text={pasted} setText={setPasted} onUse={usePasted} />}
+
+          {tab === 'sample' && (
+            <>
+              <p className={S.small} style={{ marginTop: 0 }}>
+                {t('home.samplesLead')}
+              </p>
+              <div className={S.examples}>
+                {EXAMPLES.filter(([id]) => byId[id] && hasTemplate(id)).map(([id, emoji]) => (
+                  <button key={id} type="button" className={S.example} onClick={() => onExample(byId[id])}>
+                    <span className={S.exampleEmoji}>{emoji}</span>
+                    <span>
+                      <b>{t('ex.' + id.replace('rawgraphs.', ''))}</b>
+                      <small>{chartInfo(byId[id], lang).name}</small>
+                    </span>
+                    <span aria-hidden="true">›</span>
+                  </button>
+                ))}
+              </div>
+              <details className={S.moreSamples}>
+                <summary>{t('home.moreSamples')}</summary>
+                <ul className={S.list}>
+                  {RAW_SAMPLES.map((s) => (
+                    <li key={s.name}>
+                      <button type="button" className={S.listItem} onClick={() => loadRawSample(s)}>
+                        <span>{s.name}</span>
+                        <span aria-hidden="true">›</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className={S.homeSection}>
+        <h2 className={S.homeH2}>{t('chart.title')}</h2>
+        <p className={S.homeSub}>{t('home.galleryLead')}</p>
+        <div className={S.chips} role="tablist">
+          {['all', ...goals].map((g) => (
+            <button
+              key={g}
+              type="button"
+              role="tab"
+              aria-selected={goal === g}
+              className={`${S.chip} ${goal === g ? S.chipOn : ''}`}
+              onClick={() => setGoal(g)}
+            >
+              {t('goal.' + g)}
+            </button>
+          ))}
+        </div>
+        <div className={S.homeGrid}>
+          {shown.map(({ chart, info }) => {
+            const id = chart.metadata.id
+            const on = picked && picked.metadata.id === id
+            return (
+              <article key={id} className={`${S.homeCard} ${on ? S.homeCardOn : ''}`}>
+                <div className={S.homeArt}>
+                  <img src={chart.metadata.thumbnail} alt="" loading="lazy" />
+                </div>
+                <div className={S.homeCardBody}>
+                  <b>{info.name}</b>
+                  <span>{info.purpose}</span>
+                  <div className={S.homeCardActions}>
+                    <button type="button" className={`${S.btnSm} ${S.primary}`} onClick={() => pick(chart)}>
+                      {t('home.start')}
+                    </button>
+                    {hasTemplate(id) && (
+                      <button type="button" className={S.btnSm} onClick={() => onTemplate(id)}>
+                        ⤓ {t('home.template')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className={S.homeGuide}>
+        <div className={S.guideCard}>
+          <h3>
+            <span className={S.guideOk}>✓</span>
+            {t('home.do')}
+          </h3>
+          <table className={S.miniTable}>
+            <thead>
+              <tr>
+                <th>especie</th>
+                <th>localidad</th>
+                <th>fecha</th>
+                <th>abundancia</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Especie alfa</td><td>Sitio A</td><td>2024-03-01</td><td>12</td></tr>
+              <tr><td>Especie beta</td><td>Sitio A</td><td>2024-03-01</td><td>7</td></tr>
+              <tr><td>Especie alfa</td><td>Sitio B</td><td>2024-04-12</td><td>21</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div className={S.guideCard}>
+          <h3>
+            <span className={S.guideNo}>✕</span>
+            {t('home.dont')}
+          </h3>
+          <table className={S.miniTable}>
+            <thead>
+              <tr>
+                <th colSpan={2} className={S.miniBad}>Muestreo 2024</th>
+                <th>abund.</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Especie alfa</td><td>Sitio A</td><td>12</td></tr>
+              <tr><td>Especie beta</td><td /><td>7</td></tr>
+              <tr><td className={S.miniBad}>TOTAL</td><td /><td className={S.miniBad}>19</td></tr>
+            </tbody>
+          </table>
+          <p className={S.small}>{t('home.dontNote')}</p>
+        </div>
+      </section>
+
+      <footer className={S.homeFoot}>
+        <span>🔒 {t('app.privacy')}</span>
+        <span>{t('app.credits')}</span>
+      </footer>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- loaded state
+export function SourceBar({ dataLoader, onReset, summary }) {
+  const t = useT()
+  const [session, setSession] = useState(getExcelSession())
+  useEffect(() => subscribeExcelSession(setSession), [])
+
+  const load = (sheet, headerRow) => {
+    const { csv, info } = sheetToCsv(session.XLSX, session.workbook, sheet, headerRow)
+    setExcelSession({ ...session, active: sheet, headerRow, info })
+    dataLoader.setUserInput(csv, { type: 'upload' })
+  }
+  const info = session && session.info
+
+  return (
+    <div className={S.dataBar}>
+      <div className={S.dataMeta}>
+        <span className={S.fileName}>{(session && session.fileName) || t('data.paste')}</span>
+        {session && session.sheets && session.sheets.length > 1 && (
+          <label className={S.inline}>
+            {t('data.sheet')}
+            <select className={S.select} value={session.active} onChange={(e) => load(e.target.value, null)}>
+              {session.sheets.map((s) => (
+                <option key={s.name} value={s.name}>
+                  {s.name} ({s.rows}×{s.cols})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {info && (
+          <label className={S.inline}>
+            {t('data.headerRow')}
+            <input
+              className={`${S.input} ${S.num}`}
+              type="number"
+              min="1"
+              value={info.headerRow + 1}
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10)
+                if (v >= 1) load(session.active, v - 1)
+              }}
+            />
+          </label>
+        )}
+        <span className={S.muted}>{summary}</span>
+      </div>
+      <button type="button" className={S.btn} onClick={onReset}>
+        {t('data.change')}
+      </button>
+    </div>
+  )
+}

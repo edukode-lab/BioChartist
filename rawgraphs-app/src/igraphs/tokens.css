@@ -1,0 +1,43 @@
+/* iGraphs design tokens: light, clean, one accent. New components read only these. */
+:root {
+  --ig-bg: #f7f8fa;
+  --ig-surface: #ffffff;
+  --ig-surface-2: #f1f3f6;
+  --ig-border: #e3e6eb;
+  --ig-border-strong: #c9ced6;
+
+  --ig-text: #1b1f27;
+  --ig-text-2: #5b6472;
+  --ig-text-3: #8b93a1;
+
+  --ig-accent: #2a6f97;
+  --ig-accent-hover: #215a7b;
+  --ig-accent-soft: #e5f0f6;
+  --ig-success: #2f7d57;
+  --ig-success-soft: #e6f4ec;
+  --ig-warning: #9a6a12;
+  --ig-warning-soft: #fbf1dc;
+  --ig-danger: #b3372f;
+  --ig-danger-soft: #fbe9e7;
+
+  --ig-radius-sm: 6px;
+  --ig-radius: 10px;
+  --ig-space-1: 4px;
+  --ig-space-2: 8px;
+  --ig-space-3: 12px;
+  --ig-space-4: 16px;
+  --ig-space-5: 24px;
+
+  --ig-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --ig-font-mono: 'IBM Plex Mono', Menlo, Consolas, monospace;
+  --ig-fs-xs: 11px;
+  --ig-fs-sm: 13px;
+  --ig-fs-md: 14px;
+  --ig-fs-lg: 18px;
+}
+
+body {
+  background: var(--ig-bg);
+  font-family: var(--ig-font);
+  color: var(--ig-text);
+}

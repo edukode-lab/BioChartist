@@ -1,0 +1,102 @@
+// Plain-language names and help for chart variables ("dimensions"), keyed by
+// dimension id. Written for someone who is learning to read charts.
+
+const TYPE_LABEL = {
+  es: { number: 'números', string: 'texto', date: 'fechas', boolean: 'sí/no' },
+  en: { number: 'numbers', string: 'text', date: 'dates', boolean: 'yes/no' },
+}
+
+const NAMES = {
+  es: {
+    source: 'Origen', target: 'Destino', size: 'Tamaño', value: 'Valor', color: 'Color',
+    series: 'Series', group: 'Grupo', groups: 'Grupos', x: 'Eje horizontal (X)',
+    y: 'Eje vertical (Y)', xValue: 'Eje horizontal (X)', label: 'Etiqueta', name: 'Nombre',
+    bars: 'Barras', hierarchy: 'Niveles', streams: 'Flujos', steps: 'Pasos', stacks: 'Pilas',
+    lines: 'Líneas', rank: 'Posición', dimensions: 'Medidas', axes: 'Ejes', arcs: 'Arcos',
+    connectedBy: 'Unir puntos por', startDate: 'Fecha de inicio', endDate: 'Fecha de fin',
+    date: 'Fecha',
+  },
+  en: {},
+}
+
+const HELP = {
+  es: {
+    source: 'Dónde empieza cada relación. Cada fila es una relación entre dos elementos.',
+    target: 'Dónde termina cada relación. Usa una columna con el mismo tipo de nombres que el origen.',
+    size: 'Un número que define qué tan grande es cada forma. Si varias filas caen en la misma forma, se combinan.',
+    value: 'El número que se mide.',
+    color: 'Colorea las formas. Con texto, un color por grupo; con números, un degradado.',
+    series: 'Separa los datos en series, una por cada valor distinto (p. ej. una línea por especie).',
+    group: 'Agrupa las formas relacionadas.',
+    groups: 'Agrupa las formas relacionadas.',
+    x: 'Posición a lo largo del eje horizontal.',
+    y: 'Posición a lo largo del eje vertical.',
+    xValue: 'Posición a lo largo del eje horizontal.',
+    label: 'Texto que se muestra junto a cada forma.',
+    name: 'El nombre que identifica cada forma.',
+    bars: 'Se dibuja una barra por cada valor distinto de esta columna.',
+    hierarchy: 'Categorías anidadas, de la más general a la más específica (p. ej. orden, familia, género).',
+    streams: 'Se dibuja un flujo por cada valor distinto de esta columna.',
+    steps: 'Las categorías a comparar, en orden. Cada columna es un paso; elige al menos dos.',
+    stacks: 'Divide cada barra en partes apiladas.',
+    lines: 'Se dibuja una línea por cada valor distinto de esta columna.',
+    rank: 'El orden o posición de cada elemento.',
+    dimensions: 'Las columnas numéricas a comparar; cada una se convierte en un eje.',
+    axes: 'Las columnas numéricas a comparar; cada una se convierte en un eje.',
+    arcs: 'La categoría que define cada arco.',
+    connectedBy: 'Los puntos con el mismo valor aquí se unen con una línea.',
+    startDate: 'Cuándo empieza cada elemento.',
+    endDate: 'Cuándo termina cada elemento.',
+    date: 'El día de cada valor.',
+  },
+  en: {
+    source: 'Where each relationship starts. Every row is one link between two items.',
+    target: 'Where each relationship ends. Use a column with the same kind of names as the source.',
+    size: 'A number that sets how big each shape is. If several rows land on the same shape, they are combined.',
+    value: 'The number being measured.',
+    color: 'Colours the shapes. With text, one colour per group; with numbers, a gradient.',
+    series: 'Splits the data into series, one per distinct value (e.g. one line per species).',
+    group: 'Groups related shapes together.',
+    groups: 'Groups related shapes together.',
+    x: 'Position along the horizontal axis.',
+    y: 'Position along the vertical axis.',
+    xValue: 'Position along the horizontal axis.',
+    label: 'Text shown next to each shape.',
+    name: 'The name that identifies each shape.',
+    bars: 'One bar is drawn for each distinct value of this column.',
+    hierarchy: 'Nested categories, from the most general to the most specific (e.g. order, family, genus).',
+    streams: 'One stream is drawn for each distinct value of this column.',
+    steps: 'The categories to compare, in order. Each column is one step; pick at least two.',
+    stacks: 'Splits each bar into stacked parts.',
+    lines: 'One line is drawn for each distinct value of this column.',
+    rank: 'The order or position of each item.',
+    dimensions: 'The numeric columns to compare; each one becomes an axis.',
+    axes: 'The numeric columns to compare; each one becomes an axis.',
+    arcs: 'The category that defines each arc.',
+    connectedBy: 'Points with the same value here are joined by a line.',
+    startDate: 'When each item starts.',
+    endDate: 'When each item ends.',
+    date: 'The day of each value.',
+  },
+}
+
+export function dimensionName(dimension, lang) {
+  return (NAMES[lang] && NAMES[lang][dimension.id]) || dimension.name
+}
+
+export function dimensionHelp(dimension, lang) {
+  const help = HELP[lang] || HELP.en
+  return help[dimension.id] || ''
+}
+
+export function typeLabel(type, lang) {
+  return (TYPE_LABEL[lang] || TYPE_LABEL.en)[type] || type
+}
+
+export function acceptedTypes(dimension, lang) {
+  const types =
+    dimension.validTypes && dimension.validTypes.length
+      ? dimension.validTypes
+      : ['number', 'string', 'date']
+  return types.map((t) => typeLabel(t, lang))
+}

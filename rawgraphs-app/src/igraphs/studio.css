@@ -1,0 +1,7 @@
+/* Studio step: canvas on the left, inspector (chart options) on the right. */
+.ig-studio .row.flex-nowrap {
+  flex-direction: row-reverse;
+}
+.ig-studio .row.flex-nowrap > * {
+  min-width: 0;
+}

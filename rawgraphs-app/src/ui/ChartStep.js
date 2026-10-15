@@ -1,0 +1,211 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import S from './ui.module.scss'
+import { useLang, useT } from '../igraphs/i18n'
+import { GOALS, chartInfo } from '../igraphs/chartGuide'
+import { autoMapChart } from '../igraphs/autoMap'
+import { renderThumbnail } from '../igraphs/render'
+import { analyzeStructure } from '../igraphs/structure'
+import { dimensionName } from '../igraphs/dimensionHelp'
+
+const PREVIEW_ROWS = 2000
+
+// Thumbnails are drawn one at a time so the page stays responsive.
+let queue = Promise.resolve()
+function enqueue(task) {
+  queue = queue.then(
+    () =>
+      new Promise((resolve) =>
+        setTimeout(() => {
+          try {
+            task()
+          } finally {
+            resolve()
+          }
+        }, 10)
+      )
+  )
+}
+
+function ChartThumb({ chart, data, mapping, onError }) {
+  const ref = useRef(null)
+  const errorRef = useRef(onError)
+  errorRef.current = onError
+  const [state, setState] = useState('waiting')
+
+  useEffect(() => {
+    const node = ref.current
+    if (!node) return undefined
+    let alive = true
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return
+      observer.disconnect()
+      enqueue(() => {
+        if (!alive) return
+        const { error } = renderThumbnail(node, chart, data, mapping)
+        setState(error ? 'error' : 'done')
+        if (error && errorRef.current) errorRef.current(error)
+      })
+    }, { rootMargin: '200px' })
+    observer.observe(node)
+    return () => {
+      alive = false
+      observer.disconnect()
+    }
+  }, [chart, data, mapping])
+
+  return (
+    <div className={S.thumb}>
+      <div ref={ref} style={{ width: '100%', height: '100%' }} />
+      {state !== 'done' && (
+        <div className={S.thumbMsg}>
+          <img src={chart.metadata.thumbnail} alt="" />
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function ChartStep({ charts, data, profiles, onPick, onTemplate, onClose }) {
+  const t = useT()
+  const lang = useLang()
+  const [goal, setGoal] = useState('all')
+  const [failed, setFailed] = useState({})
+  const [showOthers, setShowOthers] = useState(false)
+
+  const sample = useMemo(
+    () =>
+      data.dataset.length > PREVIEW_ROWS
+        ? { ...data, dataset: data.dataset.slice(0, PREVIEW_ROWS) }
+        : data,
+    [data]
+  )
+
+  const recommended = useMemo(() => {
+    const s = analyzeStructure(data)
+    return new Set(s.suggestions.filter((x) => x.score >= 0.7).map((x) => x.chartId))
+  }, [data])
+
+  const autos = useMemo(
+    () => charts.map((chart) => ({ chart, auto: autoMapChart(chart, data, profiles) })),
+    [charts, data, profiles]
+  )
+  const entries = autos.map((e) => ({ ...e, info: chartInfo(e.chart, lang) }))
+
+  const inGoal = (e) => goal === 'all' || e.info.goals.includes(goal)
+  const drawable = (e) => e.auto.ready && !failed[e.chart.metadata.id]
+  const byRecommendation = (a, b) => {
+    const ra = recommended.has(a.chart.metadata.id) ? 0 : 1
+    const rb = recommended.has(b.chart.metadata.id) ? 0 : 1
+    return ra - rb || a.info.rank - b.info.rank
+  }
+  const good = entries.filter((e) => drawable(e) && e.auto.quality === 'good' && inGoal(e)).sort(byRecommendation)
+  const possible = entries.filter((e) => drawable(e) && e.auto.quality !== 'good' && inGoal(e)).sort(byRecommendation)
+  const others = entries.filter((e) => !drawable(e) && inGoal(e))
+  const goalsWithCharts = GOALS.filter((g) => entries.some((e) => drawable(e) && e.info.goals.includes(g)))
+
+  const card = ({ chart, auto, info }) => (
+    <button key={chart.metadata.id} type="button" className={S.chartCard} onClick={() => onPick(chart, auto.mapping)}>
+      <ChartThumb
+        chart={chart}
+        data={sample}
+        mapping={auto.mapping}
+        onError={() => setFailed((f) => ({ ...f, [chart.metadata.id]: true }))}
+      />
+      <div className={S.cardBody}>
+        <div className={S.cardName}>
+          {info.name}
+          {auto.quality === 'good' && recommended.has(chart.metadata.id) && (
+            <span className={`${S.badge} ${S.badgeRec}`}>{t('chart.recommended')}</span>
+          )}
+        </div>
+        <div className={S.cardPurpose}>{info.purpose}</div>
+      </div>
+    </button>
+  )
+
+  return (
+    <div className={S.gallery}>
+      <div className={S.galleryHead}>
+        <h1 className={S.h1}>{t('chart.title')}</h1>
+        {onClose && (
+          <button type="button" className={S.btn} onClick={onClose}>
+            ← {t('chart.back')}
+          </button>
+        )}
+      </div>
+      <p className={S.lead}>{t('chart.subtitle')}</p>
+
+      <div className={S.chips} role="tablist">
+        {['all', ...goalsWithCharts].map((g) => (
+          <button
+            key={g}
+            type="button"
+            role="tab"
+            aria-selected={goal === g}
+            className={`${S.chip} ${goal === g ? S.chipOn : ''}`}
+            onClick={() => setGoal(g)}
+          >
+            {t('goal.' + g)}
+          </button>
+        ))}
+      </div>
+
+      {good.length === 0 && <div className={`${S.notice} ${S.warn}`}>{t('chart.none')}</div>}
+      <div className={S.chartGrid}>{good.map(card)}</div>
+
+      {possible.length > 0 && (
+        <>
+          <h2 className={S.section}>{t('chart.possible')}</h2>
+          <p className={S.muted} style={{ marginTop: -6, marginBottom: 12 }}>
+            {t('chart.possibleHint')}
+          </p>
+          <div className={S.chartGrid}>{possible.map(card)}</div>
+        </>
+      )}
+
+      {data.dataset.length > PREVIEW_ROWS && (
+        <p className={S.small} style={{ marginTop: 12 }}>
+          {t('chart.sample', { n: PREVIEW_ROWS })}
+        </p>
+      )}
+
+      {others.length > 0 && (
+        <>
+          <button type="button" className={`${S.section} ${S.link}`} onClick={() => setShowOthers((v) => !v)}>
+            {showOthers ? '▾' : '▸'} {t('chart.others', { n: others.length })}
+          </button>
+          {showOthers && (
+            <div className={S.chartGrid}>
+              {others.map(({ chart, auto, info }) => (
+                <div key={chart.metadata.id} className={`${S.chartCard} ${S.chartCardOff}`}>
+                  <div className={S.thumb}>
+                    <img src={chart.metadata.thumbnail} alt="" />
+                  </div>
+                  <div className={S.cardBody}>
+                    <div className={S.cardName}>{info.name}</div>
+                    <div className={S.cardPurpose}>{info.purpose}</div>
+                    <span className={S.badgeMissing}>
+                      {failed[chart.metadata.id]
+                        ? t('chart.failed')
+                        : t('chart.missing', {
+                            dims: auto.missing.map((d) => dimensionName(d, lang)).join(', '),
+                          })}
+                    </span>
+                    <div className={S.cardActions}>
+                      <button type="button" className={S.link} onClick={() => onPick(chart, auto.mapping)}>
+                        {t('chart.tryAnyway')}
+                      </button>
+                      <button type="button" className={S.link} onClick={() => onTemplate(chart.metadata.id)}>
+                        {t('fit.template')}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

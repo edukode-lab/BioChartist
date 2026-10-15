@@ -1,0 +1,83 @@
+import React from 'react'
+import S from './ui.module.scss'
+import { useT } from '../igraphs/i18n'
+
+export default function TopBar({
+  lang,
+  setLang,
+  chartName,
+  chartIcon,
+  galleryOpen,
+  onGallery,
+  history,
+  onTemplates,
+  canExport,
+  onExport,
+  onSave,
+  onNew,
+}) {
+  const t = useT()
+  return (
+    <header className={S.topbar}>
+      <div className={S.brand}>
+        <span className={S.logo} aria-hidden="true">
+          ◐
+        </span>
+        iGraphs
+        {onNew && (
+          <button type="button" className={`${S.link} ${S.newLink}`} onClick={onNew}>
+            {t('top.new')}
+          </button>
+        )}
+      </div>
+
+      <div className={S.topCenter}>
+        {onGallery && (
+          <button
+            type="button"
+            className={`${S.chartPicker} ${galleryOpen ? S.chartPickerOn : ''}`}
+            onClick={onGallery}
+            title={t('edit.changeChart')}
+          >
+            {chartIcon && <img src={chartIcon} alt="" />}
+            <span>{chartName || t('top.pickChart')}</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+        )}
+      </div>
+
+      <div className={S.topActions}>
+        {history && (
+          <div className={S.undo} role="group" aria-label={t('top.history')}>
+            <button type="button" disabled={!history.canUndo} onClick={history.undo} title={t('top.undo') + ' (Ctrl+Z)'}>
+              ↶
+            </button>
+            <button type="button" disabled={!history.canRedo} onClick={history.redo} title={t('top.redo') + ' (Ctrl+Y)'}>
+              ↷
+            </button>
+          </div>
+        )}
+        <button type="button" className={`${S.btn} ${S.hideNarrow}`} onClick={onTemplates}>
+          {t('tpl.short')}
+        </button>
+        <div className={S.lang} role="group" aria-label="language">
+          {['es', 'en'].map((l) => (
+            <button key={l} type="button" className={l === lang ? S.langOn : ''} onClick={() => setLang(l)}>
+              {l.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        {onSave && (
+          <button type="button" className={`${S.btn} ${S.hideNarrow}`} onClick={onSave}>
+            {t('top.save')}
+          </button>
+        )}
+        {onExport && (
+          <button type="button" className={`${S.btn} ${S.primary}`} disabled={!canExport} onClick={onExport}>
+            {t('top.export')}
+          </button>
+        )}
+      </div>
+    </header>
+  )
+}
