@@ -1,7 +1,7 @@
 {
-  "name": "rawgraphs-frontend",
-  "homepage": "https://app.rawgraphs.io",
-  "version": "2.1.0",
+  "name": "igraphs",
+  "homepage": "https://github.com/etovarluque/iGraphs",
+  "version": "1.0.0",
   "private": true,
   "dependencies": {
     "@rawgraphs/rawgraphs-calendar-heatmap": "^v1.0.0-beta.8",
