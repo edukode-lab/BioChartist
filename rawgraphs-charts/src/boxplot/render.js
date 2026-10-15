@@ -7,6 +7,9 @@ Credits:
 Inspired by https://observablehq.com/@d3/box-plot
 */
 
+// iGraphs: quartiles computed in floating point show as 31.849999999999998
+const cleanNumber = (v) => (typeof v === 'number' ? Number(v.toPrecision(12)) : v)
+
 export function render(
   svgNode,
   data,
@@ -204,7 +207,7 @@ export function render(
       .attr('x', (d) => xScale(d[1].group) + barsWidth / 2 + 4)
       .attr('y', (d) => yScale(d[1].range[1]))
       .attr('dominant-baseline', 'middle')
-      .text((d) => d[1].range[1])
+      .text((d) => cleanNumber(d[1].range[1]))
 
     valuesLabels
       .append('text')
@@ -212,7 +215,7 @@ export function render(
       .attr('x', (d) => xScale(d[1].group) + barsWidth / 2 + 4)
       .attr('y', (d) => yScale(d[1].range[0]))
       .attr('dominant-baseline', 'middle')
-      .text((d) => d[1].range[0])
+      .text((d) => cleanNumber(d[1].range[0]))
 
     valuesLabels
       .append('text')
@@ -220,7 +223,7 @@ export function render(
       .attr('x', (d) => xScale(d[1].group) + barsWidth / 2 + 4)
       .attr('y', (d) => yScale(d[1].quartiles[1]))
       .attr('dominant-baseline', 'middle')
-      .text((d) => d[1].quartiles[1])
+      .text((d) => cleanNumber(d[1].quartiles[1]))
 
     valuesLabels
       .append('text')
@@ -229,7 +232,7 @@ export function render(
       .attr('y', (d) => yScale(d[1].quartiles[0]))
       .attr('dominant-baseline', 'middle')
       .attr('text-anchor', 'end')
-      .text((d) => d[1].quartiles[0])
+      .text((d) => cleanNumber(d[1].quartiles[0]))
 
     valuesLabels
       .append('text')
@@ -238,7 +241,7 @@ export function render(
       .attr('y', (d) => yScale(d[1].quartiles[2]))
       .attr('dominant-baseline', 'middle')
       .attr('text-anchor', 'end')
-      .text((d) => d[1].quartiles[2])
+      .text((d) => cleanNumber(d[1].quartiles[2]))
   }
 
   if (showLegend) {

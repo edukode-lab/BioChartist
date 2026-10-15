@@ -11,11 +11,16 @@ function JsonParser(dataString) {
 }
 
 function CsvParser(dataString, opts) {
-  //Removing white lines (useful when pasting from sheets, ecc)
+  // Removing white lines (useful when pasting from sheets, ecc). Only spaces
+  // are trimmed at the line edges: a leading or trailing tab is an empty cell
+  // (merged cells pasted from Excel) and dropping it shifts the whole row.
   const trimmedDataString = dataString
-    .trim()
-    .replace(/^(?=\n)$|^\s*|\s*$|\n\n+/gm, '')
-  
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => line.replace(/^ +| +$/g, ''))
+    .join('\n')
+
   // Use the separator the user gives me, if any
   if (opts.separator) {
     return [

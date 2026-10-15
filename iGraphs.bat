@@ -29,29 +29,28 @@ if errorlevel 1 (
 )
 
 rem ---------------------------------------------------------------- dependencies
-rem Reinstall when node_modules is missing or incomplete, or when package.json /
-rem package-lock.json changed since the last install (their hash is stored).
+rem Reinstall when something is missing, or when a package.json /
+rem package-lock.json changed since the last install (their hashes are stored).
+rem rawgraphs-core and rawgraphs-charts are linked local folders: npm does not
+rem install their own dependencies, so they get their own install first.
 set "STAMP=node_modules\.igraphs-deps"
-set "HASH="
 set "OLD="
-for /f "usebackq delims=" %%h in (`powershell -NoProfile -Command "(Get-FileHash package.json).Hash + (Get-FileHash package-lock.json).Hash"`) do set "HASH=%%h"
+call :hashDeps
 if exist "%STAMP%" set /p OLD=<"%STAMP%"
 set "NEED="
 if not exist node_modules\vite\bin\vite.js set NEED=1
 if not exist node_modules\@rawgraphs\rawgraphs-core\package.json set NEED=1
 if not exist node_modules\@rawgraphs\rawgraphs-charts\package.json set NEED=1
+if not exist ..\rawgraphs-core\node_modules set NEED=1
+if not exist ..\rawgraphs-charts\node_modules set NEED=1
 if not "%HASH%"=="%OLD%" set NEED=1
 if defined NEED (
   echo Instalando dependencias, puede tardar unos minutos...
-  call npm install --no-audit --no-fund
-  if errorlevel 1 (
-    echo.
-    echo Fallo la instalacion de dependencias. Revisa la conexion a internet e intenta de nuevo.
-    pause
-    exit /b 1
-  )
-  rem npm may have rewritten package-lock.json: store the hash after installing
-  for /f "usebackq delims=" %%h in (`powershell -NoProfile -Command "(Get-FileHash package.json).Hash + (Get-FileHash package-lock.json).Hash"`) do set "HASH=%%h"
+  call :libInstall ..\rawgraphs-core || goto :installFailed
+  call :libInstall ..\rawgraphs-charts || goto :installFailed
+  call :npmInstall . || goto :installFailed
+  rem npm may have rewritten a package-lock.json: store the hash after installing
+  call :hashDeps
   call :writeStamp
   echo Dependencias listas.
   echo.
@@ -78,9 +77,33 @@ if exist "%ProgramFiles%\nodejs\node.exe" (
 )
 exit /b 1
 
+:hashDeps
+set "HASH="
+for /f "usebackq delims=" %%h in (`powershell -NoProfile -Command "(Get-FileHash package.json,package-lock.json,..\rawgraphs-core\package.json,..\rawgraphs-core\package-lock.json,..\rawgraphs-charts\package.json,..\rawgraphs-charts\package-lock.json | ForEach-Object Hash) -join ''"`) do set "HASH=%%h"
+exit /b 0
+
 :writeStamp
 >"%STAMP%" echo %HASH%
 exit /b 0
+
+:libInstall
+rem a fresh copy only needs what the app runs; an existing install may hold a
+rem developer's build tools (rollup, babel), so it is updated in full
+if exist "%~1\node_modules" (call :npmInstall "%~1") else (call :npmInstall "%~1" "--omit=dev")
+exit /b %errorlevel%
+
+:npmInstall
+pushd "%~1"
+call npm install --no-audit --no-fund %~2
+set "RC=%errorlevel%"
+popd
+exit /b %RC%
+
+:installFailed
+echo.
+echo Fallo la instalacion de dependencias. Revisa la conexion a internet e intenta de nuevo.
+pause
+exit /b 1
 
 :noWinget
 echo.
