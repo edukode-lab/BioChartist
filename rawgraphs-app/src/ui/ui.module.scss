@@ -55,13 +55,8 @@
 .logo {
   width: 22px;
   height: 22px;
-  border-radius: 6px;
-  background: var(--ig-accent);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: 13px;
+  flex: none;
+  color: var(--ig-accent);
 }
 
 .steps {

@@ -20,9 +20,15 @@ export default function TopBar({
   return (
     <header className={S.topbar}>
       <div className={S.brand}>
-        <span className={S.logo} aria-hidden="true">
-          ◐
-        </span>
+        {/* same mark as public/favicon.svg */}
+        <svg className={S.logo} viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="14" fill="currentColor" />
+          <g transform="translate(-2.4 0)">
+            <circle cx="18.5" cy="19" r="4.5" fill="#fff" />
+            <rect x="14.5" y="27" width="8" height="22" rx="2" fill="#fff" />
+            <path d="M48.4 27.6A12.5 12.5 0 1 0 50.5 36H40.5" fill="none" stroke="#6fd6c3" strokeWidth="7.5" strokeLinejoin="round" />
+          </g>
+        </svg>
         iGraphs
         {onNew && (
           <button type="button" className={`${S.link} ${S.newLink}`} onClick={onNew}>
