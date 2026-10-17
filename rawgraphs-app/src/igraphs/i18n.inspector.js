@@ -38,6 +38,16 @@ export const es = {
   'editor.back': 'Volver al Studio',
   'editor.escHint': 'Esc para cerrar',
   'editor.isOpen': 'La figura está abierta en el Editor de figura.',
+  'color.title': 'Color',
+  'color.edit': 'Cambiar el color',
+  'color.close': 'Cerrar',
+  'color.palette': 'Paleta',
+  'color.neutral': 'Neutros',
+  'color.recent': 'Recientes',
+  'color.area': 'Saturación y brillo',
+  'color.hue': 'Tono',
+  'color.hex': 'Código hexadecimal',
+  'color.eyedropper': 'Tomar un color de la pantalla',
 }
 
 export const en = {
@@ -78,4 +88,14 @@ export const en = {
   'editor.back': 'Back to the studio',
   'editor.escHint': 'Esc to close',
   'editor.isOpen': 'The figure is open in the figure editor.',
+  'color.title': 'Colour',
+  'color.edit': 'Change the colour',
+  'color.close': 'Close',
+  'color.palette': 'Palette',
+  'color.neutral': 'Neutrals',
+  'color.recent': 'Recent',
+  'color.area': 'Saturation and brightness',
+  'color.hue': 'Hue',
+  'color.hex': 'Hex code',
+  'color.eyedropper': 'Pick a colour from the screen',
 }

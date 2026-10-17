@@ -1,5 +1,5 @@
 import React from 'react'
-import InilineColorPicker from '../../InlineColorPicker'
+import { ColorInput } from '../../Inspector/ColorPicker'
 import ChartOptionSelect from './ChartOptionSelect'
 import { Field } from '../../Inspector/controls'
 
@@ -26,12 +26,8 @@ const ChartOptionColor = ({
     )
   }
   return (
-    <Field label={label} hint={error}>
-      <InilineColorPicker
-        disabled={!isEnabled}
-        color={value}
-        onChange={onChange}
-      />
+    <Field label={label} hint={error} as="div">
+      <ColorInput value={value ?? defaultValue} onChange={onChange} title={label} disabled={!isEnabled} />
     </Field>
   )
 }

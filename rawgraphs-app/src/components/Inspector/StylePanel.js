@@ -3,6 +3,7 @@ import S from './Inspector.module.scss'
 import {
   ColorField,
   Section,
+  SegmentedField,
   SelectField,
   SliderField,
   TextField,
@@ -19,6 +20,17 @@ import { useT } from '../../igraphs/i18n'
 
 // Chart-independent styling (titles, colours, text, frame), split in sections so
 // each page of the customisation panel shows the ones that belong to it.
+
+const alignIcon = (d) => (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+    <path d={d} />
+  </svg>
+)
+const ALIGN_ICONS = {
+  left: alignIcon('M2 4h12M2 8h7M2 12h12'),
+  center: alignIcon('M2 4h12M4.5 8h7M2 12h12'),
+  right: alignIcon('M2 4h12M7 8h7M2 12h12'),
+}
 
 const setter = (setStyle) => (key) => (value) => setStyle((prev) => ({ ...prev, [key]: value }))
 
@@ -53,14 +65,14 @@ export function PresetsSection({ setStyle }) {
 export function TitlesSection({ style, setStyle }) {
   const t = useT()
   const set = setter(setStyle)
-  const align = ['left', 'center', 'right'].map((a) => ({ value: a, label: t('style.' + a) }))
+  const align = ['left', 'center', 'right'].map((a) => ({ value: a, title: t('style.' + a), label: ALIGN_ICONS[a] }))
   return (
     <Section title={t('style.titles')}>
       <TextField label={t('style.titleLabel')} value={style.title} onChange={set('title')} placeholder={t('style.titlePh')} />
       <TextField label={t('style.subtitle')} value={style.subtitle} onChange={set('subtitle')} placeholder={t('style.optional')} />
       <TextField label={t('style.caption')} value={style.caption} onChange={set('caption')} placeholder={t('style.captionPh')} />
       <SliderField label={t('style.titleSize')} value={style.titleSize} onChange={set('titleSize')} min={12} max={48} unit=" px" />
-      <SelectField label={t('style.align')} value={style.titleAlign} onChange={set('titleAlign')} options={align} />
+      <SegmentedField label={t('style.align')} value={style.titleAlign} onChange={set('titleAlign')} options={align} />
     </Section>
   )
 }

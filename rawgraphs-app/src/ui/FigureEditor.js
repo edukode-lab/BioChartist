@@ -14,7 +14,7 @@ export default function FigureEditor({ chartName, canvas, inspector, onClose, on
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape' && !blocked.current) onClose()
+      if (e.key === 'Escape' && !e.defaultPrevented && !blocked.current) onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
