@@ -16,8 +16,8 @@ import {
 } from '../igraphs/inspectorCategories'
 import { getOptionsConfig } from '@rawgraphs/rawgraphs-core'
 import { Section } from '../components/Inspector/controls'
+import ColorsPage from '../components/Inspector/ColorsPage'
 import {
-  ColorsSection,
   FrameSection,
   PresetsSection,
   TextSection,
@@ -182,7 +182,6 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
   )
   const has = (c) => byCategory[c] && byCategory[c].length > 0
   const chartGroups = new Set((byCategory.chart || []).map((id) => config[id].group)).size
-  const categories = rendered && rendered.palette ? rendered.palette.categories : undefined
 
   const pages = {
     themes: (
@@ -199,7 +198,12 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
     ),
     colors: (
       <>
-        <ColorsSection style={style} setStyle={setStyle} categories={categories} />
+        <ColorsPage
+          style={style}
+          setStyle={setStyle}
+          palette={rendered ? rendered.palette : null}
+          colors={rendered ? rendered.colors : null}
+        />
         {has('colors') && <Section>{options('colors')}</Section>}
       </>
     ),

@@ -138,3 +138,57 @@ describe('applyGlobalStyle', () => {
     expect(t.style.fontFamily).toContain('Georgia')
   })
 })
+
+describe('colours by category', () => {
+  // the chart drew Control in blue, N in orange, P in grey (a category may be grey)
+  const info = {
+    field: 'treatment',
+    items: [
+      { name: 'Control', color: '#1f77b4' },
+      { name: 'N', color: 'rgb(255, 127, 14)' },
+      { name: 'P', color: '#7f7f7f' },
+    ],
+  }
+  const drawn = () => chart(['rgb(31, 119, 180)', 'rgb(255, 127, 14)', 'rgb(127, 127, 127)', 'rgb(31, 119, 180)'])
+  const okabeHex = okabe.map((c) => toRgb(c.toLowerCase()))
+
+  it('gives the palette to categories in the chart order, greys included', () => {
+    const { container, svg } = drawn()
+    const { palette } = applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' }, {}, info)
+    expect(fills(svg).map(toRgb)).toEqual([okabeHex[0], okabeHex[1], okabeHex[2], okabeHex[0]])
+    expect(palette.items.map((i) => i.name)).toEqual(['Control', 'N', 'P'])
+    expect(palette.items[2].default).toBe('#7f7f7f')
+  })
+
+  it('a colour chosen for one category wins over the palette', () => {
+    const { container, svg } = drawn()
+    const style = { ...DEFAULT_STYLE, palette: 'okabe', colorsByCategory: { Control: '#999999' } }
+    const { palette } = applyGlobalStyle(container, style, {}, info)
+    expect(fills(svg).map(toRgb)).toEqual(['rgb(153, 153, 153)', okabeHex[1], okabeHex[2], 'rgb(153, 153, 153)'])
+    expect(palette.items[0]).toMatchObject({ name: 'Control', color: '#999999', custom: true })
+  })
+
+  it('works with the chart palette too: only the chosen category changes', () => {
+    const { container, svg } = drawn()
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, colorsByCategory: { N: '#000000' } }, {}, info)
+    expect(fills(svg).map(toRgb)).toEqual(['rgb(31, 119, 180)', 'rgb(0, 0, 0)', 'rgb(127, 127, 127)', 'rgb(31, 119, 180)'])
+  })
+
+  it('leaves derived shades that are no category as they are', () => {
+    const { container, svg } = chart(['rgb(31, 119, 180)', 'rgb(200, 30, 90)'])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' }, {}, info)
+    expect(fills(svg).map(toRgb)[1]).toBe('rgb(200, 30, 90)')
+  })
+
+  it('sets the fill opacity of data shapes only', () => {
+    const { container, svg } = drawn()
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, fillOpacity: 60 }, {}, info)
+    Array.from(svg.querySelectorAll('rect[data-i]')).forEach((r) => expect(r.style.fillOpacity).toBe('0.6'))
+    expect(svg.querySelector('line').style.fillOpacity).toBe('')
+  })
+
+  it('an empty choice list counts as default', () => {
+    const { container } = drawn()
+    expect(applyGlobalStyle(container, { ...DEFAULT_STYLE, colorsByCategory: {} }, {}, info)).toEqual({ palette: null })
+  })
+})

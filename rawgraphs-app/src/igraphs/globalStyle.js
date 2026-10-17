@@ -3,7 +3,7 @@
 // customisation without touching its render code. Because the export reads the
 // SVG from the DOM, everything here also ends up in SVG/PNG/JPG exports.
 
-import { interpolateSpectral, interpolateTurbo, quantize, rgb, schemeCategory10 } from 'd3'
+import { color as d3color, interpolateSpectral, interpolateTurbo, quantize, rgb, schemeCategory10 } from 'd3'
 
 export const FONT_OPTIONS = [
   { value: '', label: '' },
@@ -15,21 +15,25 @@ export const FONT_OPTIONS = [
   { value: '"IBM Plex Mono", Menlo, Consolas, monospace', label: 'Monospace', mono: true },
 ]
 
-// names shown to the user are in i18n: palette.<id> and preset.<id>
+// names shown to the user are in i18n: palette.<id> and preset.<id>.
+// group: how the panel lists them (safe = distinguishable with colour blindness)
+export const PALETTE_GROUPS = ['safe', 'journals', 'general', 'sequential']
 export const PALETTES = [
   { id: '', colors: [] },
-  { id: 'categorical', colors: [...schemeCategory10] },
-  // these two are continuous ramps: they are sampled once per category
-  { id: 'spectral', colors: [], interpolate: interpolateSpectral },
-  { id: 'turbo', colors: [], interpolate: interpolateTurbo },
-  { id: 'okabe', colors: ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'] },
-  { id: 'tableau', colors: ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'] },
-  { id: 'npg', colors: ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F', '#8491B4', '#91D1C2', '#DC0000', '#7E6148', '#B09C85'] },
-  { id: 'dark2', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02', '#a6761d', '#666666'] },
-  { id: 'set2', colors: ['#66c2a5', '#fc8d62', '#8da0cb', '#e78ac3', '#a6d854', '#ffd92f', '#e5c494', '#b3b3b3'] },
-  { id: 'tableau20', colors: ['#4e79a7', '#a0cbe8', '#f28e2b', '#ffbe7d', '#59a14f', '#8cd17d', '#b6992d', '#f1ce63', '#499894', '#86bcb6', '#e15759', '#ff9d9a', '#79706e', '#bab0ac', '#d37295', '#fabfd2', '#b07aa1', '#d4a6c8', '#9d7660', '#d7b5a6'] },
-  { id: 'blues', colors: ['#08306b', '#2171b5', '#6baed6', '#c6dbef', '#deebf7'] },
-  { id: 'gray', colors: ['#252525', '#636363', '#969696', '#cccccc', '#f0f0f0'] },
+  { id: 'okabe', group: 'safe', colors: ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'] },
+  // Paul Tol "bright", designed to stay distinct with colour blindness
+  { id: 'tolBright', group: 'safe', colors: ['#4477AA', '#EE6677', '#228833', '#CCBB44', '#66CCEE', '#AA3377', '#BBBBBB'] },
+  { id: 'npg', group: 'journals', colors: ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F', '#8491B4', '#91D1C2', '#DC0000', '#7E6148', '#B09C85'] },
+  { id: 'categorical', group: 'general', colors: [...schemeCategory10] },
+  { id: 'tableau', group: 'general', colors: ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'] },
+  { id: 'tableau20', group: 'general', colors: ['#4e79a7', '#a0cbe8', '#f28e2b', '#ffbe7d', '#59a14f', '#8cd17d', '#b6992d', '#f1ce63', '#499894', '#86bcb6', '#e15759', '#ff9d9a', '#79706e', '#bab0ac', '#d37295', '#fabfd2', '#b07aa1', '#d4a6c8', '#9d7660', '#d7b5a6'] },
+  { id: 'dark2', group: 'general', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02', '#a6761d', '#666666'] },
+  { id: 'set2', group: 'general', colors: ['#66c2a5', '#fc8d62', '#8da0cb', '#e78ac3', '#a6d854', '#ffd92f', '#e5c494', '#b3b3b3'] },
+  { id: 'blues', group: 'sequential', colors: ['#08306b', '#2171b5', '#6baed6', '#c6dbef', '#deebf7'] },
+  { id: 'gray', group: 'sequential', colors: ['#252525', '#636363', '#969696', '#cccccc', '#f0f0f0'] },
+  // continuous ramps: sampled once per category
+  { id: 'spectral', group: 'sequential', colors: [], interpolate: interpolateSpectral },
+  { id: 'turbo', group: 'sequential', colors: [], interpolate: interpolateTurbo },
 ]
 
 /** Colours a palette gives to n categories (ramps are sampled, fixed ones are as they are). */
@@ -48,7 +52,9 @@ export const STYLE_PRESETS = [
 export const DEFAULT_STYLE = {
   palette: '',
   paletteReverse: false,
-  customColors: null, // user-edited list that replaces the palette's colours
+  customColors: null, // older projects: edited list that replaces the palette's colours
+  colorsByCategory: null, // { category name: '#rrggbb' } chosen one by one
+  fillOpacity: 100, // % opacity of the data shapes' fill
   title: '',
   subtitle: '',
   caption: '',
@@ -135,11 +141,26 @@ function parseRgb(str) {
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null
 }
 
+/** Any CSS colour → '#rrggbb' (null if it is not one). */
+export function cssToHex(c) {
+  const parsed = c && d3color(c)
+  return parsed ? parsed.formatHex() : null
+}
+
 /**
- * Maps each distinct data colour (in order of appearance) to the palette.
- * @returns {{status: 'ok'|'extended'|'continuous'|'none', categories: number, colors: number}}
+ * Recolours the data shapes. With the chart's categories (colorInfo.items:
+ * name + the colour the chart gave it) each category keeps its colour by
+ * name; without them, each distinct data colour is mapped in order of
+ * appearance, as before.
+ * @returns {{status: 'ok'|'extended'|'continuous'|'none', categories: number, colors: number, items: object[]}}
  */
-function recolor(svg, getColors, reverse) {
+function recolor(svg, s, pal, colorInfo) {
+  const items = (colorInfo && colorInfo.items) || []
+  const byDefault = new Map()
+  items.forEach((it, i) => {
+    const hex = cssToHex(it.color)
+    if (hex && !byDefault.has(hex)) byDefault.set(hex, i)
+  })
   const shapes = Array.from(svg.querySelectorAll(SHAPES))
   const map = new Map()
   const found = []
@@ -147,24 +168,43 @@ function recolor(svg, getColors, reverse) {
     const cs = getComputedStyle(el)
     ;['fill', 'stroke'].forEach((prop) => {
       const rgb = parseRgb(cs[prop])
-      if (!rgb || isNeutral(...rgb)) return
+      if (!rgb) return
       const key = toHex(...rgb)
+      // a category may legitimately be grey; other greys are axes and backgrounds
+      if (!byDefault.has(key) && isNeutral(...rgb)) return
       if (!map.has(key)) map.set(key, null)
       found.push([el, prop, key])
     })
   })
-  const base = getColors(map.size)
-  const colors = reverse ? [...base].reverse() : base
-  const result = { categories: map.size, colors: colors.length }
-  if (map.size === 0) return { ...result, status: 'none' }
-  if (map.size > MAX_CATEGORIES) return { ...result, status: 'continuous' } // a gradient: leave alone
-  // more categories than colours: derive extra shades so none repeats
-  const extended = map.size > colors.length
-  const used = extended ? extendPalette(colors, map.size) : colors
-  let i = 0
-  map.forEach((_, key) => map.set(key, used[i++]))
+
+  const custom = s.customColors && s.customColors.length ? s.customColors : null
+  const n = Math.max(items.length, map.size)
+  let base = pal && pal.id ? custom || paletteColors(pal, Math.max(1, items.length || map.size)) : []
+  if (s.paletteReverse) base = [...base].reverse()
+  const extended = base.length > 0 && n > base.length
+  const colors = extended ? extendPalette(base, n) : base
+  const overrides = s.colorsByCategory || {}
+  const finals = items.map((it, i) => overrides[it.name] || colors[i] || cssToHex(it.color))
+  const result = {
+    categories: items.length || map.size,
+    colors: base.length,
+    items: items.map((it, i) => ({ name: it.name, color: finals[i], default: cssToHex(it.color), custom: !!overrides[it.name] })),
+  }
+  if (!items.length && map.size > MAX_CATEGORIES) return { ...result, status: 'continuous' } // a gradient: leave alone
+  if (map.size === 0) return { ...result, status: items.length ? 'ok' : 'none' }
+
+  const target = new Map()
+  let next = 0
+  map.forEach((_, key) => {
+    if (byDefault.has(key)) target.set(key, finals[byDefault.get(key)])
+    // without categories every data colour follows the palette in order;
+    // with them, a colour that is no category (a derived shade) stays as it is
+    else if (!items.length && colors.length) target.set(key, colors[next++])
+  })
+  const opacity = Number(s.fillOpacity)
   found.forEach(([el, prop, key]) => {
-    el.style[prop] = map.get(key)
+    if (target.has(key)) el.style[prop] = target.get(key)
+    if (prop === 'fill' && opacity < 100) el.style.fillOpacity = String(opacity / 100)
   })
   return { ...result, status: extended ? 'extended' : 'ok' }
 }
@@ -173,30 +213,29 @@ function recolor(svg, getColors, reverse) {
 const hasContinuousScale = (options) =>
   Object.values(options || {}).some((v) => v && typeof v === 'object' && v.scaleType && v.scaleType !== 'ordinal')
 
-const isDefault = (s) =>
-  Object.keys(DEFAULT_STYLE).every((k) => s[k] === DEFAULT_STYLE[k])
+const same = (a, b) => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+const isDefault = (s) => Object.keys(DEFAULT_STYLE).every((k) => same(s[k], DEFAULT_STYLE[k]))
+const hasOverrides = (s) => !!s.colorsByCategory && Object.keys(s.colorsByCategory).length > 0
 
 /**
  * @param {Element} container  node the chart rendered into (svg is firstChild)
  * @param {object} style       values shaped like DEFAULT_STYLE
  * @param {object} options     the chart's visual options (background, colour scale)
+ * @param {object} colorInfo   the chart's categories and their colours (see render.js)
  * @returns {{palette: object|null}} what happened to the palette, if one was chosen
  */
-export function applyGlobalStyle(container, style, options = {}) {
+export function applyGlobalStyle(container, style, options = {}, colorInfo = null) {
   const background = options.background || '#FFFFFF'
   const svg = container && container.firstChild
   if (!svg || svg.nodeName.toLowerCase() !== 'svg') return { palette: null }
   const s = { ...DEFAULT_STYLE, ...style }
   if (isDefault(s)) return { palette: null }
 
-  // 0. categorical palette
+  // 0. colours: palette, colours chosen per category, fill opacity
   const pal = PALETTES.find((p) => p.id === s.palette)
   let palette = null
-  if (pal && pal.id) {
-    const custom = s.customColors && s.customColors.length ? s.customColors : null
-    palette = hasContinuousScale(options)
-      ? { status: 'continuous', colors: 0 }
-      : recolor(svg, (n) => custom || paletteColors(pal, n), s.paletteReverse)
+  if ((pal && pal.id) || hasOverrides(s) || Number(s.fillOpacity) < 100) {
+    palette = hasContinuousScale(options) ? { status: 'continuous', colors: 0, categories: 0, items: [] } : recolor(svg, s, pal, colorInfo)
   }
 
   // 1. text: font family, scale, colour (before adding our own texts)

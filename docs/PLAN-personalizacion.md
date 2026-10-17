@@ -16,7 +16,7 @@ Cada fase es uno o varios commits y termina con la etiqueta `fase-N`.
 | 2 | Esqueleto por categorías (mover lo existente, sin funciones nuevas) | hecha |
 | 3 | Editor de figura básico (pantalla completa, zoom, Esc) | hecha |
 | 4 | Controles base: interruptor, segmentado, selector de color | hecha |
-| 5 | Colores: paletas visuales, categoría → color con nombres, control en gris, opacidad | |
+| 5 | Colores: paletas visuales agrupadas, categoría → color con nombres (p. ej. control en gris), opacidad | hecha |
 | 6 | Tamaño: tarjetas, candado de proporción, unidades, márgenes en diagrama | |
 | 7 | Gráfico y Formas: controles modernos, opciones traducidas, buscador | |
 | 8 | Textos y datos: renombrar/ordenar categorías, títulos de eje, cursiva y superíndices, letra de panel | |

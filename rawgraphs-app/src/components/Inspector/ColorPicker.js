@@ -202,7 +202,7 @@ export function ColorPopover({ anchor, value, onChange, onClose, title, palette,
 }
 
 /** The swatch button of a colour field; empty value = automatic. */
-export function ColorInput({ value, onChange, title, palette, paletteName, emptyLabel, disabled }) {
+export function ColorInput({ value, onChange, title, palette, paletteName, emptyLabel, disabled, compact }) {
   const t = useT()
   const [open, setOpen] = useState(false)
   const btn = useRef(null)
@@ -212,15 +212,15 @@ export function ColorInput({ value, onChange, title, palette, paletteName, empty
       <button
         ref={btn}
         type="button"
-        className={S.colorBtn}
+        className={`${S.colorBtn} ${compact ? S.colorBtnCompact : ''}`}
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={t('color.edit')}
+        title={compact && title ? `${title} · ${(value || '').toUpperCase()}` : t('color.edit')}
         onClick={() => setOpen((o) => !o)}
       >
         <span className={`${S.colorChip} ${value ? '' : S.colorChipEmpty}`} style={value ? { background: value } : undefined} />
-        <span className={S.colorHex}>{value ? value.toUpperCase() : emptyLabel || t('style.auto')}</span>
+        {!compact && <span className={S.colorHex}>{value ? value.toUpperCase() : emptyLabel || t('style.auto')}</span>}
       </button>
       {open && (
         <ColorPopover

@@ -10,6 +10,30 @@ export function defaultVisualOptions(chart, mapping) {
   return getDefaultOptionsValues(getOptionsConfig(chart.visualOptions), mapping)
 }
 
+/**
+ * The chart's categories and the colour it gives each one, read from its own
+ * (already resolved) colour scale. Only plain category scales count: a
+ * gradient over numbers or dates, or a repeated scale, gives null.
+ * @returns {{field: string|null, items: {name: string, color: string}[]}|null}
+ */
+export function colorCategories(viz, mappedData, mapping) {
+  try {
+    const { optionsConfig, optionsValues } = viz._getOptions(mappedData)
+    const id = Object.keys(optionsConfig).find((k) => optionsConfig[k].type === 'colorScale' && !optionsConfig[k].repeatFor)
+    const scale = id && optionsValues[id]
+    // d3 ordinal scales have no ticks() or interpolator()
+    if (!scale || typeof scale.domain !== 'function' || scale.ticks || scale.interpolator) return null
+    const domain = scale.domain()
+    if (!domain.length) return null
+    const def = optionsConfig[id]
+    const value = def.dimension && mapping[def.dimension] && mapping[def.dimension].value
+    const field = Array.isArray(value) ? value.join(', ') : value || null
+    return { field, items: domain.map((d) => ({ name: String(d), color: scale(d) })) }
+  } catch (e) {
+    return null
+  }
+}
+
 function clear(node) {
   while (node.firstChild) node.removeChild(node.firstChild)
 }
@@ -40,11 +64,12 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style }
     })
     const mappedData = viz._getVizData()
     const rawViz = viz.renderToDOM(node, mappedData)
-    const styled = style ? applyGlobalStyle(node, style, options) : { palette: null }
-    return { rawViz, mappedData, error: null, palette: styled.palette }
+    const colors = colorCategories(viz, mappedData, mapping)
+    const styled = style ? applyGlobalStyle(node, style, options, colors) : { palette: null }
+    return { rawViz, mappedData, error: null, palette: styled.palette, colors }
   } catch (e) {
     clear(node)
-    return { rawViz: null, mappedData: null, error: e.message || String(e), palette: null }
+    return { rawViz: null, mappedData: null, error: e.message || String(e), palette: null, colors: null }
   }
 }
 

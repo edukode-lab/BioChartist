@@ -12,11 +12,10 @@ import {
 import {
   DEFAULT_STYLE,
   FONT_OPTIONS,
-  PALETTES,
-  paletteColors,
   STYLE_PRESETS,
 } from '../../igraphs/globalStyle'
 import { useT } from '../../igraphs/i18n'
+import ColorsPage from './ColorsPage'
 
 // Chart-independent styling (titles, colours, text, frame), split in sections so
 // each page of the customisation panel shows the ones that belong to it.
@@ -77,49 +76,6 @@ export function TitlesSection({ style, setStyle }) {
   )
 }
 
-export function ColorsSection({ style, setStyle, categories }) {
-  const t = useT()
-  const set = setter(setStyle)
-  const palettes = PALETTES.map((p) => ({
-    value: p.id,
-    label: p.id ? t('palette.' + p.id) : t('style.default'),
-  }))
-  const pal = PALETTES.find((p) => p.id === style.palette)
-  const custom = style.customColors && style.customColors.length ? style.customColors : null
-  const base = custom || paletteColors(pal, categories || 8)
-  const shown = style.paletteReverse ? [...base].reverse() : base
-  // editing a swatch freezes what is on screen as a custom list
-  const editColor = (i, value) =>
-    setStyle((prev) => ({ ...prev, customColors: shown.map((c, j) => (j === i ? value : c)), paletteReverse: false }))
-  return (
-    <Section>
-      <SelectField label={t('style.palette')} value={style.palette} onChange={(v) => setStyle((prev) => ({ ...prev, palette: v, customColors: null }))} options={palettes} />
-      {style.palette && (
-        <>
-          <div className={S.swatches}>
-            {shown.map((c, i) => (
-              <input
-                key={i}
-                type="color"
-                className={S.swatch}
-                value={c.length === 7 ? c : '#000000'}
-                title={t('style.editColor')}
-                onChange={(e) => editColor(i, e.target.value)}
-              />
-            ))}
-          </div>
-          {custom && (
-            <button type="button" className={S.link} onClick={() => setStyle((prev) => ({ ...prev, customColors: null }))}>
-              {t('style.resetColors')}
-            </button>
-          )}
-          <ToggleField label={t('style.reverse')} value={style.paletteReverse} onChange={set('paletteReverse')} />
-        </>
-      )}
-    </Section>
-  )
-}
-
 export function TextSection({ style, setStyle }) {
   const t = useT()
   const set = setter(setStyle)
@@ -162,12 +118,12 @@ export function FrameSection({ style, setStyle }) {
 }
 
 /** All the sections in one column (used where there is no category rail). */
-export default function StylePanel({ style, setStyle, categories }) {
+export default function StylePanel({ style, setStyle }) {
   return (
     <div className={S.panel}>
       <PresetsSection setStyle={setStyle} />
       <TitlesSection style={style} setStyle={setStyle} />
-      <ColorsSection style={style} setStyle={setStyle} categories={categories} />
+      <ColorsPage style={style} setStyle={setStyle} />
       <TextSection style={style} setStyle={setStyle} />
       <FrameSection style={style} setStyle={setStyle} />
     </div>

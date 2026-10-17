@@ -1,0 +1,165 @@
+// Colours page: palette list and category list. Imported by Inspector.module.scss.
+
+.palList {
+  border: 1px solid var(--ig-border);
+  border-radius: var(--ig-radius-sm);
+  overflow: hidden;
+}
+.palRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-top: 1px solid var(--ig-border);
+  background: var(--ig-surface);
+  color: var(--ig-text);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+
+  &:first-child {
+    border-top: 0;
+  }
+  &:hover {
+    background: var(--ig-surface-2);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ig-accent);
+    outline-offset: -2px;
+  }
+}
+.palOn,
+.palOn:hover {
+  background: var(--ig-accent-soft);
+  box-shadow: inset 3px 0 0 var(--ig-accent);
+  font-weight: 600;
+}
+.palName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palHead {
+  padding: 4px 10px;
+  border-top: 1px solid var(--ig-border);
+  background: var(--ig-surface-2);
+  color: var(--ig-text-3);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.palMore {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-top: 1px solid var(--ig-border);
+  background: var(--ig-surface);
+  color: var(--ig-accent);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.strip {
+  display: flex;
+  height: 14px;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+
+  i {
+    flex: 1;
+  }
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--ig-border);
+  border-radius: 5px;
+  background: var(--ig-surface);
+  color: var(--ig-text-2);
+  cursor: pointer;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+  &:hover:not(:disabled) {
+    border-color: var(--ig-accent);
+    color: var(--ig-accent);
+  }
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+.iconBtnOn {
+  border-color: var(--ig-accent);
+  background: var(--ig-accent-soft);
+  color: var(--ig-accent);
+}
+
+.note {
+  margin: var(--ig-space-2) 0 0;
+  color: var(--ig-text-3);
+  font-size: var(--ig-fs-xs);
+  line-height: 1.4;
+}
+
+.catList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.catRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+  margin: 0 -4px;
+  border-radius: 5px;
+
+  &:hover {
+    background: var(--ig-surface-2);
+  }
+}
+.catName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.catHex {
+  font-family: var(--ig-font-mono);
+  font-size: 11px;
+  color: var(--ig-text-3);
+}
+.catReset {
+  flex: none;
+  width: 20px;
+  border: 0;
+  background: transparent;
+  color: var(--ig-accent);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.colorBtnCompact {
+  padding: 2px;
+
+  .colorChip {
+    width: 22px;
+    height: 22px;
+  }
+}

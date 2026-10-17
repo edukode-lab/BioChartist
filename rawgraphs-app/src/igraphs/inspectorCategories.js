@@ -51,7 +51,7 @@ export function optionCategory(id, def = {}) {
 
 /** Style keys (see DEFAULT_STYLE) edited on each page. */
 export const STYLE_KEYS = {
-  colors: ['palette', 'paletteReverse', 'customColors'],
+  colors: ['palette', 'paletteReverse', 'customColors', 'colorsByCategory', 'fillOpacity'],
   text: ['title', 'subtitle', 'caption', 'titleSize', 'titleAlign', 'textColor', 'fontFamily', 'fontScale'],
   size: ['padding', 'borderShow', 'borderColor', 'borderWidth'],
 }
