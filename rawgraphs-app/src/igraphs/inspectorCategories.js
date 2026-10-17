@@ -21,6 +21,10 @@ const BY_ID = {
   showLegend: 'legend',
   legendWidth: 'legend',
   yOrigin: 'axes',
+  yLog: 'axes',
+  yManual: 'axes',
+  yMin: 'axes',
+  yMax: 'axes',
   xOrigin: 'axes',
   showYAxis: 'axes',
   xAxisPosition: 'axes',
@@ -30,7 +34,7 @@ const BY_ID = {
 const MARKS = new Set([
   'dotsDiameter', 'maxDiameter', 'minDiameter', 'diameter', 'barsWidth', 'barsPadding', 'barPadding',
   'showStroke', 'strokeWidth', 'strokeOpacity', 'fillOpacity', 'linksOpacity', 'linkOpacity',
-  'groupOpacity', 'groupStrokeWidth', 'showPoints', 'showDots', 'nodesWidth', 'nodeSize',
+  'groupOpacity', 'groupStrokeWidth', 'showPoints', 'pointsJitter', 'showDots', 'nodesWidth', 'nodeSize',
   'showHeads', 'headRadius', 'ringWidth', 'arcTichkness', 'rounding', 'innerDiameter', 'chordOpacity',
 ])
 

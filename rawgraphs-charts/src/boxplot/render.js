@@ -32,6 +32,12 @@ export function render(
     iqrMultiplier, // to compute otuliers
     dotsDiameter,
     yOrigin,
+    showPoints,
+    pointsJitter,
+    yLog,
+    yManual,
+    yMin,
+    yMax,
     //legend
     showLegend,
     legendWidth,
@@ -68,11 +74,23 @@ export function render(
     .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
     .attr('id', 'viz')
 
-  const yDomain = yOrigin
-    ? [0, d3.max(data, (d) => d.value)]
-    : d3.extent(data, (d) => d.value)
+  const yScale = boxplotYScale(data, { yOrigin, yLog, yManual, yMin, yMax }).range([
+    chartHeight,
+    0,
+  ])
+  const yAxis = d3.axisLeft(yScale)
+  if (yScale.base) yAxis.ticks(6, '~g')
 
-  const yScale = d3.scaleLinear().domain(yDomain).nice().range([chartHeight, 0])
+  // iGraphs: marks outside a manual range are cut at the plot edges
+  const clipId = 'ig-box-clip-' + Math.random().toString(36).slice(2, 8)
+  svg
+    .append('clipPath')
+    .attr('id', clipId)
+    .append('rect')
+    .attr('x', -margin.left)
+    .attr('y', 0)
+    .attr('width', chartWidth + margin.left + margin.right)
+    .attr('height', chartHeight)
 
   const groupsDomain = [...new Set(data.map((d) => d.group))]
 
@@ -112,7 +130,7 @@ export function render(
   svg
     .append('g')
     .attr('id', 'y axis')
-    .call(d3.axisLeft(yScale))
+    .call(yAxis)
     .append('text')
     .styles(styles.axisLabel)
     .attr('x', 4)
@@ -131,6 +149,7 @@ export function render(
   const boxplots = svg
     .append('g')
     .attr('id', 'boxplots')
+    .attr('clip-path', yManual ? `url(#${clipId})` : null)
     .selectAll('g')
     .data(nestedData)
     .join('g')
@@ -192,6 +211,25 @@ export function render(
     .attr('cy', (d) => yScale(d.value))
     .attr('fill', background)
     .attr('stroke', (d) => colorScale(d.color))
+
+  // iGraphs: every measurement, spread sideways so equal values stay visible
+  if (showPoints) {
+    const spread = barsWidth * Math.max(0, Math.min(1, pointsJitter || 0))
+    const random = d3.randomLcg(42)
+    boxplots
+      .append('g')
+      .attr('class', 'ig-points')
+      .selectAll('circle')
+      .data((d) => (yScale.base ? d[1].values.filter((v) => v.value > 0) : d[1].values))
+      .join('circle')
+      .attr('r', Math.max(dotsDiameter, 1) / 2 + 0.5)
+      .attr('cx', (d) => xScale(d.group) + (random() - 0.5) * spread)
+      .attr('cy', (d) => yScale(d.value))
+      .attr('fill', '#333333')
+      .attr('fill-opacity', 0.6)
+      .attr('stroke', '#ffffff')
+      .attr('stroke-width', 0.5)
+  }
 
   if (showValues) {
     const valuesLabels = svg
@@ -261,4 +299,25 @@ export function render(
 
     legendLayer.call(chartLegend)
   }
+}
+
+// iGraphs: the Y scale of the box plot, from the chart options
+export function boxplotYScale(data, { yOrigin, yLog, yManual, yMin, yMax } = {}) {
+  const values = data.map((d) => d.value)
+  const positive = values.filter((v) => v > 0)
+  const log = yLog && positive.length > 0
+  let domain
+  if (yManual && Number.isFinite(yMin) && Number.isFinite(yMax) && yMin !== yMax) {
+    domain = [Math.min(yMin, yMax), Math.max(yMin, yMax)]
+    if (log && domain[0] <= 0) domain[0] = d3.min(positive)
+    if (log && domain[1] <= domain[0]) domain[1] = d3.max(positive)
+  } else if (log) {
+    domain = d3.extent(positive)
+  } else {
+    domain = yOrigin ? [0, d3.max(values)] : d3.extent(values)
+  }
+  const scale = log ? d3.scaleLog() : d3.scaleLinear()
+  scale.domain(domain)
+  // a nice log domain jumps to whole powers of ten and wastes the plot
+  return yManual || log ? scale : scale.nice()
 }

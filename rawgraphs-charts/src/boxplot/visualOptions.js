@@ -55,6 +55,62 @@ export const visualOptions = {
     group: 'chart',
   },
 
+  // iGraphs: the individual measurements over each box
+  showPoints: {
+    type: 'boolean',
+    label: 'Show all points',
+    default: false,
+    group: 'chart',
+  },
+
+  pointsJitter: {
+    type: 'number',
+    label: 'Points spread (0-1)',
+    default: 0.6,
+    step: 0.1,
+    min: 0,
+    max: 1,
+    group: 'chart',
+    disabled: {
+      showPoints: false,
+    },
+  },
+
+  // iGraphs: Y axis range and scale
+  yLog: {
+    type: 'boolean',
+    label: 'Logarithmic Y scale',
+    default: false,
+    group: 'chart',
+  },
+
+  yManual: {
+    type: 'boolean',
+    label: 'Set Y range manually',
+    default: false,
+    group: 'chart',
+  },
+
+  yMin: {
+    type: 'number',
+    label: 'Y minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      yManual: false,
+    },
+  },
+
+  yMax: {
+    type: 'number',
+    label: 'Y maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      yManual: false,
+    },
+  },
+
   showLegend: {
     type: 'boolean',
     label: 'Show legend',

@@ -2416,6 +2416,12 @@ function render$p(svgNode, data, visualOptions, mapping, originalData, styles) {
     // to compute otuliers
     dotsDiameter,
     yOrigin,
+    showPoints,
+    pointsJitter,
+    yLog,
+    yManual,
+    yMin,
+    yMax,
     //legend
     showLegend,
     legendWidth,
@@ -2438,8 +2444,19 @@ function render$p(svgNode, data, visualOptions, mapping, originalData, styles) {
   // add background
   d3__namespace.select(svgNode).append('rect').attr('width', showLegend ? width + legendWidth : width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
   const svg = d3__namespace.select(svgNode).append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')').attr('id', 'viz');
-  const yDomain = yOrigin ? [0, d3__namespace.max(data, d => d.value)] : d3__namespace.extent(data, d => d.value);
-  const yScale = d3__namespace.scaleLinear().domain(yDomain).nice().range([chartHeight, 0]);
+  const yScale = boxplotYScale(data, {
+    yOrigin,
+    yLog,
+    yManual,
+    yMin,
+    yMax
+  }).range([chartHeight, 0]);
+  const yAxis = d3__namespace.axisLeft(yScale);
+  if (yScale.base) yAxis.ticks(6, '~g');
+
+  // iGraphs: marks outside a manual range are cut at the plot edges
+  const clipId = 'ig-box-clip-' + Math.random().toString(36).slice(2, 8);
+  svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -margin.left).attr('y', 0).attr('width', chartWidth + margin.left + margin.right).attr('height', chartHeight);
   const groupsDomain = [...new Set(data.map(d => d.group))];
   const xScale = d3__namespace.scalePoint().rangeRound([0, chartWidth]).domain(groupsDomain).padding(0.5);
 
@@ -2464,12 +2481,12 @@ function render$p(svgNode, data, visualOptions, mapping, originalData, styles) {
     };
   }, d => d.group);
   // append scales
-  svg.append('g').attr('id', 'y axis').call(d3__namespace.axisLeft(yScale)).append('text').styles(styles.axisLabel).attr('x', 4).attr('text-anchor', 'start').attr('dominant-baseline', 'hanging').text(mapping['value'].value);
+  svg.append('g').attr('id', 'y axis').call(yAxis).append('text').styles(styles.axisLabel).attr('x', 4).attr('text-anchor', 'start').attr('dominant-baseline', 'hanging').text(mapping['value'].value);
   svg.append('g').attr('id', 'x axis').attr('transform', 'translate(0,' + chartHeight + ')').call(d3__namespace.axisBottom(xScale));
 
   //append boxplots
 
-  const boxplots = svg.append('g').attr('id', 'boxplots').selectAll('g').data(nestedData).join('g');
+  const boxplots = svg.append('g').attr('id', 'boxplots').attr('clip-path', yManual ? `url(#${clipId})` : null).selectAll('g').data(nestedData).join('g');
 
   // add the line between quartiles
   boxplots.append('line').attr('x1', d => xScale(d[1].group)).attr('x2', d => xScale(d[1].group)).attr('y1', d => yScale(d[1].range[1])).attr('y2', d => yScale(d[1].range[0])).attr('stroke', d => colorScale(d[1].color)).attr('stroke-dasharray', 4);
@@ -2484,6 +2501,13 @@ function render$p(svgNode, data, visualOptions, mapping, originalData, styles) {
   //add the half line
   boxplots.append('line').attr('x1', d => xScale(d[1].group) - barsWidth / 2).attr('y1', d => yScale(d[1].quartiles[1])).attr('x2', d => xScale(d[1].group) + barsWidth / 2).attr('y2', d => yScale(d[1].quartiles[1])).attr('stroke', background);
   boxplots.selectAll('circle').data(d => d[1].outliers).join('circle').attr('r', dotsDiameter / 2).attr('cx', d => xScale(d.group)).attr('cy', d => yScale(d.value)).attr('fill', background).attr('stroke', d => colorScale(d.color));
+
+  // iGraphs: every measurement, spread sideways so equal values stay visible
+  if (showPoints) {
+    const spread = barsWidth * Math.max(0, Math.min(1, pointsJitter || 0));
+    const random = d3__namespace.randomLcg(42);
+    boxplots.append('g').attr('class', 'ig-points').selectAll('circle').data(d => yScale.base ? d[1].values.filter(v => v.value > 0) : d[1].values).join('circle').attr('r', Math.max(dotsDiameter, 1) / 2 + 0.5).attr('cx', d => xScale(d.group) + (random() - 0.5) * spread).attr('cy', d => yScale(d.value)).attr('fill', '#333333').attr('fill-opacity', 0.6).attr('stroke', '#ffffff').attr('stroke-width', 0.5);
+  }
   if (showValues) {
     const valuesLabels = svg.append('g').attr('id', 'boxplots').selectAll('g').data(nestedData).join('g');
     valuesLabels.append('text').styles(styles.labelSecondary).attr('x', d => xScale(d[1].group) + barsWidth / 2 + 4).attr('y', d => yScale(d[1].range[1])).attr('dominant-baseline', 'middle').text(d => cleanNumber(d[1].range[1]));
@@ -2502,6 +2526,33 @@ function render$p(svgNode, data, visualOptions, mapping, originalData, styles) {
     }
     legendLayer.call(chartLegend);
   }
+}
+
+// iGraphs: the Y scale of the box plot, from the chart options
+function boxplotYScale(data, {
+  yOrigin,
+  yLog,
+  yManual,
+  yMin,
+  yMax
+} = {}) {
+  const values = data.map(d => d.value);
+  const positive = values.filter(v => v > 0);
+  const log = yLog && positive.length > 0;
+  let domain;
+  if (yManual && Number.isFinite(yMin) && Number.isFinite(yMax) && yMin !== yMax) {
+    domain = [Math.min(yMin, yMax), Math.max(yMin, yMax)];
+    if (log && domain[0] <= 0) domain[0] = d3__namespace.min(positive);
+    if (log && domain[1] <= domain[0]) domain[1] = d3__namespace.max(positive);
+  } else if (log) {
+    domain = d3__namespace.extent(positive);
+  } else {
+    domain = yOrigin ? [0, d3__namespace.max(values)] : d3__namespace.extent(values);
+  }
+  const scale = log ? d3__namespace.scaleLog() : d3__namespace.scaleLinear();
+  scale.domain(domain);
+  // a nice log domain jumps to whole powers of ten and wastes the plot
+  return yManual || log ? scale : scale.nice();
 }
 
 const visualOptions$p = {
@@ -2552,6 +2603,56 @@ const visualOptions$p = {
     label: 'Set Y origin to 0',
     default: false,
     group: 'chart'
+  },
+  // iGraphs: the individual measurements over each box
+  showPoints: {
+    type: 'boolean',
+    label: 'Show all points',
+    default: false,
+    group: 'chart'
+  },
+  pointsJitter: {
+    type: 'number',
+    label: 'Points spread (0-1)',
+    default: 0.6,
+    step: 0.1,
+    min: 0,
+    max: 1,
+    group: 'chart',
+    disabled: {
+      showPoints: false
+    }
+  },
+  // iGraphs: Y axis range and scale
+  yLog: {
+    type: 'boolean',
+    label: 'Logarithmic Y scale',
+    default: false,
+    group: 'chart'
+  },
+  yManual: {
+    type: 'boolean',
+    label: 'Set Y range manually',
+    default: false,
+    group: 'chart'
+  },
+  yMin: {
+    type: 'number',
+    label: 'Y minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      yManual: false
+    }
+  },
+  yMax: {
+    type: 'number',
+    label: 'Y maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      yManual: false
+    }
   },
   showLegend: {
     type: 'boolean',
@@ -10331,7 +10432,10 @@ function render$3(svgNode, data, visualOptions, mapping, originalData, styles) {
     colorScale,
     yTicksAuto,
     yTicksAmount,
-    yTicksOuter
+    yTicksOuter,
+    yManual,
+    yMin,
+    yMax
   } = visualOptions;
 
   // Margin convention
@@ -10345,7 +10449,10 @@ function render$3(svgNode, data, visualOptions, mapping, originalData, styles) {
   const chartHeight = height - margin.top - margin.bottom;
 
   //get vertical scale
-  const yScale = d3__namespace.scaleLinear().domain(d3__namespace.extent(data, d => d.value)).nice().range([chartHeight, 0]);
+  // iGraphs: a manual range keeps several figures on the same scale
+  const manual = yManual && Number.isFinite(yMin) && Number.isFinite(yMax) && yMin !== yMax;
+  const yScale = d3__namespace.scaleLinear().domain(manual ? [Math.min(yMin, yMax), Math.max(yMin, yMax)] : d3__namespace.extent(data, d => d.value)).range([chartHeight, 0]);
+  if (!manual) yScale.nice();
 
   // prepare the data
   const nestedData = d3__namespace.rollups(data, v => ({
@@ -10387,7 +10494,10 @@ function render$3(svgNode, data, visualOptions, mapping, originalData, styles) {
     axisLabelStyles: styles.axisLabel
   }));
   svg.append('g').attr('id', 'x axis').attr('transform', 'translate(0,' + chartHeight + ')').call(d3__namespace.axisBottom(xScale)).append('text').attr('x', chartWidth).attr('dy', -5).attr('text-anchor', 'end').text(mapping['group'].value).styles(styles.axisLabel);
-  let shapes = svg.append('g').attr('id', 'shapes').selectAll('g').data(nestedData).join('g').attr('id', d => d[0]).attr('transform', d => 'translate(' + xScale(d[0]) + ' ,0)').style('fill', d => colorScale(d[1].color));
+  if (manual) {
+    svg.append('clipPath').attr('id', 'ig-violin-clip').append('rect').attr('width', chartWidth).attr('height', chartHeight);
+  }
+  let shapes = svg.append('g').attr('id', 'shapes').attr('clip-path', manual ? 'url(#ig-violin-clip)' : null).selectAll('g').data(nestedData).join('g').attr('id', d => d[0]).attr('transform', d => 'translate(' + xScale(d[0]) + ' ,0)').style('fill', d => colorScale(d[1].color));
   shapes.append('path').datum(d => {
     const delta = d[1].bins[0].x1 - d[1].bins[0].x0;
     const completeShape = [...d[1].bins]; // make a copy
@@ -10584,6 +10694,31 @@ const visualOptions$3 = {
     group: 'axes',
     disabled: {
       yTicksAuto: true
+    }
+  },
+  // iGraphs: Y axis range
+  yManual: {
+    type: 'boolean',
+    label: 'Set Y range manually',
+    default: false,
+    group: 'axes'
+  },
+  yMin: {
+    type: 'number',
+    label: 'Y minimum',
+    default: 0,
+    group: 'axes',
+    disabled: {
+      yManual: false
+    }
+  },
+  yMax: {
+    type: 'number',
+    label: 'Y maximum',
+    default: 100,
+    group: 'axes',
+    disabled: {
+      yManual: false
     }
   }
 };

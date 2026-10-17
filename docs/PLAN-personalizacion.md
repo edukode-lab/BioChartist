@@ -23,7 +23,8 @@ Cada fase es uno o varios commits y termina con la etiqueta `fase-N`.
 | 9 | Ejes y capa global: rejilla, grosor, decimales, contorno, tramas B/N | hecha |
 | 10 | Editor avanzado: clic → categoría, simular daltonismo, abrir en otra ventana | hecha |
 | 11 | Temas propios: guardar, importar/exportar, copiar/pegar estilo | hecha |
-| 12 | Opciones por gráfico (proyecto aparte) | |
+| 12a | Box plot: todos los puntos, escala Y logarítmica, rango Y manual; violín: rango Y manual | hecha |
+| 12b | Pendiente: posición de la leyenda, barras de error (DE/EE/IC 95 %), marcas de significación | |
 
 Reglas de todas las fases: cada texto nuevo en ES y EN (`src/igraphs/i18n.js`);
 cada campo de estilo nuevo con valor por defecto en `DEFAULT_STYLE`, para que los

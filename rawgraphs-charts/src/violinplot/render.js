@@ -35,6 +35,9 @@ export function render(
     yTicksAuto,
     yTicksAmount,
     yTicksOuter,
+    yManual,
+    yMin,
+    yMax,
   } = visualOptions
 
   // Margin convention
@@ -49,11 +52,18 @@ export function render(
   const chartHeight = height - margin.top - margin.bottom
 
   //get vertical scale
+  // iGraphs: a manual range keeps several figures on the same scale
+  const manual =
+    yManual && Number.isFinite(yMin) && Number.isFinite(yMax) && yMin !== yMax
   const yScale = d3
     .scaleLinear()
-    .domain(d3.extent(data, (d) => d.value))
-    .nice()
+    .domain(
+      manual
+        ? [Math.min(yMin, yMax), Math.max(yMin, yMax)]
+        : d3.extent(data, (d) => d.value)
+    )
     .range([chartHeight, 0])
+  if (!manual) yScale.nice()
 
   // prepare the data
   const nestedData = d3.rollups(
@@ -141,9 +151,19 @@ export function render(
     .text(mapping['group'].value)
     .styles(styles.axisLabel)
 
+  if (manual) {
+    svg
+      .append('clipPath')
+      .attr('id', 'ig-violin-clip')
+      .append('rect')
+      .attr('width', chartWidth)
+      .attr('height', chartHeight)
+  }
+
   let shapes = svg
     .append('g')
     .attr('id', 'shapes')
+    .attr('clip-path', manual ? 'url(#ig-violin-clip)' : null)
     .selectAll('g')
     .data(nestedData)
     .join('g')

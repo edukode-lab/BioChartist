@@ -148,4 +148,32 @@ export const visualOptions = {
       yTicksAuto: true,
     },
   },
+
+  // iGraphs: Y axis range
+  yManual: {
+    type: 'boolean',
+    label: 'Set Y range manually',
+    default: false,
+    group: 'axes',
+  },
+
+  yMin: {
+    type: 'number',
+    label: 'Y minimum',
+    default: 0,
+    group: 'axes',
+    disabled: {
+      yManual: false,
+    },
+  },
+
+  yMax: {
+    type: 'number',
+    label: 'Y maximum',
+    default: 100,
+    group: 'axes',
+    disabled: {
+      yManual: false,
+    },
+  },
 }
