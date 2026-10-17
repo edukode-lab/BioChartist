@@ -220,6 +220,11 @@ const TEMPLATES = {
     rows: treatments(),
     map: { value: [2], group: [0], color: [0] },
   },
+  'igraphs.meanerror': {
+    cols: [['tratamiento', 'treatment'], ['replica', 'replicate'], ['altura_cm', 'height_cm']],
+    rows: treatments(),
+    map: { value: [2], group: [0], color: [0] },
+  },
   'rawgraphs.violinplot': {
     cols: [['tratamiento', 'treatment'], ['replica', 'replicate'], ['altura_cm', 'height_cm']],
     rows: treatments(),

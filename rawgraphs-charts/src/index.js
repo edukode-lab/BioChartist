@@ -27,6 +27,8 @@ export { default as streamgraph } from './streamgraph'
 export { default as sunburst } from './sunburst'
 export { default as treemap } from './treemap'
 export { default as violinplot } from './violinplot'
+// iGraphs
+export { default as meanerror } from './meanerror'
 export { default as voronoitreemap } from './voronoitreemap'
 export { default as voronoidiagram } from './voronoidiagram'
 export { default as chorddiagram } from './chorddiagram'

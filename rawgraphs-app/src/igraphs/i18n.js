@@ -69,6 +69,10 @@ const es = {
   'role.text.d': '{n} valores distintos',
   'role.empty.d': 'Solo {pct}% de celdas con datos',
 
+  'note.mean': 'Media (n = {n})',
+  'note.mean.sd': 'Media ± DE (n = {n})',
+  'note.mean.se': 'Media ± EE (n = {n})',
+  'note.mean.ci95': 'Media ± IC 95 % (n = {n})',
   'chart.title': '¿Qué quieres mostrar?',
   'chart.subtitle': 'Estos son tus datos dibujados en distintos gráficos. Elige el que mejor cuente tu historia: podrás cambiar columnas, colores y textos después.',
   'chart.missing': 'Falta: {dims}',
@@ -251,6 +255,10 @@ const en = {
   'role.text.d': '{n} distinct values',
   'role.empty.d': 'Only {pct}% of cells have data',
 
+  'note.mean': 'Mean (n = {n})',
+  'note.mean.sd': 'Mean ± SD (n = {n})',
+  'note.mean.se': 'Mean ± SE (n = {n})',
+  'note.mean.ci95': 'Mean ± 95% CI (n = {n})',
   'chart.title': 'What do you want to show?',
   'chart.subtitle': 'Here is your data drawn as different charts. Pick the one that tells your story best: you can change columns, colours and text afterwards.',
   'chart.missing': 'Missing: {dims}',

@@ -22,6 +22,14 @@ export const OPTION_LABELS_ES = {
   'Show nodes values': 'Mostrar valores de los nodos',
   'Show boxpot values': 'Mostrar valores (mediana, cuartiles)',
   'Show all points': 'Mostrar todos los puntos',
+  'Error bars': 'Barras de error',
+  'Error bar direction': 'Dirección de las barras de error',
+  'Show the mean as': 'Mostrar la media como',
+  'Bars width (0-1)': 'Ancho de las barras (0-1)',
+  'Mean point diameter': 'Diámetro del punto de la media',
+  'Error bar cap width': 'Ancho del remate de las barras de error',
+  'Error bar line width': 'Grosor de las barras de error',
+  'Show what the error bars are': 'Indicar qué muestran las barras de error',
   'Points spread (0-1)': 'Dispersión de los puntos (0-1)',
   'Logarithmic Y scale': 'Escala Y logarítmica',
   'Set Y range manually': 'Fijar el rango del eje Y',
@@ -133,6 +141,13 @@ export const OPTION_LABELS_ES = {
 }
 
 export const OPTION_VALUES_ES = {
+  'Standard deviation (SD)': 'Desviación estándar (DE)',
+  'Standard error (SE)': 'Error estándar (EE)',
+  '95% confidence interval': 'Intervalo de confianza del 95 % (IC 95 %)',
+  'Up and down': 'Arriba y abajo',
+  'Up only': 'Solo hacia arriba',
+  Bars: 'Barras',
+  Points: 'Puntos',
   'Size (descending)': 'Tamaño (descendente)',
   'Size (ascending)': 'Tamaño (ascendente)',
   'Total size (descending)': 'Tamaño total (descendente)',

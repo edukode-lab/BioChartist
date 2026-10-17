@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { boxplot } from '@rawgraphs/rawgraphs-charts'
+import { boxplot, meanerror } from '@rawgraphs/rawgraphs-charts'
 import { chart as rawChart } from '@rawgraphs/rawgraphs-core'
-import { colorCategories, defaultVisualOptions, orderRows } from './render'
+import { colorCategories, defaultVisualOptions, orderRows, renderChart } from './render'
 
 const dataset = [
   { t: 'Control', y: 21 },
@@ -59,5 +59,43 @@ describe('orderRows', () => {
   })
   it('compares as text (numbers read from Excel)', () => {
     expect(orderRows([{ g: 2 }, { g: 1 }], { g: ['1', '2'] }).map((r) => r.g)).toEqual([1, 2])
+  })
+})
+
+describe('mean ± error chart', () => {
+  const mapping = {
+    value: { value: ['y'], mappedType: 'number' },
+    group: { value: ['t'], mappedType: 'string' },
+    color: { value: ['t'], mappedType: 'string' },
+  }
+  const draw = (visualOptions = {}, lang = 'es') => {
+    const node = document.createElement('div')
+    const r = renderChart(node, { chart: meanerror, data: { dataset, dataTypes }, mapping, visualOptions, lang })
+    return { node, r }
+  }
+
+  it('draws one bar and one error bar per group, with the note translated', () => {
+    const { node, r } = draw()
+    expect(r.error).toBeNull()
+    expect(node.querySelectorAll('#means rect')).toHaveLength(3)
+    expect(node.querySelectorAll('.ig-error')).toHaveLength(3)
+    expect(node.querySelector('.ig-note').textContent).toBe('Media ± DE (n = 2)')
+  })
+
+  it('error bars span mean ± SD on the Y scale', () => {
+    const { node } = draw({ height: 400, marginTop: 0, marginBottom: 0, yManual: true, yMin: 0, yMax: 40 })
+    // Control: mean 22.5, SD 2.1213; 400 px for 40 units = 10 px per unit
+    const line = node.querySelector('.ig-error line')
+    expect(Number(line.getAttribute('y1'))).toBeCloseTo(400 - (22.5 + 2.12132) * 10, 1)
+    expect(Number(line.getAttribute('y2'))).toBeCloseTo(400 - (22.5 - 2.12132) * 10, 1)
+  })
+
+  it('points, no error bars, English note', () => {
+    const { node } = draw({ markType: 'points', errorType: 'none', showPoints: true }, 'en')
+    expect(node.querySelectorAll('#means rect')).toHaveLength(0)
+    expect(node.querySelectorAll('.ig-mean')).toHaveLength(3)
+    expect(node.querySelectorAll('.ig-points circle')).toHaveLength(6)
+    expect(node.querySelectorAll('.ig-error')).toHaveLength(0)
+    expect(node.querySelector('.ig-note').textContent).toBe('Mean (n = 2)')
   })
 })

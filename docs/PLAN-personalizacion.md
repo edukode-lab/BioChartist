@@ -24,7 +24,8 @@ Cada fase es uno o varios commits y termina con la etiqueta `fase-N`.
 | 10 | Editor avanzado: clic → categoría, simular daltonismo, abrir en otra ventana | hecha |
 | 11 | Temas propios: guardar, importar/exportar, copiar/pegar estilo | hecha |
 | 12a | Box plot: todos los puntos, escala Y logarítmica, rango Y manual; violín: rango Y manual | hecha |
-| 12b | Pendiente: posición de la leyenda, barras de error (DE/EE/IC 95 %), marcas de significación | |
+| 12b | Gráfico «Media ± error» (DE / EE / IC 95 %, barras o puntos, nota «Media ± DE (n = …)»); posición de la leyenda (derecha, abajo, arriba, dentro) | hecha |
+| 12c | Marcas de significación (Welch / ANOVA + Tukey / Dunnett) y cuadro de valores p | |
 
 Reglas de todas las fases: cada texto nuevo en ES y EN (`src/igraphs/i18n.js`);
 cada campo de estilo nuevo con valor por defecto en `DEFAULT_STYLE`, para que los

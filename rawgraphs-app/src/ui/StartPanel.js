@@ -31,6 +31,7 @@ const isProject = (text) => {
 // lab examples built from the chart templates
 const EXAMPLES = [
   ['rawgraphs.boxplot', '🌱'],
+  ['igraphs.meanerror', '📏'],
   ['rawgraphs.linechart', '🧫'],
   ['rawgraphs.barchart', '🐦'],
   ['rawgraphs.bubblechart', '🌾'],
@@ -264,7 +265,7 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
                   <button key={id} type="button" className={S.example} onClick={() => onExample(byId[id])}>
                     <span className={S.exampleEmoji}>{emoji}</span>
                     <span>
-                      <b>{t('ex.' + id.replace('rawgraphs.', ''))}</b>
+                      <b>{t('ex.' + id.split('.').pop())}</b>
                       <small>{chartInfo(byId[id], lang).name}</small>
                     </span>
                     <span aria-hidden="true">›</span>

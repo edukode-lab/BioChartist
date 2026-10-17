@@ -42,7 +42,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     const id = setTimeout(() => {
       const node = ref.current
       if (!node) return
-      const result = renderChart(node, { chart, data, mapping, visualOptions, style })
+      const result = renderChart(node, { chart, data, mapping, visualOptions, style, lang })
       const svg = node.querySelector('svg')
       let size = null
       if (svg) {
@@ -60,7 +60,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     }, 120)
     return () => clearTimeout(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chart, data, mapping, visualOptions, style, missing.length])
+  }, [chart, data, mapping, visualOptions, style, lang, missing.length])
 
   useEffect(() => {
     const el = area.current

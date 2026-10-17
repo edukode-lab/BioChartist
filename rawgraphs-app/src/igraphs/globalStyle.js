@@ -6,6 +6,7 @@
 import { color as d3color, interpolateSpectral, interpolateTurbo, quantize, rgb, schemeCategory10 } from 'd3'
 import { setRichText } from './richText'
 import { applyAxesStyle, formatNumberText } from './axesStyle'
+import { placeLegend } from './legendPlace'
 
 export const FONT_OPTIONS = [
   { value: '', label: '' },
@@ -75,6 +76,7 @@ export const DEFAULT_STYLE = {
   shapeStroke: 0, // px outline around data shapes
   shapeStrokeColor: '#ffffff',
   patterns: false, // hatch patterns per category, for black-and-white print
+  legendPosition: 'right', // right | bottom | top | inside (see legendPlace.js)
   title: '',
   subtitle: '',
   caption: '',
@@ -338,6 +340,7 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
     }
   })
   applyAxesStyle(svg, s)
+  placeLegend(svg, s.legendPosition, options)
 
   // 2. header / footer blocks
   const { w, h } = readSize(svg)

@@ -27,6 +27,7 @@ import NamesSection from '../components/Inspector/NamesSection'
 import ThemesPage from '../components/Inspector/ThemesPage'
 import { AxesSection, ShapesSection } from '../components/Inspector/AxesPage'
 import { MARGIN_IDS, MarginsSection, SizeSection } from '../components/Inspector/SizePage'
+import LegendSection from '../components/Inspector/LegendSection'
 
 const SIZE_EXCLUDE = [...SIZE_OWN, ...MARGIN_IDS]
 const CAT_KEY = 'ig-inspector-cat'
@@ -153,7 +154,12 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
         {has('axes') && <Section title={t('insp.chartAxes')}>{options('axes')}</Section>}
       </>
     ),
-    legend: <Section>{options('legend')}</Section>,
+    legend: (
+      <>
+        <Section>{options('legend', { legendBeside: (style.legendPosition || 'right') === 'right' })}</Section>
+        <LegendSection style={style} setStyle={setStyle} legendOn={(visualOptions.showLegend ?? defaults.showLegend) !== false} />
+      </>
+    ),
     marks: (
       <>
         <ShapesSection style={style} setStyle={setStyle} />

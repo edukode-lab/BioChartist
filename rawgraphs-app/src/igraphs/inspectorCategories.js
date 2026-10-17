@@ -34,7 +34,7 @@ const BY_ID = {
 const MARKS = new Set([
   'dotsDiameter', 'maxDiameter', 'minDiameter', 'diameter', 'barsWidth', 'barsPadding', 'barPadding',
   'showStroke', 'strokeWidth', 'strokeOpacity', 'fillOpacity', 'linksOpacity', 'linkOpacity',
-  'groupOpacity', 'groupStrokeWidth', 'showPoints', 'pointsJitter', 'showDots', 'nodesWidth', 'nodeSize',
+  'groupOpacity', 'groupStrokeWidth', 'showPoints', 'pointsJitter', 'capWidth', 'errorWidth', 'showDots', 'nodesWidth', 'nodeSize',
   'showHeads', 'headRadius', 'ringWidth', 'arcTichkness', 'rounding', 'innerDiameter', 'chordOpacity',
 ])
 
@@ -60,6 +60,7 @@ export const STYLE_KEYS = {
   size: ['padding', 'borderShow', 'borderColor', 'borderWidth'],
   axes: ['axisWidth', 'axisColor', 'axisFontScale', 'axisGrid', 'gridColor', 'gridDash', 'decimalMark', 'decimals'],
   marks: ['shapeStroke', 'shapeStrokeColor', 'patterns'],
+  legend: ['legendPosition'],
 }
 
 /** @returns {Object<string, string[]>} option ids of a chart, by category */

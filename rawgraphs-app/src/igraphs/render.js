@@ -5,6 +5,7 @@ import {
   getDefaultOptionsValues,
 } from '@rawgraphs/rawgraphs-core'
 import { applyGlobalStyle } from './globalStyle'
+import { translate } from './i18n'
 
 export function defaultVisualOptions(chart, mapping) {
   return getDefaultOptionsValues(getOptionsConfig(chart.visualOptions), mapping)
@@ -60,6 +61,18 @@ export function orderRows(rows, order) {
     .map(([row]) => row)
 }
 
+/**
+ * The note a chart writes under the figure ("Mean ± SD (n = 6)") in the
+ * language of the app; the chart only knows English.
+ */
+export function translateNotes(node, lang) {
+  node.querySelectorAll('text.ig-note').forEach((t) => {
+    const kind = t.getAttribute('data-error')
+    const n = t.getAttribute('data-n')
+    t.textContent = translate(lang, kind && kind !== 'none' ? `note.mean.${kind}` : 'note.mean', { n })
+  })
+}
+
 function clear(node) {
   while (node.firstChild) node.removeChild(node.firstChild)
 }
@@ -67,7 +80,7 @@ function clear(node) {
 /**
  * @returns {{rawViz: object|null, mappedData: any, error: string|null, palette: object|null}}
  */
-export function renderChart(node, { chart, data, mapping, visualOptions, style }) {
+export function renderChart(node, { chart, data, mapping, visualOptions, style, lang = 'en' }) {
   clear(node)
   try {
     // an option left empty keeps its default instead of erasing it
@@ -90,6 +103,7 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style }
     })
     const mappedData = viz._getVizData()
     const rawViz = viz.renderToDOM(node, mappedData)
+    translateNotes(node, lang)
     const colors = colorCategories(viz, mappedData, mapping)
     const styled = style ? applyGlobalStyle(node, style, options, colors) : { palette: null }
     const hasAxes = !!node.querySelector('.domain, .tick')

@@ -217,6 +217,7 @@ const ChartOptions = ({
   exclude, // option ids the page already edits with its own controls
   flat, // no group headers
   query, // only options whose name contains this text
+  legendBeside = true, // false when the legend is moved off the right side (Style)
 }) => {
   const t = useT()
   const tr = useOptionText()
@@ -372,7 +373,7 @@ const ChartOptions = ({
     return label === key ? name : label
   }
 
-  const legendNote = visualOptions.showLegend && (
+  const legendNote = visualOptions.showLegend && legendBeside && (
     <p className={styles['legend-note']}>
       {t('insp.legendNote', { w: containerOptions?.width, h: containerOptions?.height })}
     </p>
