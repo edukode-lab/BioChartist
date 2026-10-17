@@ -3,9 +3,9 @@
 //
 //  ┌ columns ─┬──────────────┬ style ─┐
 //  ├ variables┤    chart     │        │
-//  ├──────────┴──────────────┴────────┤
-//  │ data table                       │
-//  └──────────────────────────────────┘
+//  ├──────────┴──────────────┤        │
+//  │ data table              │        │
+//  └─────────────────────────┴────────┘
 import React, { useState } from 'react'
 import S from './ui.module.scss'
 import { useT } from '../igraphs/i18n'

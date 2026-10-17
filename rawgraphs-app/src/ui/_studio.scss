@@ -84,10 +84,11 @@
   height: calc(100vh - 56px);
   grid-template-columns: var(--left) var(--gutter) minmax(0, 1fr) var(--gutter) var(--right);
   grid-template-rows: minmax(0, 1fr) var(--gutter) var(--bottom);
+  // the style pane runs the full height; the data table sits under columns and chart
   grid-template-areas:
     'left gl center gr right'
-    'gb gb gb gb gb'
-    'bottom bottom bottom bottom bottom';
+    'gb gb gb gr right'
+    'bottom bottom bottom gr right';
   background: var(--ig-border);
 
   @media (max-width: 900px) {
