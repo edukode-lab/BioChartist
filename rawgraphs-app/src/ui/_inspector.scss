@@ -1,0 +1,104 @@
+// Customisation panel: category rail + page. Imported by ui.module.scss.
+.insp {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.rail {
+  flex: none;
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--ig-border);
+  background: var(--ig-surface-2);
+}
+
+.railItem {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ig-text-2);
+  font-size: 10.5px;
+  line-height: 1.15;
+  cursor: pointer;
+
+  svg {
+    width: 19px;
+    height: 19px;
+  }
+  &:hover {
+    color: var(--ig-text);
+    background: var(--ig-border);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ig-accent);
+    outline-offset: -2px;
+  }
+}
+
+.railOn,
+.railOn:hover {
+  color: var(--ig-accent);
+  background: var(--ig-surface);
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--ig-accent);
+  }
+}
+
+.railDot {
+  position: absolute;
+  top: 6px;
+  right: 14px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ig-accent);
+}
+
+.railSep {
+  height: 1px;
+  margin: 4px 12px;
+  background: var(--ig-border);
+}
+
+.inspPage {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 0 var(--ig-space-4) var(--ig-space-4);
+}
+
+.inspHead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 calc(-1 * var(--ig-space-4)) var(--ig-space-2);
+  padding: var(--ig-space-3) var(--ig-space-4) var(--ig-space-2);
+  background: var(--ig-surface);
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+}

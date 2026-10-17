@@ -181,3 +181,31 @@
   cursor: pointer;
   background: none;
 }
+
+.section {
+  padding: var(--ig-space-3) 0;
+  border-bottom: 1px solid var(--ig-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+  &:first-child {
+    padding-top: 0;
+  }
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--ig-space-2);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ig-text-3);
+}

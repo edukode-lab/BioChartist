@@ -132,3 +132,18 @@ export function Group({ title, open, onToggle, children }) {
     </section>
   )
 }
+
+/** A titled block inside a page of the customisation panel (always open). */
+export function Section({ title, extra, children }) {
+  return (
+    <section className={S.section}>
+      {(title || extra) && (
+        <div className={S.sectionHead}>
+          <h4 className={S.sectionTitle}>{title}</h4>
+          {extra}
+        </div>
+      )}
+      {children}
+    </section>
+  )
+}

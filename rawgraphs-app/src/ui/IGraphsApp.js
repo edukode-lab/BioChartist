@@ -34,7 +34,8 @@ import ColumnsPane from './ColumnsPane'
 import MappingPanel from './MappingPanel'
 import FitNotice from './FitNotice'
 import DataGridEditor from './DataGridEditor'
-import { Canvas, InspectorPane } from './Canvas'
+import { Canvas } from './Canvas'
+import { InspectorPane } from './Inspector'
 import TemplateDialog from './TemplateDialog'
 import FormatDialog from './FormatDialog'
 import CategoryDialog from './CategoryDialog'
@@ -405,18 +406,17 @@ export default function IGraphsApp() {
     )
 
   const inspector = chart ? (
-    <div className={S.paneBody}>
-      <InspectorPane
-        chart={chart}
-        data={data}
-        mapping={mapping}
-        visualOptions={visualOptions}
-        setVisualOptions={setVisualOptions}
-        style={style}
-        setStyle={setStyle}
-        rendered={rendered}
-      />
-    </div>
+    <InspectorPane
+      chart={chart}
+      data={data}
+      mapping={mapping}
+      visualOptions={visualOptions}
+      setVisualOptions={setVisualOptions}
+      style={style}
+      setStyle={setStyle}
+      rendered={rendered}
+      onExport={svg ? () => setDialog({ kind: 'export' }) : null}
+    />
   ) : (
     <div className={S.paneBody}>
       <p className={S.paneHint}>{t('pane.noChartStyle')}</p>

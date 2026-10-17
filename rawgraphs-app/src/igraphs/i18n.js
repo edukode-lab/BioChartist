@@ -1,6 +1,7 @@
 // Minimal i18n: Spanish and English UI strings, `{name}` placeholders.
 import { createContext, useCallback, useContext } from 'react'
 import * as studio from './i18n.studio'
+import * as inspector from './i18n.inspector'
 
 const es = {
   'app.privacy': 'Tus datos no salen de este equipo',
@@ -366,7 +367,7 @@ const en = {
   'preset.print': 'Black and white',
 }
 
-const STRINGS = { es: { ...es, ...studio.es }, en: { ...en, ...studio.en } }
+const STRINGS = { es: { ...es, ...studio.es, ...inspector.es }, en: { ...en, ...studio.en, ...inspector.en } }
 
 export const LangContext = createContext('es')
 

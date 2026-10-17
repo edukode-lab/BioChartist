@@ -59,7 +59,7 @@ export default function Studio({ columns, variables, center, inspector, table, t
   const vh = typeof window !== 'undefined' ? window.innerHeight : 900
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1400
   const [left, setLeft, resetLeft] = usePaneSize('left', 300, 200, Math.max(320, vw * 0.45))
-  const [right, setRight, resetRight] = usePaneSize('right', 300, 220, Math.max(320, vw * 0.4))
+  const [right, setRight, resetRight] = usePaneSize('right', 380, 300, Math.max(400, vw * 0.45))
   const [bottom, setBottom, resetBottom] = usePaneSize('bottom', Math.round(vh * 0.3), 120, Math.max(200, vh - 220))
   const [colsH, setColsH, resetColsH] = usePaneSize('columns', Math.round(vh * 0.28), 80, Math.max(120, vh - 260))
   const [tableClosed, setTableClosed] = useState(() => loadFlag('table-closed'))

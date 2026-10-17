@@ -13,7 +13,7 @@ Cada fase es uno o varios commits y termina con la etiqueta `fase-N`.
 |---|---|---|
 | 0 | Preparación: punto de restauración, Vitest, lista de comprobación | hecha |
 | 1 | Panel derecho a toda la altura | hecha |
-| 2 | Esqueleto por categorías (mover lo existente, sin funciones nuevas) | |
+| 2 | Esqueleto por categorías (mover lo existente, sin funciones nuevas) | hecha |
 | 3 | Editor de figura básico (pantalla completa, zoom, Esc, barra de estado) | |
 | 4 | Controles base: interruptor, segmentado, selector de color | |
 | 5 | Colores: paletas visuales, categoría → color con nombres, control en gris, opacidad | |
@@ -35,7 +35,8 @@ comprobación en verde antes de etiquetar la fase.
 1. `npm test` (en `rawgraphs-app`) pasa.
 2. `npx vite build` compila sin errores.
 3. Con datos de ejemplo, se dibujan bien: box plot, barras, líneas, bubble chart, pie y sankey.
-4. Paleta, título, tamaño y opciones del gráfico se aplican y se deshacen (Ctrl+Z).
+4. Paleta, título, tamaño y opciones del gráfico se aplican, marcan su categoría con un punto y se restablecen.
+   (Ctrl+Z solo deshace ediciones de datos; estilo y opciones no están en el historial.)
 5. Exportar SVG y PNG: el archivo coincide con lo que se ve.
 6. Guardar proyecto y volver a abrirlo: todo igual. Abrir un proyecto guardado con `main`.
 7. Cambiar ES ↔ EN: no quedan textos sin traducir.

@@ -1,19 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import S from './ui.module.scss'
 import { useLang, useT } from '../igraphs/i18n'
-import { defaultVisualOptions, renderChart } from '../igraphs/render'
+import { renderChart } from '../igraphs/render'
 import { missingDimensions } from '../igraphs/autoMap'
 import { dimensionName } from '../igraphs/dimensionHelp'
-import StylePanel from '../components/Inspector'
-import ChartOptions from '../components/ChartOptions'
-
-const SIZE_PRESETS = [
-  { id: 'paper1', w: 500, h: 380 },
-  { id: 'paper2', w: 900, h: 560 },
-  { id: 'slide', w: 960, h: 540 },
-  { id: 'square', w: 600, h: 600 },
-  { id: 'poster', w: 700, h: 990 },
-]
 
 // The chart is drawn at its real size and scaled down with a CSS transform to
 // fit the pane, so the exported SVG is never touched.
@@ -113,130 +103,5 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
         <div ref={ref} style={{ transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: '0 0' }} />
       </div>
     </div>
-  )
-}
-
-const MIN_SIZE = 100
-const MAX_SIZE = 5000
-
-/** A size field: the chart only follows complete, sensible values. */
-function SizeInput({ value, onChange }) {
-  const [draft, setDraft] = useState(value ?? '')
-  useEffect(() => setDraft(value ?? ''), [value])
-  const valid = (n) => Number.isFinite(n) && n >= MIN_SIZE && n <= MAX_SIZE
-  // typing "500" goes through "5" and "50": wait until it is a real size
-  const commit = () => {
-    const n = Math.round(Number(draft))
-    if (valid(n)) onChange(n)
-    else setDraft(value ?? '')
-  }
-  return (
-    <input
-      className={S.input}
-      type="number"
-      min={MIN_SIZE}
-      max={MAX_SIZE}
-      step="10"
-      value={draft}
-      onChange={(e) => {
-        setDraft(e.target.value)
-        const n = Number(e.target.value)
-        // arrows of the field step by 10: follow them at once
-        if (valid(n) && Math.abs(n - (value || 0)) <= 10) onChange(n)
-      }}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === 'Enter' && commit()}
-    />
-  )
-}
-
-function SizePanel({ visualOptions, setVisualOptions }) {
-  const t = useT()
-  const w = visualOptions.width
-  const h = visualOptions.height
-  const set = (patch) => setVisualOptions((v) => ({ ...v, ...patch }))
-  return (
-    <div>
-      <span className={S.label} style={{ marginTop: 0 }}>
-        {t('size.format')}
-      </span>
-      <div className={S.presetGrid}>
-        {SIZE_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={`${S.preset} ${p.w === w && p.h === h ? S.presetOn : ''}`}
-            onClick={() => set({ width: p.w, height: p.h })}
-          >
-            {t('size.' + p.id)}
-            <small>
-              {p.w} × {p.h}
-            </small>
-          </button>
-        ))}
-      </div>
-      <label className={S.fieldRow}>
-        {t('size.width')}
-        <SizeInput value={w} onChange={(width) => set({ width })} />
-      </label>
-      <label className={S.fieldRow}>
-        {t('size.height')}
-        <SizeInput value={h} onChange={(height) => set({ height })} />
-      </label>
-      <p className={S.small}>{t('size.hint')}</p>
-    </div>
-  )
-}
-
-/** Right pane: style, size and the chart's own options. */
-export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOptions, style, setStyle, rendered }) {
-  const t = useT()
-  const [tab, setTab] = useState('style')
-  const [resetCount, setResetCount] = useState(0)
-  return (
-    <>
-      <div className={S.tabs} role="tablist">
-        {['style', 'size', 'advanced'].map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className={`${S.tab} ${tab === id ? S.tabOn : ''}`}
-            onClick={() => setTab(id)}
-          >
-            {t('tab.' + id)}
-          </button>
-        ))}
-      </div>
-      {tab === 'style' && <StylePanel style={style} setStyle={setStyle} categories={rendered && rendered.palette ? rendered.palette.categories : undefined} />}
-      {tab === 'size' && <SizePanel visualOptions={visualOptions} setVisualOptions={setVisualOptions} />}
-      {tab === 'advanced' && (
-        <>
-          <p className={S.small}>{t('tab.advancedHelp')}</p>
-          <button
-            type="button"
-            className={S.link}
-            onClick={() => {
-              setVisualOptions(defaultVisualOptions(chart, mapping))
-              setResetCount((n) => n + 1) // remount so the colour editor re-initialises
-            }}
-          >
-            {t('tab.resetOptions')}
-          </button>
-          <ChartOptions
-            key={resetCount}
-            chart={chart}
-            dataset={data.dataset}
-            mapping={mapping}
-            dataTypes={data.dataTypes}
-            visualOptions={visualOptions}
-            setVisualOptions={setVisualOptions}
-            error={null}
-            mappedData={rendered ? rendered.mappedData : null}
-          />
-        </>
-      )}
-    </>
   )
 }
