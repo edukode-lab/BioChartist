@@ -155,3 +155,33 @@
   font-size: 11px;
   text-align: center;
 }
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--ig-space-3);
+  padding: 0 8px;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: var(--ig-radius-sm);
+  color: var(--ig-text-3);
+
+  svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ig-text);
+    font-size: var(--ig-fs-sm);
+  }
+  &:focus-within {
+    border-color: var(--ig-accent);
+  }
+}

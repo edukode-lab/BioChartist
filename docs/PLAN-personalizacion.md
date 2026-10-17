@@ -18,7 +18,7 @@ Cada fase es uno o varios commits y termina con la etiqueta `fase-N`.
 | 4 | Controles base: interruptor, segmentado, selector de color | hecha |
 | 5 | Colores: paletas visuales agrupadas, categoría → color con nombres (p. ej. control en gris), opacidad | hecha |
 | 6 | Tamaño: tarjetas, candado de proporción, unidades, márgenes en diagrama | hecha |
-| 7 | Gráfico y Formas: controles modernos, opciones traducidas, buscador | |
+| 7 | Gráfico y Formas: controles modernos, opciones traducidas, buscador | hecha |
 | 8 | Textos y datos: renombrar/ordenar categorías, títulos de eje, cursiva y superíndices, letra de panel | |
 | 9 | Ejes y capa global: rejilla, grosor, decimales, contorno, tramas B/N | |
 | 10 | Editor avanzado: clic → categoría, simular daltonismo, abrir en otra ventana | |

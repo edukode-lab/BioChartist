@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext } from 'react'
 import * as studio from './i18n.studio'
 import * as inspector from './i18n.inspector'
+import { OPTION_LABELS_ES, OPTION_VALUES_ES } from './i18n.options'
 
 const es = {
   'app.privacy': 'Tus datos no salen de este equipo',
@@ -403,4 +404,17 @@ export function useT() {
 
 export function useLang() {
   return useContext(LangContext)
+}
+
+/** Names of chart options and of their choices (the charts give them in English). */
+export function useOptionText() {
+  const lang = useContext(LangContext)
+  return useCallback(
+    (text, kind = 'label') => {
+      if (lang !== 'es' || typeof text !== 'string') return text
+      const table = kind === 'value' ? OPTION_VALUES_ES : OPTION_LABELS_ES
+      return table[text] ?? text
+    },
+    [lang]
+  )
 }

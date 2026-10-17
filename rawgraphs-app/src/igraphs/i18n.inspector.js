@@ -86,6 +86,7 @@ export const es = {
   'size.marginBottom': 'Margen inferior',
   'size.marginLeft': 'Margen izquierdo',
   'size.drawingArea': 'área de dibujo',
+  'insp.search': 'Buscar opción…',
 }
 
 export const en = {
@@ -174,4 +175,5 @@ export const en = {
   'size.marginBottom': 'Bottom margin',
   'size.marginLeft': 'Left margin',
   'size.drawingArea': 'drawing area',
+  'insp.search': 'Search options…',
 }

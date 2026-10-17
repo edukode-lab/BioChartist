@@ -18,7 +18,7 @@ import styles from './ChartOptions.module.scss'
 import omit from 'lodash/omit'
 import StylePanel from '../Inspector'
 import { Group } from '../Inspector/controls'
-import { useT } from '../../igraphs/i18n'
+import { useOptionText, useT } from '../../igraphs/i18n'
 import { optionCategory } from '../../igraphs/inspectorCategories'
 
 const CHART_OPTION_COMPONENTS = {
@@ -216,8 +216,10 @@ const ChartOptions = ({
   category, // show only the options of this panel page (see inspectorCategories)
   exclude, // option ids the page already edits with its own controls
   flat, // no group headers
+  query, // only options whose name contains this text
 }) => {
   const t = useT()
+  const tr = useOptionText()
   const optionsConfig = useMemo(() => {
     return getOptionsConfig(chart?.visualOptions)
   }, [chart])
@@ -229,6 +231,9 @@ const ChartOptions = ({
       )
     )
   }, [optionsConfig, category, exclude])
+  const needle = (query || '').trim().toLowerCase()
+  const matches = (def) =>
+    !needle || String(tr(def.label)).toLowerCase().includes(needle) || String(def.label).toLowerCase().includes(needle)
 
   const [collapseStatus, setCollapseStatus] = useState(() => {
     const groups = {}
@@ -284,6 +289,7 @@ const ChartOptions = ({
   }, [mapping, optionsConfig, visualOptions])
 
   const renderOption = (def, optionId) => {
+    if (!matches(def)) return null
     const hide = isCategoryScale(def, visualOptions?.[optionId])
     // repeated options: notice that value is set to a default if undefined
     // this is caused by changes in shapes of the mapping object
@@ -300,6 +306,7 @@ const ChartOptions = ({
           key={optionId + repeatIndex}
           repeatIndex={repeatIndex}
           {...def}
+          label={tr(def.label)}
           optionId={optionId}
           error={error?.errors?.[optionId + repeatIndex]}
           value={
@@ -333,6 +340,7 @@ const ChartOptions = ({
         className={styles['chart-option']}
         key={optionId}
         {...def}
+        label={tr(def.label)}
         optionId={optionId}
         error={error?.errors?.[optionId]}
         value={visualOptions?.[optionId]}
@@ -370,7 +378,7 @@ const ChartOptions = ({
     </p>
   )
 
-  if (flat) {
+  if (flat || needle) {
     return (
       <div className={styles['chart-options']}>
         {Object.values(optionsDefinitionsByGroup).flatMap((options) => map(options, renderOption))}

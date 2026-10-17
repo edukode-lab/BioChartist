@@ -62,6 +62,7 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
   const t = useT()
   const [picked, setPicked] = useState(loadCat)
   const [resetCount, setResetCount] = useState(0)
+  const [query, setQuery] = useState('')
 
   const config = useMemo(() => getOptionsConfig(chart.visualOptions), [chart])
   const byCategory = useMemo(() => optionsByCategory(chart), [chart])
@@ -158,7 +159,28 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
         <FrameSection style={style} setStyle={setStyle} />
       </>
     ),
-    chart: has('chart') ? options('chart', { flat: chartGroups < 2 }) : <p className={S.small}>{t('insp.noOptions')}</p>,
+    chart: has('chart') ? (
+      <>
+        {(byCategory.chart || []).length > 5 && (
+          <label className={I.search}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.5" />
+              <path d="M10.5 10.5L14 14" />
+            </svg>
+            <input
+              type="search"
+              value={query}
+              placeholder={t('insp.search')}
+              aria-label={t('insp.search')}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+        )}
+        {options('chart', { flat: chartGroups < 2, query })}
+      </>
+    ) : (
+      <p className={S.small}>{t('insp.noOptions')}</p>
+    ),
     export: (
       <Section>
         <p className={S.small}>{t('insp.exportHelp')}</p>
