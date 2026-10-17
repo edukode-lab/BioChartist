@@ -1,0 +1,79 @@
+// Names in the figure (rename and order). Imported by Inspector.module.scss.
+
+.nameList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nameItem {
+  padding: 4px 0;
+  border-top: 1px solid var(--ig-border);
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+
+  .input {
+    flex: 1.2;
+    min-width: 0;
+    padding: 3px 6px;
+  }
+}
+.nameOrig {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ig-text-2);
+  font-size: 12px;
+}
+.nameDetails {
+  margin: 2px 0 4px;
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--ig-accent);
+    font-size: 12px;
+    cursor: pointer;
+  }
+}
+.catOrder {
+  margin: 4px 0 0;
+  padding: 0 0 0 4px;
+  list-style: none;
+}
+.orderBtns {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+
+  button {
+    width: 18px;
+    height: 12px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ig-text-3);
+    font-size: 8px;
+    line-height: 12px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      color: var(--ig-accent);
+    }
+    &:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+  }
+}

@@ -10,6 +10,7 @@ import {
   ToggleField,
 } from './controls'
 import {
+  CONTENT_KEYS,
   DEFAULT_STYLE,
   FONT_OPTIONS,
   STYLE_PRESETS,
@@ -46,9 +47,7 @@ export function PresetsSection({ setStyle }) {
             onClick={() =>
               setStyle((prev) => ({
                 ...DEFAULT_STYLE,
-                title: prev.title,
-                subtitle: prev.subtitle,
-                caption: prev.caption,
+                ...Object.fromEntries(CONTENT_KEYS.map((k) => [k, prev[k]])),
                 ...p.style,
               }))
             }
@@ -72,6 +71,11 @@ export function TitlesSection({ style, setStyle }) {
       <TextField label={t('style.caption')} value={style.caption} onChange={set('caption')} placeholder={t('style.captionPh')} />
       <SliderField label={t('style.titleSize')} value={style.titleSize} onChange={set('titleSize')} min={12} max={48} unit=" px" />
       <SegmentedField label={t('style.align')} value={style.titleAlign} onChange={set('titleAlign')} options={align} />
+      <TextField label={t('style.panelLabel')} value={style.panelLabel} onChange={set('panelLabel')} placeholder={t('style.panelLabelPh')} />
+      {style.panelLabel && (
+        <SliderField label={t('style.panelLabelSize')} value={style.panelLabelSize} onChange={set('panelLabelSize')} min={14} max={60} unit=" px" />
+      )}
+      <p className={S.note}>{t('names.markup')}</p>
     </Section>
   )
 }

@@ -6,7 +6,7 @@ import S from './ui.module.scss'
 import I from '../components/Inspector/Inspector.module.scss'
 import { useT } from '../igraphs/i18n'
 import { defaultVisualOptions } from '../igraphs/render'
-import { DEFAULT_STYLE } from '../igraphs/globalStyle'
+import { CONTENT_KEYS, DEFAULT_STYLE } from '../igraphs/globalStyle'
 import {
   changedCategories,
   optionsByCategory,
@@ -24,11 +24,12 @@ import {
   TitlesSection,
 } from '../components/Inspector/StylePanel'
 import ChartOptions from '../components/ChartOptions'
+import NamesSection from '../components/Inspector/NamesSection'
 import { MARGIN_IDS, MarginsSection, SizeSection } from '../components/Inspector/SizePage'
 
 const SIZE_EXCLUDE = [...SIZE_OWN, ...MARGIN_IDS]
 const CAT_KEY = 'ig-inspector-cat'
-const KEEP_ON_RESET = ['title', 'subtitle', 'caption']
+const KEEP_ON_RESET = CONTENT_KEYS
 
 const ICONS = {
   themes: <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>,
@@ -138,6 +139,7 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
       <>
         <TitlesSection style={style} setStyle={setStyle} />
         <TextSection style={style} setStyle={setStyle} />
+        <NamesSection style={style} setStyle={setStyle} data={data} mapping={mapping} />
         {has('text') && <Section title={t('insp.chartLabels')}>{options('text')}</Section>}
       </>
     ),

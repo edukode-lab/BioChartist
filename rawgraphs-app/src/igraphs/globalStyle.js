@@ -4,6 +4,7 @@
 // SVG from the DOM, everything here also ends up in SVG/PNG/JPG exports.
 
 import { color as d3color, interpolateSpectral, interpolateTurbo, quantize, rgb, schemeCategory10 } from 'd3'
+import { setRichText } from './richText'
 
 export const FONT_OPTIONS = [
   { value: '', label: '' },
@@ -49,12 +50,19 @@ export const STYLE_PRESETS = [
   { id: 'print', style: { fontFamily: 'Arial, Helvetica, sans-serif', palette: 'gray', textColor: '#000000' } },
 ]
 
+// what the user wrote rather than how it looks: quick styles and resets keep it
+export const CONTENT_KEYS = ['title', 'subtitle', 'caption', 'labels', 'categoryOrder', 'panelLabel']
+
 export const DEFAULT_STYLE = {
   palette: '',
   paletteReverse: false,
   customColors: null, // older projects: edited list that replaces the palette's colours
   colorsByCategory: null, // { category name: '#rrggbb' } chosen one by one
   fillOpacity: 100, // % opacity of the data shapes' fill
+  labels: null, // { text in the chart (column or category): text shown instead }
+  categoryOrder: null, // { column: [values in the wanted order] } (applied to the rows, see render.js)
+  panelLabel: '', // "A", "B"… for multi-panel figures
+  panelLabelSize: 28,
   title: '',
   subtitle: '',
   caption: '',
@@ -75,6 +83,11 @@ function el(name, attrs, text) {
   const node = document.createElementNS(NS, name)
   Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v))
   if (text != null) node.textContent = text
+  return node
+}
+
+function rich(node, text) {
+  setRichText(node, text)
   return node
 }
 
@@ -241,10 +254,16 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   // 1. text: font family, scale, colour (before adding our own texts)
   const texts = Array.from(svg.querySelectorAll('text, tspan'))
   const sizes = texts.map((t) => parseFloat(getComputedStyle(t).fontSize) || 10)
+  const labels = s.labels || {}
   texts.forEach((t, i) => {
     if (s.fontFamily) t.style.fontFamily = s.fontFamily
     if (s.fontScale !== 100) t.style.fontSize = `${(sizes[i] * s.fontScale) / 100}px`
     if (s.textColor) t.style.fill = s.textColor
+    // names shown in the figure only: the data and the colours keep the original
+    if (!t.childElementCount) {
+      const key = t.textContent.trim()
+      if (labels[key]) setRichText(t, labels[key])
+    }
   })
 
   // 2. header / footer blocks
@@ -252,20 +271,29 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   const pad = Number(s.padding) || 0
   const family = s.fontFamily || 'Inter, sans-serif'
   const color = s.textColor || '#1b1f27'
-  const x = s.titleAlign === 'center' ? w / 2 : s.titleAlign === 'right' ? w - 20 : 20
+  const panel = String(s.panelLabel || '').trim()
+  const panelSize = Number(s.panelLabelSize) || 28
+  // a panel letter sits in the top-left corner; a left-aligned title moves aside
+  const left = panel ? 20 + panelSize * 0.9 : 20
+  const x = s.titleAlign === 'center' ? w / 2 : s.titleAlign === 'right' ? w - 20 : left
   const anchor = s.titleAlign === 'center' ? 'middle' : s.titleAlign === 'right' ? 'end' : 'start'
   const header = []
   let y = 0
   if (s.title) {
     y += s.titleSize * 1.5
-    header.push(el('text', { x, y, 'text-anchor': anchor, 'font-size': s.titleSize, 'font-weight': 600, 'font-family': family, fill: color }, s.title))
+    header.push(rich(el('text', { x, y, 'text-anchor': anchor, 'font-size': s.titleSize, 'font-weight': 600, 'font-family': family, fill: color }), s.title))
     y += 4
   }
   if (s.subtitle) {
     const size = Math.max(11, s.titleSize * 0.6)
     y += size * 1.3
-    header.push(el('text', { x, y, 'text-anchor': anchor, 'font-size': size, 'font-family': family, fill: s.textColor || '#5b6472' }, s.subtitle))
+    header.push(rich(el('text', { x, y, 'text-anchor': anchor, 'font-size': size, 'font-family': family, fill: s.textColor || '#5b6472' }), s.subtitle))
     y += 4
+  }
+  if (panel) {
+    // the letter takes its own height when there is no title to share the row
+    y = Math.max(y, panelSize * 1.15)
+    header.push(el('text', { x: 14, y: panelSize, 'font-size': panelSize, 'font-weight': 700, 'font-family': family, fill: color }, panel))
   }
   const headerH = header.length ? y + 12 : 0
   const footerH = s.caption ? 30 : 0
@@ -289,7 +317,7 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   })
   if (s.caption) {
     svg.appendChild(
-      el('text', { x: 20 + pad, y: totalH - pad - 10, 'font-size': 11, 'font-family': family, fill: s.textColor || '#8b93a1' }, s.caption)
+      rich(el('text', { x: 20 + pad, y: totalH - pad - 10, 'font-size': 11, 'font-family': family, fill: s.textColor || '#8b93a1' }), s.caption)
     )
   }
   if (s.borderShow) {

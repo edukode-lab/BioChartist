@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { boxplot } from '@rawgraphs/rawgraphs-charts'
 import { chart as rawChart } from '@rawgraphs/rawgraphs-core'
-import { colorCategories, defaultVisualOptions } from './render'
+import { colorCategories, defaultVisualOptions, orderRows } from './render'
 
 const dataset = [
   { t: 'Control', y: 21 },
@@ -42,5 +42,22 @@ describe('colorCategories', () => {
     const info = colorCategories(v, mapped, mapping)
     expect(info.field).toBeNull()
     expect(info.items).toHaveLength(1)
+  })
+})
+
+describe('orderRows', () => {
+  const rows = [{ t: 'P' }, { t: 'Control' }, { t: 'N' }, { t: 'Control' }, { t: 'X' }]
+  it('puts the chosen order first and keeps the rest in place', () => {
+    const out = orderRows(rows, { t: ['Control', 'N', 'P'] })
+    expect(out.map((r) => r.t)).toEqual(['Control', 'Control', 'N', 'P', 'X'])
+    expect(out[0]).toBe(rows[1]) // same row objects, stable
+    expect(rows[0].t).toBe('P') // original untouched
+  })
+  it('does nothing without an order', () => {
+    expect(orderRows(rows, null)).toBe(rows)
+    expect(orderRows(rows, { t: [] })).toBe(rows)
+  })
+  it('compares as text (numbers read from Excel)', () => {
+    expect(orderRows([{ g: 2 }, { g: 1 }], { g: ['1', '2'] }).map((r) => r.g)).toEqual([1, 2])
   })
 })

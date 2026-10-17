@@ -34,6 +34,32 @@ export function colorCategories(viz, mappedData, mapping) {
   }
 }
 
+/**
+ * Rows reordered so the chosen categories come first, in the chosen order
+ * (style.categoryOrder: { column: [values] }). Charts that keep the order of
+ * appearance draw groups, bars and legends in that order. Other rows keep
+ * their place; the original array is not touched.
+ */
+export function orderRows(rows, order) {
+  const cols = Object.keys(order || {}).filter((c) => Array.isArray(order[c]) && order[c].length)
+  if (!cols.length || !Array.isArray(rows)) return rows
+  const ranks = cols.map((c) => new Map(order[c].map((v, i) => [String(v), i])))
+  const rank = (row, k) => {
+    const r = ranks[k].get(String(row[cols[k]]))
+    return r === undefined ? Number.MAX_SAFE_INTEGER : r
+  }
+  return rows
+    .map((row, i) => [row, i])
+    .sort((a, b) => {
+      for (let k = 0; k < cols.length; k++) {
+        const d = rank(a[0], k) - rank(b[0], k)
+        if (d) return d
+      }
+      return a[1] - b[1]
+    })
+    .map(([row]) => row)
+}
+
 function clear(node) {
   while (node.firstChild) node.removeChild(node.firstChild)
 }
@@ -57,7 +83,7 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style }
       }
     })
     const viz = rawChart(chart, {
-      data: data.dataset,
+      data: orderRows(data.dataset, style && style.categoryOrder),
       mapping,
       dataTypes: data.dataTypes,
       visualOptions: options,

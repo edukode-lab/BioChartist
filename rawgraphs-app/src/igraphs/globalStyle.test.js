@@ -192,3 +192,25 @@ describe('colours by category', () => {
     expect(applyGlobalStyle(container, { ...DEFAULT_STYLE, colorsByCategory: {} }, {}, info)).toEqual({ palette: null })
   })
 })
+
+describe('texts in the figure', () => {
+  it('renames chart texts without touching others', () => {
+    const { container, svg } = chart([rgb(1)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, labels: { 38: 'Treinta y ocho', other: 'x' } })
+    expect(svg.querySelector('text').textContent).toBe('Treinta y ocho')
+  })
+  it('applies markup to renamed texts and titles', () => {
+    const { container, svg } = chart([rgb(1)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, labels: { 38: 'm^2' }, title: '*E. coli*' })
+    expect(svg.querySelector('g text').children).toHaveLength(2)
+    const title = Array.from(svg.querySelectorAll(':scope > text')).find((t) => t.textContent === 'E. coli')
+    expect(title.firstChild.getAttribute('font-style')).toBe('italic')
+  })
+  it('adds a panel letter and makes room for it', () => {
+    const { container, svg } = chart([rgb(1)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, panelLabel: 'B', panelLabelSize: 30 })
+    const letter = Array.from(svg.querySelectorAll(':scope > text')).find((t) => t.textContent === 'B')
+    expect(letter.getAttribute('font-weight')).toBe('700')
+    expect(Number(svg.getAttribute('height'))).toBeGreaterThan(300 + 30)
+  })
+})
