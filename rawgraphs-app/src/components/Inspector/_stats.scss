@@ -1,0 +1,40 @@
+// Numbers of the mean ± error chart. Imported by Inspector.module.scss.
+
+.statsTable {
+  width: 100%;
+  margin: 0 0 var(--ig-space-2);
+  border-collapse: collapse;
+  font-size: var(--ig-fs-xs);
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+
+  th,
+  td {
+    padding: 4px 4px;
+    border-bottom: 1px solid var(--ig-border);
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  th {
+    color: var(--ig-text-3);
+    font-weight: 600;
+  }
+  th:first-child,
+  td:first-child {
+    width: 42%;
+    text-align: left;
+  }
+}
+.statsTest {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--ig-space-3) 0 var(--ig-space-2);
+  font-size: var(--ig-fs-xs);
+
+  span {
+    color: var(--ig-text-3);
+  }
+}

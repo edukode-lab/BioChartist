@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { significance } from '@rawgraphs/rawgraphs-charts'
+import { formatP, groupsOf, pClause, statsText } from './StatsSection'
+
+const rows = [
+  { group: 'A', value: 1 },
+  { group: 'B', value: 5 },
+  { group: 'A', value: 2 },
+  { group: 'B', value: 6 },
+  { group: 'A', value: 1.5 },
+  { group: 'B', value: 5.5 },
+]
+
+describe('statistics table', () => {
+  it('groups in the order drawn', () => {
+    expect(groupsOf(rows)).toEqual([
+      { name: 'A', values: [1, 2, 1.5] },
+      { name: 'B', values: [5, 6, 5.5] },
+    ])
+  })
+  it('p values', () => {
+    expect(formatP(0.04567)).toBe('0.0457')
+    expect(formatP(0.00001)).toBe('< 0.0001')
+    expect(formatP(NaN)).toBe('–')
+    expect(pClause(0.00001)).toBe('p < 0.0001')
+    expect(pClause(0.25)).toBe('p = 0.2500')
+  })
+  it('text for a spreadsheet', () => {
+    const groups = groupsOf(rows)
+    const text = statsText(groups, significance(groups), (k) => k)
+    const lines = text.split('\n')
+    expect(lines[0]).toBe('stats.group\tn\tstats.mean\tstats.sd\tstats.se')
+    expect(lines[1]).toBe('A\t3\t1.5000\t0.5000\t0.2887')
+    expect(text).toContain('stats.test.welch')
+    expect(lines[lines.length - 1]).toBe('A – B	4.0000	0.0006	***') // SciPy: p = 0.000608
+  })
+})

@@ -28,6 +28,7 @@ import ThemesPage from '../components/Inspector/ThemesPage'
 import { AxesSection, ShapesSection } from '../components/Inspector/AxesPage'
 import { MARGIN_IDS, MarginsSection, SizeSection } from '../components/Inspector/SizePage'
 import LegendSection from '../components/Inspector/LegendSection'
+import StatsSection from '../components/Inspector/StatsSection'
 
 const SIZE_EXCLUDE = [...SIZE_OWN, ...MARGIN_IDS]
 const CAT_KEY = 'ig-inspector-cat'
@@ -199,6 +200,12 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
           </label>
         )}
         {options('chart', { flat: chartGroups < 2, query })}
+        {chart.metadata.id === 'igraphs.meanerror' && (
+          <StatsSection
+            rows={rendered ? rendered.mappedData : null}
+            test={visualOptions.sigTest ?? defaults.sigTest}
+          />
+        )}
       </>
     ) : (
       <p className={S.small}>{t('insp.noOptions')}</p>

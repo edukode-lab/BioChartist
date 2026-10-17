@@ -29,6 +29,8 @@ export { default as treemap } from './treemap'
 export { default as violinplot } from './violinplot'
 // iGraphs
 export { default as meanerror } from './meanerror'
+export { summarize } from './meanerror/stats'
+export { significance, stars } from './meanerror/significance'
 export { default as voronoitreemap } from './voronoitreemap'
 export { default as voronoidiagram } from './voronoidiagram'
 export { default as chorddiagram } from './chorddiagram'

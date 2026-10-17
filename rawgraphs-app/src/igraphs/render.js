@@ -69,7 +69,13 @@ export function translateNotes(node, lang) {
   node.querySelectorAll('text.ig-note').forEach((t) => {
     const kind = t.getAttribute('data-error')
     const n = t.getAttribute('data-n')
-    t.textContent = translate(lang, kind && kind !== 'none' ? `note.mean.${kind}` : 'note.mean', { n })
+    const test = t.getAttribute('data-test')
+    let text = translate(lang, kind && kind !== 'none' ? `note.mean.${kind}` : 'note.mean', { n })
+    if (test && test !== 'none') {
+      text += ' · ' + translate(lang, `note.test.${test}`)
+      if (t.getAttribute('data-stars') !== '0') text += ': ' + translate(lang, 'note.stars')
+    }
+    t.textContent = text
   })
 }
 

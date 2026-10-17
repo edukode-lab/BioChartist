@@ -99,3 +99,40 @@ describe('mean ± error chart', () => {
     expect(node.querySelector('.ig-note').textContent).toBe('Mean (n = 2)')
   })
 })
+
+describe('significance marks', () => {
+  const rows = [
+    ...[21, 22, 23, 21.5].map((y) => ({ t: 'Control', y })),
+    ...[31, 33, 32, 34].map((y) => ({ t: 'N', y })),
+    ...[22, 23, 21, 22.5].map((y) => ({ t: 'P', y })),
+  ]
+  const mapping = {
+    value: { value: ['y'], mappedType: 'number' },
+    group: { value: ['t'], mappedType: 'string' },
+  }
+  const draw = (visualOptions) => {
+    const node = document.createElement('div')
+    const r = renderChart(node, { chart: meanerror, data: { dataset: rows, dataTypes }, mapping, visualOptions, lang: 'es' })
+    expect(r.error).toBeNull()
+    return node
+  }
+  it('brackets only over significant pairs, all inside the plot', () => {
+    const node = draw({ sigTest: 'auto' })
+    const marks = [...node.querySelectorAll('.ig-bracket text')].map((t) => t.textContent)
+    expect(marks).toEqual(['***', '***']) // Control–N and N–P; Control–P is not significant
+    node.querySelectorAll('.ig-bracket path').forEach((p) => {
+      const y = Number(p.getAttribute('d').match(/V([-\d.]+)/)[1])
+      expect(y).toBeGreaterThanOrEqual(0)
+    })
+    expect(node.querySelector('.ig-note').textContent).toBe(
+      'Media ± DE (n = 4) · ANOVA + Tukey: * p < 0,05; ** p < 0,01; *** p < 0,001'
+    )
+  })
+  it('ns pairs on request, p values instead of stars, Dunnett against the first group', () => {
+    const node = draw({ sigTest: 'control', sigShowNs: true, sigLabel: 'p' })
+    const marks = [...node.querySelectorAll('.ig-bracket text')].map((t) => t.textContent)
+    expect(marks).toHaveLength(2)
+    expect(marks.some((m) => m === 'p < 0.001')).toBe(true)
+    expect(node.querySelector('.ig-note').textContent).toBe('Media ± DE (n = 4) · ANOVA + Dunnett')
+  })
+})
