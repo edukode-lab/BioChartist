@@ -1,7 +1,7 @@
 // Customisation panel: a rail of categories on the left, one short page per
 // category on the right. Style settings (igraphs/globalStyle) and the chart's
 // own options (routed by igraphs/inspectorCategories) share the same pages.
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import S from './ui.module.scss'
 import I from '../components/Inspector/Inspector.module.scss'
 import { useT } from '../igraphs/i18n'
@@ -60,7 +60,7 @@ function saveCat(cat) {
 }
 
 /** Right pane: category rail + the page of the chosen category. */
-export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOptions, style, setStyle, rendered, onExport }) {
+export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOptions, style, setStyle, rendered, onExport, jump }) {
   const t = useT()
   const [picked, setPicked] = useState(loadCat)
   const [resetCount, setResetCount] = useState(0)
@@ -76,6 +76,10 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
     setPicked(c)
     saveCat(c)
   }
+  // a click on the figure opens the page of what was clicked
+  useEffect(() => {
+    if (jump && jump.cat) pick(jump.cat)
+  }, [jump]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const resetCategory = (c) => {
     // the texts the user typed are content, not style: a reset keeps them

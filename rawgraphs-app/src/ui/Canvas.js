@@ -4,6 +4,7 @@ import { useLang, useT } from '../igraphs/i18n'
 import { renderChart } from '../igraphs/render'
 import { missingDimensions } from '../igraphs/autoMap'
 import { dimensionName } from '../igraphs/dimensionHelp'
+import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../igraphs/figurePick'
 
 // The chart is drawn at its real size and scaled down with a CSS transform to
 // fit the pane, so the exported SVG is never touched.
@@ -18,8 +19,10 @@ const EDITOR_ICON = (
 /**
  * @param {number[]} zoomLevels  fixed zooms offered next to "Fit" (1 = 100%)
  * @param {function} onOpenEditor  shows a button that opens the figure editor
+ * @param {function} onPick  called with a panel category when a part of the figure is clicked
+ * @param {string} vision  colour-vision preview (figurePick CVD_MODES); screen only, never exported
  */
-export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor }) {
+export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, vision = 'none' }) {
   const t = useT()
   const lang = useLang()
   const ref = useRef(null)
@@ -111,13 +114,29 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       {!hidden && palette && palette.status === 'continuous' && (
         <div className={`${S.notice} ${S.warn}`}>{t('style.paletteContinuous')}</div>
       )}
+      {CVD_MATRICES[vision] && (
+        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+          <filter id={`ig-cvd-${vision}`}>
+            <feColorMatrix type="matrix" values={colorMatrixValues(CVD_MATRICES[vision])} />
+          </filter>
+        </svg>
+      )}
       <div
-        className={`${S.canvasPaper} ${S.canvasSheet}`}
+        className={`${S.canvasPaper} ${S.canvasSheet} ${onPick ? S.pickable : ''}`}
         style={{
           display: hidden ? 'none' : 'block',
           width: svgSize ? svgSize.w * scale + 2 * PAPER_PAD : undefined,
           height: svgSize ? svgSize.h * scale + 2 * PAPER_PAD : undefined,
+          filter: vision === 'grayscale' ? 'grayscale(1)' : CVD_MATRICES[vision] ? `url(#ig-cvd-${vision})` : undefined,
         }}
+        onClick={
+          onPick
+            ? (e) => {
+                const cat = pickCategory(e.target, ref.current && ref.current.querySelector('svg'))
+                if (cat) onPick(cat)
+              }
+            : undefined
+        }
       >
         <div
           ref={ref}

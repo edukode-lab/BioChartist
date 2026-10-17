@@ -62,6 +62,9 @@ export default function IGraphsApp() {
   const [dialog, setDialog] = useState(null) // {kind: 'export'|'template'|'format'|'category', ...}
   const [editorOpen, setEditorOpen] = useState(false)
   const closeEditor = useCallback(() => setEditorOpen(false), [])
+  const [jump, setJump] = useState(null) // {cat}: a click on the figure opens that panel page
+  const onPick = useCallback((cat) => setJump({ cat }), [])
+  const preview = useRef(null) // live preview window for a second screen
   const [selectedCol, setSelectedCol] = useState(null)
   const [dragCol, setDragCol] = useState(null)
   const [history, setHistory] = useState({ undo: [], redo: [] })
@@ -416,10 +419,41 @@ export default function IGraphsApp() {
         style={style}
         onRendered={setRendered}
         onOpenEditor={() => setEditorOpen(true)}
+        onPick={onPick}
       />
     )
 
   const onExport = svg ? () => setDialog({ kind: 'export' }) : null
+
+  // the preview window shows a copy of the figure, refreshed after every change
+  const writePreview = () => {
+    const w = preview.current
+    if (!w || w.closed || !svg) return
+    const box = w.document.getElementById('figure')
+    if (box) box.innerHTML = svg.outerHTML
+  }
+  const openPreview = () => {
+    let w = preview.current
+    if (!w || w.closed) {
+      w = window.open('', 'igraphs-preview', 'popup,width=1000,height=760')
+      if (!w) {
+        window.alert(t('editor.previewBlocked'))
+        return
+      }
+      w.document.title = t('editor.previewTitle')
+      w.document.body.innerHTML = '<div id="figure"></div>'
+      const css = w.document.createElement('style')
+      css.textContent =
+        'html,body{margin:0;height:100%;background:#e9ecf1}' +
+        '#figure{height:100%;display:flex;align-items:center;justify-content:center}' +
+        '#figure svg{max-width:96vw;max-height:96vh;width:auto;height:auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.12)}'
+      w.document.head.appendChild(css)
+      preview.current = w
+    }
+    writePreview()
+    w.focus()
+  }
+  useEffect(writePreview) // eslint-disable-line react-hooks/exhaustive-deps
   const inspectorPane = chart && (
     <InspectorPane
       chart={chart}
@@ -431,6 +465,7 @@ export default function IGraphsApp() {
       setStyle={setStyle}
       rendered={rendered}
       onExport={onExport}
+      jump={jump}
     />
   )
   // while the editor is open it holds the only canvas and panel
@@ -576,6 +611,7 @@ export default function IGraphsApp() {
             dialogOpen={!!dialog}
             onClose={closeEditor}
             onExport={onExport}
+            onPreview={openPreview}
             inspector={inspectorPane}
             canvas={
               <Canvas
@@ -586,6 +622,7 @@ export default function IGraphsApp() {
                 style={style}
                 onRendered={setRendered}
                 zoomLevels={[1, 2]}
+                onPick={onPick}
               />
             }
           />

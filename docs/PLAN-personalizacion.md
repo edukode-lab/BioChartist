@@ -21,7 +21,7 @@ Cada fase es uno o varios commits y termina con la etiqueta `fase-N`.
 | 7 | Gráfico y Formas: controles modernos, opciones traducidas, buscador | hecha |
 | 8 | Textos y datos: renombrar/ordenar categorías, títulos de eje, cursiva y superíndices, letra de panel | hecha |
 | 9 | Ejes y capa global: rejilla, grosor, decimales, contorno, tramas B/N | hecha |
-| 10 | Editor avanzado: clic → categoría, simular daltonismo, abrir en otra ventana | |
+| 10 | Editor avanzado: clic → categoría, simular daltonismo, abrir en otra ventana | hecha |
 | 11 | Temas propios: guardar, importar/exportar, copiar/pegar estilo | |
 | 12 | Opciones por gráfico (proyecto aparte) | |
 

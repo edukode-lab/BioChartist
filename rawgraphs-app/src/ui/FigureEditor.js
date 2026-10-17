@@ -1,12 +1,15 @@
 // Full-screen figure editor: the same chart and customisation panel as the
-// studio, with room to look at the figure. It keeps no state of its own, so
-// every change is the studio's change too.
-import React, { useEffect, useRef } from 'react'
+// studio, with room to look at the figure. It keeps no state of its own
+// beyond the screen-only colour-vision preview, so every change is the
+// studio's change too.
+import React, { useEffect, useRef, useState } from 'react'
 import S from './ui.module.scss'
 import { useT } from '../igraphs/i18n'
+import { CVD_MODES } from '../igraphs/figurePick'
 
-export default function FigureEditor({ chartName, canvas, inspector, onClose, onExport, dialogOpen }) {
+export default function FigureEditor({ chartName, canvas, inspector, onClose, onExport, onPreview, dialogOpen }) {
   const t = useT()
+  const [vision, setVision] = useState('none')
   // a dialog opened from here (export) handles its own Escape
   const blocked = useRef(dialogOpen)
   blocked.current = dialogOpen
@@ -33,13 +36,29 @@ export default function FigureEditor({ chartName, canvas, inspector, onClose, on
           {t('editor.title')}
           {chartName && <span> · {chartName}</span>}
         </h2>
+        <label className={S.editorVision} title={t('editor.visionHint')}>
+          <span>{t('editor.vision')}</span>
+          <select className={S.select} value={vision} onChange={(e) => setVision(e.target.value)}>
+            {CVD_MODES.map((m) => (
+              <option key={m} value={m}>
+                {t('vision.' + m)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {onPreview && (
+          <button type="button" className={S.btn} onClick={onPreview} title={t('editor.previewHint')}>
+            ⧉ {t('editor.preview')}
+          </button>
+        )}
         <span className={S.editorHint}>{t('editor.escHint')}</span>
         <button type="button" className={`${S.btn} ${S.primary}`} disabled={!onExport} onClick={onExport}>
           {t('top.export')}
         </button>
       </header>
+      {vision !== 'none' && <p className={S.editorVisionNote}>{t('editor.visionNote', { mode: t('vision.' + vision) })}</p>}
       <div className={S.editorBody}>
-        <main className={S.editorStage}>{canvas}</main>
+        <main className={S.editorStage}>{React.cloneElement(canvas, { vision })}</main>
         <aside className={S.editorSide}>{inspector}</aside>
       </div>
     </div>
