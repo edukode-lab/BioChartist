@@ -3,6 +3,8 @@
 // customisation without touching its render code. Because the export reads the
 // SVG from the DOM, everything here also ends up in SVG/PNG/JPG exports.
 
+import { interpolateSpectral, interpolateTurbo, quantize, rgb, schemeCategory10 } from 'd3'
+
 export const FONT_OPTIONS = [
   { value: '', label: '' },
   { value: 'Inter, sans-serif', label: 'Inter' },
@@ -16,14 +18,26 @@ export const FONT_OPTIONS = [
 // names shown to the user are in i18n: palette.<id> and preset.<id>
 export const PALETTES = [
   { id: '', colors: [] },
+  { id: 'categorical', colors: [...schemeCategory10] },
+  // these two are continuous ramps: they are sampled once per category
+  { id: 'spectral', colors: [], interpolate: interpolateSpectral },
+  { id: 'turbo', colors: [], interpolate: interpolateTurbo },
   { id: 'okabe', colors: ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'] },
   { id: 'tableau', colors: ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'] },
   { id: 'npg', colors: ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F', '#8491B4', '#91D1C2', '#DC0000', '#7E6148', '#B09C85'] },
   { id: 'dark2', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02', '#a6761d', '#666666'] },
   { id: 'set2', colors: ['#66c2a5', '#fc8d62', '#8da0cb', '#e78ac3', '#a6d854', '#ffd92f', '#e5c494', '#b3b3b3'] },
+  { id: 'tableau20', colors: ['#4e79a7', '#a0cbe8', '#f28e2b', '#ffbe7d', '#59a14f', '#8cd17d', '#b6992d', '#f1ce63', '#499894', '#86bcb6', '#e15759', '#ff9d9a', '#79706e', '#bab0ac', '#d37295', '#fabfd2', '#b07aa1', '#d4a6c8', '#9d7660', '#d7b5a6'] },
   { id: 'blues', colors: ['#08306b', '#2171b5', '#6baed6', '#c6dbef', '#deebf7'] },
   { id: 'gray', colors: ['#252525', '#636363', '#969696', '#cccccc', '#f0f0f0'] },
 ]
+
+/** Colours a palette gives to n categories (ramps are sampled, fixed ones are as they are). */
+export function paletteColors(pal, n) {
+  if (!pal) return []
+  if (pal.interpolate) return quantize(pal.interpolate, Math.max(2, n)).map((c) => rgb(c).formatHex())
+  return pal.colors
+}
 
 export const STYLE_PRESETS = [
   { id: 'publication', style: { fontFamily: '"Times New Roman", Times, serif', fontScale: 100, palette: 'okabe', textColor: '#000000', padding: 10 } },
@@ -34,6 +48,7 @@ export const STYLE_PRESETS = [
 export const DEFAULT_STYLE = {
   palette: '',
   paletteReverse: false,
+  customColors: null, // user-edited list that replaces the palette's colours
   title: '',
   subtitle: '',
   caption: '',
@@ -80,6 +95,41 @@ function isNeutral(r, g, b) {
   return sat < 0.15 || l > 0.96 || l < 0.06
 }
 
+function hexToHsl(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  if (max === min) return [0, 0, l]
+  const d = max - min
+  const sat = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [h * 60, sat, l]
+}
+
+function hslToHex(h, s, l) {
+  const f = (n) => {
+    const k = (n + h / 30) % 12
+    const a = s * Math.min(l, 1 - l)
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+  }
+  return toHex(f(0), f(8), f(4))
+}
+
+// Repeats the palette with shifted lightness so extra categories still get
+// distinct colours (round 1 darker, round 2 lighter, ...).
+function extendPalette(colors, n) {
+  const out = [...colors]
+  const shifts = [-0.14, 0.16, -0.26, 0.28, -0.36, 0.38]
+  for (let i = colors.length; i < n; i++) {
+    const round = Math.floor(i / colors.length)
+    const shift = shifts[(round - 1) % shifts.length]
+    const [h, s, l] = hexToHsl(colors[i % colors.length])
+    out.push(hslToHex(h, s, Math.min(0.92, Math.max(0.12, l + shift))))
+  }
+  return out
+}
+
 function parseRgb(str) {
   const m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(str || '')
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null
@@ -87,10 +137,9 @@ function parseRgb(str) {
 
 /**
  * Maps each distinct data colour (in order of appearance) to the palette.
- * @returns {{status: 'ok'|'continuous'|'tooMany'|'none', categories: number, colors: number}}
+ * @returns {{status: 'ok'|'extended'|'continuous'|'none', categories: number, colors: number}}
  */
-function recolor(svg, palette, reverse) {
-  const colors = reverse ? [...palette].reverse() : palette
+function recolor(svg, getColors, reverse) {
   const shapes = Array.from(svg.querySelectorAll(SHAPES))
   const map = new Map()
   const found = []
@@ -104,17 +153,20 @@ function recolor(svg, palette, reverse) {
       found.push([el, prop, key])
     })
   })
+  const base = getColors(map.size)
+  const colors = reverse ? [...base].reverse() : base
   const result = { categories: map.size, colors: colors.length }
   if (map.size === 0) return { ...result, status: 'none' }
   if (map.size > MAX_CATEGORIES) return { ...result, status: 'continuous' } // a gradient: leave alone
-  // two categories with the same colour would read as one: keep the chart's colours
-  if (map.size > colors.length) return { ...result, status: 'tooMany' }
+  // more categories than colours: derive extra shades so none repeats
+  const extended = map.size > colors.length
+  const used = extended ? extendPalette(colors, map.size) : colors
   let i = 0
-  map.forEach((_, key) => map.set(key, colors[i++]))
+  map.forEach((_, key) => map.set(key, used[i++]))
   found.forEach(([el, prop, key]) => {
     el.style[prop] = map.get(key)
   })
-  return { ...result, status: 'ok' }
+  return { ...result, status: extended ? 'extended' : 'ok' }
 }
 
 // a colour scale over numbers or dates is a gradient, however few values it has
@@ -140,10 +192,11 @@ export function applyGlobalStyle(container, style, options = {}) {
   // 0. categorical palette
   const pal = PALETTES.find((p) => p.id === s.palette)
   let palette = null
-  if (pal && pal.colors.length) {
+  if (pal && pal.id) {
+    const custom = s.customColors && s.customColors.length ? s.customColors : null
     palette = hasContinuousScale(options)
-      ? { status: 'continuous', colors: pal.colors.length }
-      : recolor(svg, pal.colors, s.paletteReverse)
+      ? { status: 'continuous', colors: 0 }
+      : recolor(svg, (n) => custom || paletteColors(pal, n), s.paletteReverse)
   }
 
   // 1. text: font family, scale, colour (before adding our own texts)

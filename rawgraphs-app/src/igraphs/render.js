@@ -23,6 +23,15 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style }
     // an option left empty keeps its default instead of erasing it
     const given = Object.fromEntries(Object.entries(visualOptions || {}).filter(([, v]) => v !== undefined))
     const options = { ...defaultVisualOptions(chart, mapping), ...given }
+    // Category colours are chosen in Style, so a category scale always follows the data:
+    // a list saved earlier (fewer categories, older mapping) must not truncate it.
+    Object.keys(options).forEach((k) => {
+      const v = options[k]
+      if (v && typeof v === 'object' && v.scaleType === 'ordinal' && v.userScaleValues) {
+        const { userScaleValues, ...rest } = v
+        options[k] = rest
+      }
+    })
     const viz = rawChart(chart, {
       data: data.dataset,
       mapping,

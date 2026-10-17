@@ -71,6 +71,21 @@ export const colorPresets = {
  */
 export const scaleTypes = Object.keys(colorPresets)
 
+// A fixed scheme (e.g. 10 colours) with more categories than colours: repeat it
+// with shifted lightness so every category still gets its own colour.
+function extendRange(colors, n) {
+  if (colors.length >= n) return colors
+  const shifts = [-0.14, 0.16, -0.26, 0.28, -0.36, 0.38]
+  const out = [...colors]
+  for (let i = colors.length; i < n; i++) {
+    const shift = shifts[(Math.floor(i / colors.length) - 1) % shifts.length]
+    const c = d3Color.hsl(colors[i % colors.length])
+    c.l = Math.min(0.92, Math.max(0.12, c.l + shift))
+    out.push(c.formatHex())
+  }
+  return out
+}
+
 /**
  *
  * @param {*} scaleType
@@ -106,18 +121,12 @@ export function getPresetScale(scaleType, domain, interpolator) {
       )
     }
     const interpolatorValue = colorPresets.ordinal[interpolator].value
-    let scaleRange = Array.isArray(interpolatorValue)
-      ? interpolatorValue
+    const scaleRange = Array.isArray(interpolatorValue)
+      ? extendRange(interpolatorValue, domain.length)
       : quantize(interpolatorValue, domain.length)
 
-    let finalDomain = domain
-
-    if (scaleRange.length < domain.length) {
-      finalDomain = domain.slice(0, scaleRange.length)
-    }
-
     return scaleOrdinal()
-      .domain(finalDomain)
+      .domain(domain)
       .range(scaleRange)
       .unknown(NO_COLOR)
   }

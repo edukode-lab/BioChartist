@@ -174,6 +174,7 @@ const ChartOptionColorScale = ({
 
   const handleChangeValues = useCallback(
     (nextUserValues) => {
+      initialValue.current = true
       let valuesForFinalScale = getUserValuesForFinalScale(nextUserValues)
 
       //notify ui
@@ -212,7 +213,8 @@ const ChartOptionColorScale = ({
 
   const handleChangeScaleType = useCallback(
     (nextScaleType) => {
-
+      // once a scale is set, the auto-reset effect must not run again until the mapping changes
+      initialValue.current = true
       setScaleType(nextScaleType)
 
       //update interpolators
@@ -249,6 +251,7 @@ const ChartOptionColorScale = ({
 
   const handleSetInterpolator = useCallback(
     (nextInterpolator, customUserValues) => {
+      initialValue.current = true
       setInterpolator(nextInterpolator)
 
       //user values

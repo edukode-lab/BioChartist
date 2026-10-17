@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import S from './ui.module.scss'
 import { useLang, useT } from '../igraphs/i18n'
-import { renderChart } from '../igraphs/render'
+import { defaultVisualOptions, renderChart } from '../igraphs/render'
 import { missingDimensions } from '../igraphs/autoMap'
 import { dimensionName } from '../igraphs/dimensionHelp'
 import StylePanel from '../components/Inspector'
@@ -96,7 +96,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
         </div>
       )}
       {error && <div className={`${S.notice} ${S.error}`}>{t('edit.error', { msg: error })}</div>}
-      {!hidden && palette && palette.status === 'tooMany' && (
+      {!hidden && palette && palette.status === 'extended' && (
         <div className={`${S.notice} ${S.warn}`}>{t('style.paletteTooMany', { colors: palette.colors, n: palette.categories })}</div>
       )}
       {!hidden && palette && palette.status === 'continuous' && (
@@ -192,6 +192,7 @@ function SizePanel({ visualOptions, setVisualOptions }) {
 export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOptions, style, setStyle, rendered }) {
   const t = useT()
   const [tab, setTab] = useState('style')
+  const [resetCount, setResetCount] = useState(0)
   return (
     <>
       <div className={S.tabs} role="tablist">
@@ -208,12 +209,23 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
           </button>
         ))}
       </div>
-      {tab === 'style' && <StylePanel style={style} setStyle={setStyle} />}
+      {tab === 'style' && <StylePanel style={style} setStyle={setStyle} categories={rendered && rendered.palette ? rendered.palette.categories : undefined} />}
       {tab === 'size' && <SizePanel visualOptions={visualOptions} setVisualOptions={setVisualOptions} />}
       {tab === 'advanced' && (
         <>
           <p className={S.small}>{t('tab.advancedHelp')}</p>
+          <button
+            type="button"
+            className={S.link}
+            onClick={() => {
+              setVisualOptions(defaultVisualOptions(chart, mapping))
+              setResetCount((n) => n + 1) // remount so the colour editor re-initialises
+            }}
+          >
+            {t('tab.resetOptions')}
+          </button>
           <ChartOptions
+            key={resetCount}
             chart={chart}
             dataset={data.dataset}
             mapping={mapping}

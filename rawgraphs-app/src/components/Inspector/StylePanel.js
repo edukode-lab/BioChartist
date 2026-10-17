@@ -12,12 +12,13 @@ import {
   DEFAULT_STYLE,
   FONT_OPTIONS,
   PALETTES,
+  paletteColors,
   STYLE_PRESETS,
 } from '../../igraphs/globalStyle'
 import { useT } from '../../igraphs/i18n'
 
 /** Chart-independent styling: titles, colours, text, frame. Works for every chart. */
-export default function StylePanel({ style, setStyle }) {
+export default function StylePanel({ style, setStyle, categories }) {
   const t = useT()
   const [open, setOpen] = useState({ titles: true, colors: true, text: true, frame: false })
   const set = (key) => (value) => setStyle((prev) => ({ ...prev, [key]: value }))
@@ -33,8 +34,13 @@ export default function StylePanel({ style, setStyle }) {
     ...f,
     label: !f.value ? t('style.default') : f.mono ? t('style.fontMono') : f.label,
   }))
-  const base = PALETTES.find((p) => p.id === style.palette)?.colors || []
-  const paletteColors = style.paletteReverse ? [...base].reverse() : base
+  const pal = PALETTES.find((p) => p.id === style.palette)
+  const custom = style.customColors && style.customColors.length ? style.customColors : null
+  const base = custom || paletteColors(pal, categories || 8)
+  const shown = style.paletteReverse ? [...base].reverse() : base
+  // editing a swatch freezes what is on screen as a custom list
+  const editColor = (i, value) =>
+    setStyle((prev) => ({ ...prev, customColors: shown.map((c, j) => (j === i ? value : c)), paletteReverse: false }))
   const align = ['left', 'center', 'right'].map((a) => ({ value: a, label: t('style.' + a) }))
 
   return (
@@ -75,14 +81,26 @@ export default function StylePanel({ style, setStyle }) {
       </Group>
 
       <Group title={t('style.colors')} open={open.colors} onToggle={toggle('colors')}>
-        <SelectField label={t('style.palette')} value={style.palette} onChange={set('palette')} options={palettes} />
+        <SelectField label={t('style.palette')} value={style.palette} onChange={(v) => setStyle((prev) => ({ ...prev, palette: v, customColors: null }))} options={palettes} />
         {style.palette && (
           <>
             <div className={S.swatches}>
-              {paletteColors.map((c) => (
-                <span key={c} className={S.swatch} style={{ background: c }} />
+              {shown.map((c, i) => (
+                <input
+                  key={i}
+                  type="color"
+                  className={S.swatch}
+                  value={c.length === 7 ? c : '#000000'}
+                  title={t('style.editColor')}
+                  onChange={(e) => editColor(i, e.target.value)}
+                />
               ))}
             </div>
+            {custom && (
+              <button type="button" className={S.link} onClick={() => setStyle((prev) => ({ ...prev, customColors: null }))}>
+                {t('style.resetColors')}
+              </button>
+            )}
             <ToggleField label={t('style.reverse')} value={style.paletteReverse} onChange={set('paletteReverse')} />
           </>
         )}

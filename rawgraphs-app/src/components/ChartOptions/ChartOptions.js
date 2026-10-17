@@ -194,6 +194,12 @@ function WrapControlComponent({
   )
 }
 
+// Category colours are picked in Style. The colour-scale editor of a category scale stays
+// mounted but out of sight: it also keeps the scale in step with the mapped data, and it
+// is what switches to a gradient (shown) when a number or date drives the colour.
+const isCategoryScale = (def, value) =>
+  def.type === 'colorScale' && ((Array.isArray(value) ? value[0] : value)?.scaleType ?? 'ordinal') === 'ordinal'
+
 const ChartOptions = ({
   chart,
   dataset,
@@ -265,9 +271,10 @@ const ChartOptions = ({
   return (
     <div className={styles['chart-options']}>
       {map(optionsDefinitionsByGroup, (options, groupName) => {
+        const allHidden = Object.keys(options).every((id) => isCategoryScale(options[id], visualOptions?.[id]))
         return (
+          <div key={groupName} style={allHidden ? { display: 'none' } : undefined}>
           <Group
-            key={groupName}
             title={groupName}
             open={!collapseStatus[groupName]}
             onToggle={() =>
@@ -278,11 +285,12 @@ const ChartOptions = ({
             }
           >
             {map(options, (def, optionId) => {
+              const hide = isCategoryScale(def, visualOptions?.[optionId])
               // repeated options: notice that value is set to a default if undefined
               // this is caused by changes in shapes of the mapping object
               // (when a new value is dragged to the dimension that repeats the option)
               // the same approach is applied in option validation by the raw core lib
-              return def.repeatFor ? (
+              const control = def.repeatFor ? (
                 get(
                   mapping,
                   `[${def.repeatFor}].value`,
@@ -341,6 +349,13 @@ const ChartOptions = ({
                   isEnabled={enabledOptions[optionId]}
                 />
               )
+              return hide ? (
+                <div key={optionId} style={{ display: 'none' }}>
+                  {control}
+                </div>
+              ) : (
+                control
+              )
             })}
             {groupName === 'artboard' && visualOptions.showLegend && (
               <p className="small">
@@ -349,6 +364,7 @@ const ChartOptions = ({
               </p>
             )}
           </Group>
+          </div>
         )
       })}
       {setStyleOptions && (
