@@ -36,6 +36,7 @@ import FitNotice from './FitNotice'
 import DataGridEditor from './DataGridEditor'
 import { Canvas } from './Canvas'
 import { InspectorPane } from './Inspector'
+import FigureEditor from './FigureEditor'
 import TemplateDialog from './TemplateDialog'
 import FormatDialog from './FormatDialog'
 import CategoryDialog from './CategoryDialog'
@@ -59,6 +60,8 @@ export default function IGraphsApp() {
   const [rendered, setRendered] = useState(null)
   const [galleryOpen, setGalleryOpen] = useState(false)
   const [dialog, setDialog] = useState(null) // {kind: 'export'|'template'|'format'|'category', ...}
+  const [editorOpen, setEditorOpen] = useState(false)
+  const closeEditor = useCallback(() => setEditorOpen(false), [])
   const [selectedCol, setSelectedCol] = useState(null)
   const [dragCol, setDragCol] = useState(null)
   const [history, setHistory] = useState({ undo: [], redo: [] })
@@ -290,6 +293,7 @@ export default function IGraphsApp() {
     setDragCol(null)
     setDialog(null)
     setGalleryOpen(false)
+    setEditorOpen(false)
     setPicked(null)
     clearHistory()
   }, [loader])
@@ -401,11 +405,22 @@ export default function IGraphsApp() {
         onTemplate={(chartId) => setDialog({ kind: 'template', chartId })}
         onClose={chart ? () => setGalleryOpen(false) : null}
       />
+    ) : editorOpen ? (
+      <p className={S.editorPlaceholder}>{t('editor.isOpen')}</p>
     ) : (
-      <Canvas chart={chart} data={data} mapping={mapping} visualOptions={visualOptions} style={style} onRendered={setRendered} />
+      <Canvas
+        chart={chart}
+        data={data}
+        mapping={mapping}
+        visualOptions={visualOptions}
+        style={style}
+        onRendered={setRendered}
+        onOpenEditor={() => setEditorOpen(true)}
+      />
     )
 
-  const inspector = chart ? (
+  const onExport = svg ? () => setDialog({ kind: 'export' }) : null
+  const inspectorPane = chart && (
     <InspectorPane
       chart={chart}
       data={data}
@@ -415,8 +430,13 @@ export default function IGraphsApp() {
       style={style}
       setStyle={setStyle}
       rendered={rendered}
-      onExport={svg ? () => setDialog({ kind: 'export' }) : null}
+      onExport={onExport}
     />
+  )
+  // while the editor is open it holds the only canvas and panel
+  const showEditor = editorOpen && chart && !galleryOpen
+  const inspector = chart ? (
+    showEditor ? <p className={S.editorPlaceholder}>{t('editor.isOpen')}</p> : inspectorPane
   ) : (
     <div className={S.paneBody}>
       <p className={S.paneHint}>{t('pane.noChartStyle')}</p>
@@ -550,6 +570,26 @@ export default function IGraphsApp() {
           </main>
         )}
 
+        {showEditor && (
+          <FigureEditor
+            chartName={info && info.name}
+            dialogOpen={!!dialog}
+            onClose={closeEditor}
+            onExport={onExport}
+            inspector={inspectorPane}
+            canvas={
+              <Canvas
+                chart={chart}
+                data={data}
+                mapping={mapping}
+                visualOptions={visualOptions}
+                style={style}
+                onRendered={setRendered}
+                zoomLevels={[1, 2]}
+              />
+            }
+          />
+        )}
         {dialog && dialog.kind === 'export' && (
           <ExportDialog
             svg={svg}

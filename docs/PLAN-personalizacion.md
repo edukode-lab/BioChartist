@@ -14,7 +14,7 @@ Cada fase es uno o varios commits y termina con la etiqueta `fase-N`.
 | 0 | Preparación: punto de restauración, Vitest, lista de comprobación | hecha |
 | 1 | Panel derecho a toda la altura | hecha |
 | 2 | Esqueleto por categorías (mover lo existente, sin funciones nuevas) | hecha |
-| 3 | Editor de figura básico (pantalla completa, zoom, Esc, barra de estado) | |
+| 3 | Editor de figura básico (pantalla completa, zoom, Esc) | hecha |
 | 4 | Controles base: interruptor, segmentado, selector de color | |
 | 5 | Colores: paletas visuales, categoría → color con nombres, control en gris, opacidad | |
 | 6 | Tamaño: tarjetas, candado de proporción, unidades, márgenes en diagrama | |

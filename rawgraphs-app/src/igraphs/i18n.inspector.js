@@ -32,6 +32,12 @@ export const es = {
   'optgroup.axes': 'Ejes',
   'optgroup.colors': 'Colores',
   'optgroup.color': 'Colores',
+  'editor.open': 'Editor de figura',
+  'editor.openHint': 'Abrir la figura a pantalla completa para verla mejor mientras la ajustas',
+  'editor.title': 'Editor de figura',
+  'editor.back': 'Volver al Studio',
+  'editor.escHint': 'Esc para cerrar',
+  'editor.isOpen': 'La figura está abierta en el Editor de figura.',
 }
 
 export const en = {
@@ -66,4 +72,10 @@ export const en = {
   'optgroup.axes': 'Axes',
   'optgroup.colors': 'Colours',
   'optgroup.color': 'Colours',
+  'editor.open': 'Figure editor',
+  'editor.openHint': 'Open the figure full screen to see it better while you adjust it',
+  'editor.title': 'Figure editor',
+  'editor.back': 'Back to the studio',
+  'editor.escHint': 'Esc to close',
+  'editor.isOpen': 'The figure is open in the figure editor.',
 }

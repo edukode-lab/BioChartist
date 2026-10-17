@@ -9,7 +9,17 @@ import { dimensionName } from '../igraphs/dimensionHelp'
 // fit the pane, so the exported SVG is never touched.
 const PAPER_PAD = 12
 
-export function Canvas({ chart, data, mapping, visualOptions, style, onRendered }) {
+const EDITOR_ICON = (
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+    <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
+  </svg>
+)
+
+/**
+ * @param {number[]} zoomLevels  fixed zooms offered next to "Fit" (1 = 100%)
+ * @param {function} onOpenEditor  shows a button that opens the figure editor
+ */
+export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor }) {
   const t = useT()
   const lang = useLang()
   const ref = useRef(null)
@@ -17,7 +27,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
   const [error, setError] = useState(null)
   const [svgSize, setSvgSize] = useState(null)
   const [box, setBox] = useState(null)
-  const [fit, setFit] = useState(true)
+  const [zoom, setZoom] = useState('fit') // 'fit' or a fixed scale
   const [palette, setPalette] = useState(null)
   const missing = missingDimensions(chart, mapping)
 
@@ -58,7 +68,8 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
   }, [])
 
   const hidden = missing.length || error
-  let scale = 1
+  const fit = zoom === 'fit'
+  let scale = fit ? 1 : zoom
   if (fit && svgSize && box) {
     const pad = 2 * (PAPER_PAD + 20)
     scale = Math.min(1, (box.w - pad) / svgSize.w, (box.h - pad - 30) / svgSize.h)
@@ -69,15 +80,23 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
     <div ref={area} className={`${S.canvasArea} ${S.canvasFit}`}>
       {svgSize && !hidden && (
         <div className={S.zoomBar}>
-          <button type="button" className={`${S.zoomBtn} ${fit ? S.zoomOn : ''}`} onClick={() => setFit(true)}>
+          <button type="button" className={`${S.zoomBtn} ${fit ? S.zoomOn : ''}`} onClick={() => setZoom('fit')}>
             {t('canvas.fit')}
           </button>
-          <button type="button" className={`${S.zoomBtn} ${!fit ? S.zoomOn : ''}`} onClick={() => setFit(false)}>
-            100%
-          </button>
+          {zoomLevels.map((z) => (
+            <button key={z} type="button" className={`${S.zoomBtn} ${zoom === z ? S.zoomOn : ''}`} onClick={() => setZoom(z)}>
+              {Math.round(z * 100)}%
+            </button>
+          ))}
           <span className={S.small}>
             {svgSize.w} × {svgSize.h} px{fit && scale < 1 ? ` · ${Math.round(scale * 100)}%` : ''}
           </span>
+          {onOpenEditor && (
+            <button type="button" className={`${S.zoomBtn} ${S.editorBtn}`} onClick={onOpenEditor} title={t('editor.openHint')}>
+              {EDITOR_ICON}
+              {t('editor.open')}
+            </button>
+          )}
         </div>
       )}
       {missing.length > 0 && (
@@ -100,7 +119,15 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
           height: svgSize ? svgSize.h * scale + 2 * PAPER_PAD : undefined,
         }}
       >
-        <div ref={ref} style={{ transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: '0 0' }} />
+        <div
+          ref={ref}
+          style={{
+            // the real size, so a zoomed-in figure adds no empty scroll space
+            width: svgSize ? svgSize.w : undefined,
+            transform: scale !== 1 ? `scale(${scale})` : undefined,
+            transformOrigin: '0 0',
+          }}
+        />
       </div>
     </div>
   )
