@@ -78,6 +78,14 @@ export const es = {
   'colors.options': 'Opciones',
   'colors.fillOpacity': 'Opacidad del relleno',
   'colors.legacyCustom': 'Este proyecto usa una lista de colores editada con una versión anterior.',
+  'size.lock': 'Mantener la proporción',
+  'size.unit': 'Unidades',
+  'size.unitHint': 'Medidas a 96 puntos por pulgada (tamaño en pantalla). Para imprimir, al exportar en PNG elige 4× o más.',
+  'size.marginTop': 'Margen superior',
+  'size.marginRight': 'Margen derecho',
+  'size.marginBottom': 'Margen inferior',
+  'size.marginLeft': 'Margen izquierdo',
+  'size.drawingArea': 'área de dibujo',
 }
 
 export const en = {
@@ -158,4 +166,12 @@ export const en = {
   'colors.options': 'Options',
   'colors.fillOpacity': 'Fill opacity',
   'colors.legacyCustom': 'This project uses a colour list edited with an earlier version.',
+  'size.lock': 'Keep the proportions',
+  'size.unit': 'Units',
+  'size.unitHint': 'Sizes at 96 dots per inch (screen size). For print, choose 4× or more when exporting to PNG.',
+  'size.marginTop': 'Top margin',
+  'size.marginRight': 'Right margin',
+  'size.marginBottom': 'Bottom margin',
+  'size.marginLeft': 'Left margin',
+  'size.drawingArea': 'drawing area',
 }

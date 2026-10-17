@@ -1,7 +1,7 @@
 // Customisation panel: a rail of categories on the left, one short page per
 // category on the right. Style settings (igraphs/globalStyle) and the chart's
 // own options (routed by igraphs/inspectorCategories) share the same pages.
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import S from './ui.module.scss'
 import I from '../components/Inspector/Inspector.module.scss'
 import { useT } from '../igraphs/i18n'
@@ -24,17 +24,9 @@ import {
   TitlesSection,
 } from '../components/Inspector/StylePanel'
 import ChartOptions from '../components/ChartOptions'
+import { MARGIN_IDS, MarginsSection, SizeSection } from '../components/Inspector/SizePage'
 
-const SIZE_PRESETS = [
-  { id: 'paper1', w: 500, h: 380 },
-  { id: 'paper2', w: 900, h: 560 },
-  { id: 'slide', w: 960, h: 540 },
-  { id: 'square', w: 600, h: 600 },
-  { id: 'poster', w: 700, h: 990 },
-]
-const MIN_SIZE = 100
-const MAX_SIZE = 5000
-const SIZE_EXCLUDE = [...SIZE_OWN]
+const SIZE_EXCLUDE = [...SIZE_OWN, ...MARGIN_IDS]
 const CAT_KEY = 'ig-inspector-cat'
 const KEEP_ON_RESET = ['title', 'subtitle', 'caption']
 
@@ -63,72 +55,6 @@ function saveCat(cat) {
   } catch (e) {
     // not critical
   }
-}
-
-/** A size field: the chart only follows complete, sensible values. */
-function SizeInput({ value, onChange }) {
-  const [draft, setDraft] = useState(value ?? '')
-  useEffect(() => setDraft(value ?? ''), [value])
-  const valid = (n) => Number.isFinite(n) && n >= MIN_SIZE && n <= MAX_SIZE
-  // typing "500" goes through "5" and "50": wait until it is a real size
-  const commit = () => {
-    const n = Math.round(Number(draft))
-    if (valid(n)) onChange(n)
-    else setDraft(value ?? '')
-  }
-  return (
-    <input
-      className={S.input}
-      type="number"
-      min={MIN_SIZE}
-      max={MAX_SIZE}
-      step="10"
-      value={draft}
-      onChange={(e) => {
-        setDraft(e.target.value)
-        const n = Number(e.target.value)
-        // arrows of the field step by 10: follow them at once
-        if (valid(n) && Math.abs(n - (value || 0)) <= 10) onChange(n)
-      }}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === 'Enter' && commit()}
-    />
-  )
-}
-
-function SizeSection({ visualOptions, setVisualOptions }) {
-  const t = useT()
-  const w = visualOptions.width
-  const h = visualOptions.height
-  const set = (patch) => setVisualOptions((v) => ({ ...v, ...patch }))
-  return (
-    <Section title={t('size.format')}>
-      <div className={S.presetGrid}>
-        {SIZE_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={`${S.preset} ${p.w === w && p.h === h ? S.presetOn : ''}`}
-            onClick={() => set({ width: p.w, height: p.h })}
-          >
-            {t('size.' + p.id)}
-            <small>
-              {p.w} × {p.h}
-            </small>
-          </button>
-        ))}
-      </div>
-      <label className={S.fieldRow}>
-        {t('size.width')}
-        <SizeInput value={w} onChange={(width) => set({ width })} />
-      </label>
-      <label className={S.fieldRow}>
-        {t('size.height')}
-        <SizeInput value={h} onChange={(height) => set({ height })} />
-      </label>
-      <p className={S.small}>{t('size.hint')}</p>
-    </Section>
-  )
 }
 
 /** Right pane: category rail + the page of the chosen category. */
@@ -220,7 +146,15 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
     size: (
       <>
         <SizeSection visualOptions={visualOptions} setVisualOptions={setVisualOptions} />
-        <Section title={t('insp.margins')}>{options('size', { exclude: SIZE_EXCLUDE })}</Section>
+        <Section title={t('insp.margins')}>
+          <MarginsSection
+            visualOptions={visualOptions}
+            setVisualOptions={setVisualOptions}
+            defaults={defaults}
+            ids={byCategory.size || []}
+          />
+          {options('size', { exclude: SIZE_EXCLUDE })}
+        </Section>
         <FrameSection style={style} setStyle={setStyle} />
       </>
     ),

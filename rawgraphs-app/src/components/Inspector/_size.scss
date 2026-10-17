@@ -1,0 +1,157 @@
+// Size page: format cards, dimensions, margin diagram. Imported by Inspector.module.scss.
+
+.formatGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ig-space-2);
+  margin-bottom: var(--ig-space-3);
+}
+.formatCard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: var(--ig-radius-sm);
+  background: var(--ig-surface);
+  color: var(--ig-text);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--ig-accent);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ig-accent);
+    outline-offset: 1px;
+  }
+}
+.formatOn,
+.formatOn:hover {
+  border-color: var(--ig-accent);
+  background: var(--ig-accent-soft);
+}
+.formatThumb {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+
+  i {
+    display: block;
+    border: 1.5px solid var(--ig-text-3);
+    border-radius: 2px;
+    background: var(--ig-surface);
+  }
+  .formatOn & i {
+    border-color: var(--ig-accent);
+  }
+}
+.formatText {
+  min-width: 0;
+
+  b {
+    display: block;
+    font-weight: 500;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  small {
+    color: var(--ig-text-3);
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+}
+
+.dims {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr);
+  align-items: end;
+  gap: 6px;
+  margin-bottom: var(--ig-space-2);
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .label {
+    font-size: var(--ig-fs-xs);
+  }
+  .iconBtn {
+    margin-bottom: 1px;
+  }
+}
+.unitInput {
+  position: relative;
+  display: block;
+
+  .input {
+    padding-right: 30px;
+  }
+}
+.unitSuffix {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ig-text-3);
+  font-size: var(--ig-fs-xs);
+  pointer-events: none;
+}
+
+.marginBox {
+  position: relative;
+  height: 132px;
+  margin-bottom: var(--ig-space-2);
+  border: 1px dashed var(--ig-border-strong);
+  border-radius: 6px;
+  background: var(--ig-surface-2);
+}
+.marginInput {
+  position: absolute;
+  width: 54px;
+  padding: 2px 4px;
+  text-align: center;
+  font-size: 12px;
+}
+.mTop {
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.mBottom {
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.mLeft {
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.mRight {
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.marginInner {
+  position: absolute;
+  left: 66px;
+  right: 66px;
+  top: 38px;
+  bottom: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: 3px;
+  background: var(--ig-surface);
+  color: var(--ig-text-3);
+  font-size: 11px;
+  text-align: center;
+}
