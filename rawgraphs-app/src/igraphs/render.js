@@ -92,7 +92,8 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style }
     const rawViz = viz.renderToDOM(node, mappedData)
     const colors = colorCategories(viz, mappedData, mapping)
     const styled = style ? applyGlobalStyle(node, style, options, colors) : { palette: null }
-    return { rawViz, mappedData, error: null, palette: styled.palette, colors }
+    const hasAxes = !!node.querySelector('.domain, .tick')
+    return { rawViz, mappedData, error: null, palette: styled.palette, colors, hasAxes }
   } catch (e) {
     clear(node)
     return { rawViz: null, mappedData: null, error: e.message || String(e), palette: null, colors: null }

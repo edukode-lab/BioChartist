@@ -214,3 +214,26 @@ describe('texts in the figure', () => {
     expect(Number(svg.getAttribute('height'))).toBeGreaterThan(300 + 30)
   })
 })
+
+describe('shapes and numbers', () => {
+  it('outlines data shapes only', () => {
+    const { container, svg } = chart([rgb(1), rgb(2)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, shapeStroke: 1.5, shapeStrokeColor: '#ffffff' })
+    Array.from(svg.querySelectorAll('rect[data-i]')).forEach((r) => expect(r.style.strokeWidth).toBe('1.5'))
+    expect(svg.querySelector('line').style.strokeWidth).toBe('')
+  })
+  it('fills categories with patterns, the first one plain', () => {
+    const { container, svg } = chart([rgb(1), rgb(2), rgb(3)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, patterns: true })
+    const f = fills(svg)
+    expect(f[0]).not.toMatch(/url/)
+    expect(f[1]).toMatch(/^url\("?#ig-pattern-\d+-1"?\)$/)
+    expect(svg.querySelectorAll('defs pattern')).toHaveLength(2)
+  })
+  it('writes numbers with a decimal comma', () => {
+    const { container, svg } = chart([rgb(1)])
+    svg.querySelector('text').textContent = '35.375'
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, decimalMark: 'comma' })
+    expect(svg.querySelector('g text').textContent).toBe('35,375')
+  })
+})

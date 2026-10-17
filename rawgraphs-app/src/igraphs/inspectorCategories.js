@@ -8,7 +8,7 @@ import { DEFAULT_STYLE } from './globalStyle'
 export const CATEGORIES = ['themes', 'colors', 'text', 'axes', 'legend', 'marks', 'size', 'chart', 'export']
 
 // categories shown even when the chart has no option for them
-const ALWAYS = new Set(['themes', 'colors', 'text', 'size', 'chart', 'export'])
+const ALWAYS = new Set(['themes', 'colors', 'text', 'axes', 'marks', 'size', 'chart', 'export'])
 
 const BY_ID = {
   width: 'size',
@@ -54,6 +54,8 @@ export const STYLE_KEYS = {
   colors: ['palette', 'paletteReverse', 'customColors', 'colorsByCategory', 'fillOpacity'],
   text: ['title', 'subtitle', 'caption', 'titleSize', 'titleAlign', 'textColor', 'fontFamily', 'fontScale', 'labels', 'categoryOrder', 'panelLabel', 'panelLabelSize'],
   size: ['padding', 'borderShow', 'borderColor', 'borderWidth'],
+  axes: ['axisWidth', 'axisColor', 'axisFontScale', 'axisGrid', 'gridColor', 'gridDash', 'decimalMark', 'decimals'],
+  marks: ['shapeStroke', 'shapeStrokeColor', 'patterns'],
 }
 
 /** @returns {Object<string, string[]>} option ids of a chart, by category */

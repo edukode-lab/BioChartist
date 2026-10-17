@@ -1,0 +1,81 @@
+// Axes page (lines, gridlines, tick labels, numbers) and the shape outline and
+// patterns of the Shapes page. They work on the drawn figure, for every chart
+// that has d3 axes or data shapes (see igraphs/axesStyle.js).
+import React from 'react'
+import S from './Inspector.module.scss'
+import { ColorField, Section, SegmentedField, SliderField, ToggleField } from './controls'
+import { useT } from '../../igraphs/i18n'
+
+const setter = (setStyle) => (key) => (value) => setStyle((prev) => ({ ...prev, [key]: value }))
+
+export function AxesSection({ style, setStyle, hasAxes }) {
+  const t = useT()
+  const set = setter(setStyle)
+  const grid = ['none', 'y', 'x', 'both'].map((v) => ({ value: v, label: t('axes.grid.' + v) }))
+  const dash = ['solid', 'dashed', 'dotted'].map((v) => ({ value: v, label: t('axes.dash.' + v) }))
+  const marks = [
+    { value: 'point', label: '1.5', title: t('axes.point') },
+    { value: 'comma', label: '1,5', title: t('axes.comma') },
+  ]
+  const decimals = ['auto', 0, 1, 2, 3].map((v) => ({ value: v, label: v === 'auto' ? t('axes.auto') : String(v) }))
+  return (
+    <>
+      {hasAxes === false && <p className={S.note}>{t('axes.none')}</p>}
+      <Section title={t('axes.lines')}>
+        <SliderField
+          label={t('axes.width')}
+          value={style.axisWidth}
+          onChange={set('axisWidth')}
+          min={0}
+          max={4}
+          step={0.5}
+          unit={style.axisWidth ? ' px' : ` · ${t('axes.auto')}`}
+        />
+        <ColorField
+          label={t('axes.color')}
+          value={style.axisColor}
+          onChange={set('axisColor')}
+          allowEmpty
+          emptyLabel={t('style.auto')}
+          clearLabel={t('style.clear')}
+        />
+        <SliderField label={t('axes.fontScale')} value={style.axisFontScale} onChange={set('axisFontScale')} min={50} max={200} step={5} unit="%" />
+      </Section>
+      <Section title={t('axes.gridTitle')}>
+        <SegmentedField label={t('axes.grid')} value={style.axisGrid} onChange={set('axisGrid')} options={grid} />
+        {style.axisGrid !== 'none' && (
+          <>
+            <SegmentedField label={t('axes.dash')} value={style.gridDash} onChange={set('gridDash')} options={dash} />
+            <ColorField label={t('axes.gridColor')} value={style.gridColor} onChange={set('gridColor')} />
+          </>
+        )}
+      </Section>
+      <Section title={t('axes.numbers')}>
+        <SegmentedField label={t('axes.decimalMark')} value={style.decimalMark} onChange={set('decimalMark')} options={marks} />
+        <SegmentedField label={t('axes.decimals')} value={style.decimals} onChange={set('decimals')} options={decimals} />
+        <p className={S.note}>{t('axes.numbersHelp')}</p>
+      </Section>
+    </>
+  )
+}
+
+export function ShapesSection({ style, setStyle }) {
+  const t = useT()
+  const set = setter(setStyle)
+  return (
+    <Section title={t('shapes.title')}>
+      <SliderField
+        label={t('shapes.stroke')}
+        value={style.shapeStroke}
+        onChange={set('shapeStroke')}
+        min={0}
+        max={4}
+        step={0.5}
+        unit={style.shapeStroke ? ' px' : ` · ${t('shapes.noStroke')}`}
+      />
+      {Number(style.shapeStroke) > 0 && <ColorField label={t('shapes.strokeColor')} value={style.shapeStrokeColor} onChange={set('shapeStrokeColor')} />}
+      <ToggleField label={t('shapes.patterns')} value={style.patterns} onChange={set('patterns')} />
+      <p className={S.note}>{t('shapes.patternsHelp')}</p>
+    </Section>
+  )
+}

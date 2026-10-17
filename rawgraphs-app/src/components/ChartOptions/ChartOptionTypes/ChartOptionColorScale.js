@@ -212,7 +212,7 @@ const ChartOptionColorScale = ({
 
 
   const handleChangeScaleType = useCallback(
-    (nextScaleType) => {
+    (nextScaleType, automatic) => {
       // once a scale is set, the auto-reset effect must not run again until the mapping changes
       initialValue.current = true
       setScaleType(nextScaleType)
@@ -223,8 +223,13 @@ const ChartOptionColorScale = ({
         : []
       setInterpolators(nextInterpolators)
 
-      //set first interpolator
-      const nextInterpolator = nextInterpolators[0]
+      // set the chart's own default scheme when the scale is set up
+      // automatically; otherwise the first one of the list
+      const preferred = get(defaultValue, 'interpolator')
+      const nextInterpolator =
+        automatic && get(defaultValue, 'scaleType') === nextScaleType && nextInterpolators.includes(preferred)
+          ? preferred
+          : nextInterpolators[0]
       setInterpolator(nextInterpolator)
 
       //user values
@@ -246,7 +251,7 @@ const ChartOptionColorScale = ({
       onChange(outScaleParams)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [getDefaultUserValues, getUserValuesForFinalScale, defaultColor, onChange, locked]
+    [getDefaultUserValues, getUserValuesForFinalScale, defaultColor, onChange, locked, defaultValue]
   )
 
   const handleSetInterpolator = useCallback(
@@ -332,7 +337,7 @@ const ChartOptionColorScale = ({
   useEffect(() => {
     if (!initialValue.current && !locked) {
       const nextScaleType = availableScaleTypes[0]
-      handleChangeScaleType(nextScaleType)
+      handleChangeScaleType(nextScaleType, true)
     }
 
   }, [availableScaleTypes, handleChangeScaleType, locked])

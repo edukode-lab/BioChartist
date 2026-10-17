@@ -25,6 +25,7 @@ import {
 } from '../components/Inspector/StylePanel'
 import ChartOptions from '../components/ChartOptions'
 import NamesSection from '../components/Inspector/NamesSection'
+import { AxesSection, ShapesSection } from '../components/Inspector/AxesPage'
 import { MARGIN_IDS, MarginsSection, SizeSection } from '../components/Inspector/SizePage'
 
 const SIZE_EXCLUDE = [...SIZE_OWN, ...MARGIN_IDS]
@@ -143,9 +144,19 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
         {has('text') && <Section title={t('insp.chartLabels')}>{options('text')}</Section>}
       </>
     ),
-    axes: <Section>{options('axes')}</Section>,
+    axes: (
+      <>
+        <AxesSection style={style} setStyle={setStyle} hasAxes={rendered ? rendered.hasAxes : undefined} />
+        {has('axes') && <Section title={t('insp.chartAxes')}>{options('axes')}</Section>}
+      </>
+    ),
     legend: <Section>{options('legend')}</Section>,
-    marks: <Section>{options('marks')}</Section>,
+    marks: (
+      <>
+        <ShapesSection style={style} setStyle={setStyle} />
+        {has('marks') && <Section title={t('insp.chartShapes')}>{options('marks')}</Section>}
+      </>
+    ),
     size: (
       <>
         <SizeSection visualOptions={visualOptions} setVisualOptions={setVisualOptions} />

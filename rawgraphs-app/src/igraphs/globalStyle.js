@@ -5,6 +5,7 @@
 
 import { color as d3color, interpolateSpectral, interpolateTurbo, quantize, rgb, schemeCategory10 } from 'd3'
 import { setRichText } from './richText'
+import { applyAxesStyle, formatNumberText } from './axesStyle'
 
 export const FONT_OPTIONS = [
   { value: '', label: '' },
@@ -63,6 +64,17 @@ export const DEFAULT_STYLE = {
   categoryOrder: null, // { column: [values in the wanted order] } (applied to the rows, see render.js)
   panelLabel: '', // "A", "B"… for multi-panel figures
   panelLabelSize: 28,
+  axisWidth: 0, // px; 0 = as the chart draws it
+  axisColor: '',
+  axisFontScale: 100, // % size of tick labels
+  axisGrid: 'none', // none | y (horizontal lines) | x (vertical lines) | both
+  gridColor: '#e3e6eb',
+  gridDash: 'solid', // solid | dashed | dotted
+  decimalMark: 'point', // point | comma
+  decimals: 'auto', // auto | 0 | 1 | 2 | 3
+  shapeStroke: 0, // px outline around data shapes
+  shapeStrokeColor: '#ffffff',
+  patterns: false, // hatch patterns per category, for black-and-white print
   title: '',
   subtitle: '',
   caption: '',
@@ -160,6 +172,47 @@ export function cssToHex(c) {
   return parsed ? parsed.formatHex() : null
 }
 
+// hatch patterns, one per category; the first category stays plain
+const PATTERN_MARKS = [
+  null,
+  'M-2,2l4,-4M0,8l8,-8M6,10l4,-4',
+  'dots',
+  'M0,4H8',
+  'M-2,2l4,-4M0,8l8,-8M6,10l4,-4M-2,6l4,4M0,0l8,8M6,-2l4,4',
+  'M4,0V8',
+  'M-2,6l4,4M0,0l8,8M6,-2l4,4',
+  'M0,4H8M4,0V8',
+]
+let patternCount = 0
+
+function inkFor(hex) {
+  const c = rgb(hex || '#000')
+  const lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255
+  return lum > 0.55 ? '#000000' : '#ffffff'
+}
+
+/** <pattern> fills for each data colour, keyed like `target`. */
+function patternFills(svg, target, index) {
+  const defs = el('defs', {})
+  svg.insertBefore(defs, svg.firstChild)
+  const run = ++patternCount
+  const out = new Map()
+  index.forEach((i, key) => {
+    const color = target.get(key) || key
+    const kind = PATTERN_MARKS[i % PATTERN_MARKS.length]
+    if (!kind) return
+    const id = `ig-pattern-${run}-${i}`
+    const p = el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 8, height: 8 })
+    p.appendChild(el('rect', { width: 8, height: 8, fill: color }))
+    const ink = inkFor(color)
+    if (kind === 'dots') p.appendChild(el('circle', { cx: 4, cy: 4, r: 1.5, fill: ink, 'fill-opacity': 0.75 }))
+    else p.appendChild(el('path', { d: kind, stroke: ink, 'stroke-width': 1.3, 'stroke-opacity': 0.75, fill: 'none' }))
+    defs.appendChild(p)
+    out.set(key, `url(#${id})`)
+  })
+  return out
+}
+
 /**
  * Recolours the data shapes. With the chart's categories (colorInfo.items:
  * name + the colour the chart gave it) each category keeps its colour by
@@ -207,17 +260,31 @@ function recolor(svg, s, pal, colorInfo) {
   if (map.size === 0) return { ...result, status: items.length ? 'ok' : 'none' }
 
   const target = new Map()
+  const index = new Map() // data colour -> category number (for patterns)
   let next = 0
   map.forEach((_, key) => {
-    if (byDefault.has(key)) target.set(key, finals[byDefault.get(key)])
-    // without categories every data colour follows the palette in order;
-    // with them, a colour that is no category (a derived shade) stays as it is
-    else if (!items.length && colors.length) target.set(key, colors[next++])
+    if (byDefault.has(key)) {
+      target.set(key, finals[byDefault.get(key)])
+      index.set(key, byDefault.get(key))
+    } else if (!items.length) {
+      // without categories every data colour follows the palette in order;
+      // with them, a colour that is no category (a derived shade) stays as it is
+      if (colors.length) target.set(key, colors[next])
+      index.set(key, next++)
+    }
   })
   const opacity = Number(s.fillOpacity)
+  const stroke = Number(s.shapeStroke) || 0
+  const fills = s.patterns ? patternFills(svg, target, index) : null
   found.forEach(([el, prop, key]) => {
     if (target.has(key)) el.style[prop] = target.get(key)
-    if (prop === 'fill' && opacity < 100) el.style.fillOpacity = String(opacity / 100)
+    if (prop !== 'fill') return
+    if (fills && fills.has(key)) el.style.fill = fills.get(key)
+    if (opacity < 100) el.style.fillOpacity = String(opacity / 100)
+    if (stroke) {
+      el.style.stroke = s.shapeStrokeColor || '#ffffff'
+      el.style.strokeWidth = String(stroke)
+    }
   })
   return { ...result, status: extended ? 'extended' : 'ok' }
 }
@@ -247,7 +314,7 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   // 0. colours: palette, colours chosen per category, fill opacity
   const pal = PALETTES.find((p) => p.id === s.palette)
   let palette = null
-  if ((pal && pal.id) || hasOverrides(s) || Number(s.fillOpacity) < 100) {
+  if ((pal && pal.id) || hasOverrides(s) || Number(s.fillOpacity) < 100 || Number(s.shapeStroke) > 0 || s.patterns) {
     palette = hasContinuousScale(options) ? { status: 'continuous', colors: 0, categories: 0, items: [] } : recolor(svg, s, pal, colorInfo)
   }
 
@@ -255,6 +322,7 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   const texts = Array.from(svg.querySelectorAll('text, tspan'))
   const sizes = texts.map((t) => parseFloat(getComputedStyle(t).fontSize) || 10)
   const labels = s.labels || {}
+  const numbers = s.decimalMark !== 'point' || s.decimals !== 'auto'
   texts.forEach((t, i) => {
     if (s.fontFamily) t.style.fontFamily = s.fontFamily
     if (s.fontScale !== 100) t.style.fontSize = `${(sizes[i] * s.fontScale) / 100}px`
@@ -263,8 +331,13 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
     if (!t.childElementCount) {
       const key = t.textContent.trim()
       if (labels[key]) setRichText(t, labels[key])
+      else if (numbers) {
+        const formatted = formatNumberText(key, s.decimalMark, s.decimals)
+        if (formatted !== null) t.textContent = formatted
+      }
     }
   })
+  applyAxesStyle(svg, s)
 
   // 2. header / footer blocks
   const { w, h } = readSize(svg)
