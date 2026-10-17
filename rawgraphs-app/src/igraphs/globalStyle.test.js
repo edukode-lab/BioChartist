@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest'
+import { applyGlobalStyle, DEFAULT_STYLE, extendPalette, PALETTES, paletteColors } from './globalStyle'
+
+const NS = 'http://www.w3.org/2000/svg'
+
+// A tiny "chart": one rect per colour, in the order given, plus a grey axis.
+function chart(colors, { w = 400, h = 300 } = {}) {
+  const container = document.createElement('div')
+  const svg = document.createElementNS(NS, 'svg')
+  svg.setAttribute('width', w)
+  svg.setAttribute('height', h)
+  colors.forEach((c, i) => {
+    const r = document.createElementNS(NS, 'rect')
+    r.setAttribute('style', `fill: ${c}`)
+    r.setAttribute('data-i', i)
+    svg.appendChild(r)
+  })
+  const axis = document.createElementNS(NS, 'line')
+  axis.setAttribute('style', 'stroke: rgb(51, 51, 51)')
+  svg.appendChild(axis)
+  const label = document.createElementNS(NS, 'text')
+  label.setAttribute('style', 'font-size: 10px')
+  label.textContent = '38'
+  svg.appendChild(label)
+  container.appendChild(svg)
+  document.body.appendChild(container)
+  return { container, svg }
+}
+
+const rgb = (n) => `rgb(${n * 40 % 256}, ${(n * 90 + 30) % 256}, ${(n * 150 + 60) % 256})`
+const fills = (svg) => Array.from(svg.querySelectorAll('rect[data-i]')).map((r) => r.style.fill)
+// jsdom may keep a colour as written (#rrggbb) or serialise it as rgb()
+const toRgb = (c) =>
+  c.startsWith('#') ? `rgb(${[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(', ')})` : c
+const okabe =PALETTES.find((p) => p.id === 'okabe').colors
+
+describe('paletteColors', () => {
+  it('returns fixed palettes as they are', () => {
+    expect(paletteColors(PALETTES.find((p) => p.id === 'okabe'), 3)).toEqual(okabe)
+  })
+  it('samples continuous ramps once per category', () => {
+    const c = paletteColors(PALETTES.find((p) => p.id === 'turbo'), 5)
+    expect(c).toHaveLength(5)
+    expect(new Set(c).size).toBe(5)
+    c.forEach((x) => expect(x).toMatch(/^#[0-9a-f]{6}$/))
+  })
+  it('gives nothing for the chart default', () => {
+    expect(paletteColors(PALETTES.find((p) => p.id === ''), 4)).toEqual([])
+  })
+})
+
+describe('extendPalette', () => {
+  it('keeps the palette and adds distinct shades', () => {
+    const out = extendPalette(okabe, 20)
+    expect(out.slice(0, okabe.length)).toEqual(okabe)
+    expect(out).toHaveLength(20)
+    expect(new Set(out).size).toBe(20)
+  })
+})
+
+describe('applyGlobalStyle', () => {
+  it('leaves the chart untouched with the default style', () => {
+    const { container, svg } = chart([rgb(1), rgb(2)])
+    const before = svg.outerHTML
+    expect(applyGlobalStyle(container, { ...DEFAULT_STYLE })).toEqual({ palette: null })
+    expect(svg.outerHTML).toBe(before)
+  })
+
+  it('maps each data colour to the palette in order of appearance', () => {
+    const { container, svg } = chart([rgb(1), rgb(2), rgb(1), rgb(3)])
+    const { palette } = applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' })
+    expect(palette.status).toBe('ok')
+    expect(palette.categories).toBe(3)
+    const f = fills(svg)
+    expect(f[0]).toBe(f[2]) // same data colour → same new colour
+    expect(new Set(f).size).toBe(3)
+  })
+
+  it('reverses the palette', () => {
+    const a = chart([rgb(1), rgb(2)])
+    const b = chart([rgb(1), rgb(2)])
+    applyGlobalStyle(a.container, { ...DEFAULT_STYLE, palette: 'okabe' })
+    applyGlobalStyle(b.container, { ...DEFAULT_STYLE, palette: 'okabe', paletteReverse: true })
+    expect(fills(a.svg)[0]).not.toBe(fills(b.svg)[0])
+  })
+
+  it('does not recolour greys (axes)', () => {
+    const { container, svg } = chart([rgb(1)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' })
+    expect(svg.querySelector('line').style.stroke).toBe('rgb(51, 51, 51)')
+  })
+
+  it('extends the palette when there are more categories than colours', () => {
+    const { container, svg } = chart(Array.from({ length: 12 }, (_, i) => rgb(i + 1)))
+    const { palette } = applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' })
+    expect(palette.status).toBe('extended')
+    expect(new Set(fills(svg)).size).toBe(12)
+  })
+
+  it('leaves gradients alone', () => {
+    const { container } = chart(Array.from({ length: 30 }, (_, i) => `rgb(${i * 8}, 100, 200)`))
+    expect(applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' }).palette.status).toBe('continuous')
+    const b = chart([rgb(1), rgb(2)])
+    const options = { color: { scaleType: 'sequential' } }
+    expect(applyGlobalStyle(b.container, { ...DEFAULT_STYLE, palette: 'okabe' }, options).palette.status).toBe('continuous')
+  })
+
+  it('uses the edited colours of a custom list', () => {
+    const { container, svg } = chart([rgb(1), rgb(2)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe', customColors: ['#ff0000', '#00ff00'] })
+    expect(fills(svg).map(toRgb)).toEqual(['rgb(255, 0, 0)', 'rgb(0, 255, 0)'])
+  })
+
+  it('adds title, subtitle and caption and grows the svg', () => {
+    const { container, svg } = chart([rgb(1)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, title: 'T', subtitle: 'S', caption: 'C' })
+    const texts = Array.from(svg.querySelectorAll(':scope > text')).map((t) => t.textContent)
+    expect(texts).toEqual(expect.arrayContaining(['T', 'S', 'C']))
+    expect(Number(svg.getAttribute('height'))).toBeGreaterThan(300)
+    expect(svg.getAttribute('viewBox')).toBe(`0 0 400 ${svg.getAttribute('height')}`)
+  })
+
+  it('adds padding on every side and draws the border', () => {
+    const { container, svg } = chart([rgb(1)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, padding: 10, borderShow: true, borderWidth: 2 })
+    expect(svg.getAttribute('width')).toBe('420')
+    expect(svg.getAttribute('height')).toBe('320')
+    const border = svg.lastChild
+    expect(border.getAttribute('stroke-width')).toBe('2')
+    expect(border.getAttribute('fill')).toBe('none')
+  })
+
+  it('scales chart text and applies font and colour', () => {
+    const { container, svg } = chart([rgb(1)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, fontScale: 150, fontFamily: 'Georgia, serif', textColor: '#000000' })
+    const t = svg.querySelector('text')
+    expect(t.style.fontSize).toBe('15px')
+    expect(t.style.fontFamily).toContain('Georgia')
+  })
+})

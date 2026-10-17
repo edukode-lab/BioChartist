@@ -118,7 +118,7 @@ function hslToHex(h, s, l) {
 
 // Repeats the palette with shifted lightness so extra categories still get
 // distinct colours (round 1 darker, round 2 lighter, ...).
-function extendPalette(colors, n) {
+export function extendPalette(colors, n) {
   const out = [...colors]
   const shifts = [-0.14, 0.16, -0.26, 0.28, -0.36, 0.38]
   for (let i = colors.length; i < n; i++) {

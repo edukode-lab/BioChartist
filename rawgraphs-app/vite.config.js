@@ -52,6 +52,11 @@ export default defineConfig({
   build: {
     outDir: 'build',
   },
+  // unit tests for the pure styling helpers (npm test)
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.test.js'],
+  },
   // The app has JSX in plain .js files (a create-react-app convention),
   // rather than .jsx. Production builds skip @vitejs/plugin-react's babel
   // pass entirely when there's nothing babel-specific to do (no Fast
