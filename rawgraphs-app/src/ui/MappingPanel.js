@@ -141,7 +141,7 @@ function Dimension({ dim, data, profiles, mapping, setMapping, dragCol }) {
                     <span title={c}>
                       {i + 1}. {c}
                     </span>
-                    <button type="button" className={S.iconBtn} disabled={i === 0} onClick={() => move(i, -1)} aria-label="up">
+                    <button type="button" className={S.iconBtn} disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('edit.moveUp')} title={t('edit.moveUp')}>
                       ↑
                     </button>
                     <button
@@ -149,7 +149,7 @@ function Dimension({ dim, data, profiles, mapping, setMapping, dragCol }) {
                       className={S.iconBtn}
                       disabled={i === cols.length - 1}
                       onClick={() => move(i, 1)}
-                      aria-label="down"
+                      aria-label={t('edit.moveDown')} title={t('edit.moveDown')}
                     >
                       ↓
                     </button>

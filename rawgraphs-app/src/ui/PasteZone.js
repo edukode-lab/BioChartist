@@ -3,10 +3,11 @@
 // so Ctrl+V and right-click > Paste both work.
 import React, { useMemo, useState } from 'react'
 import S from './ui.module.scss'
+import { NumberParser } from '@rawgraphs/rawgraphs-core'
 import { useT } from '../igraphs/i18n'
+import { detectNumberFormat } from '../igraphs/numberFormat'
 
 const PREVIEW_ROWS = 50
-const isNum = (v) => /^-?\d+([.,]\d+)?$/.test(v.trim())
 const letter = (i) => (i >= 26 ? letter(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26))
 
 export function detectSeparator(line) {
@@ -78,14 +79,18 @@ export default function PasteZone({ text, setText, onUse }) {
   const { rows, width, sep } = parsed
   const header = hasHeader ? rows[0] : Array.from({ length: width }, (_, i) => t('home.colName', { n: i + 1 }))
   const body = hasHeader ? rows.slice(1) : rows
-  const numeric = header.map((_, j) => body.length > 0 && body.every((r) => !r[j] || isNum(r[j])))
+  // numbers read exactly as the loader will read them ("0,5" depends on the
+  // decimal separator the whole table uses)
+  const numbers = new NumberParser(detectNumberFormat(body))
+  const isNum = (v) => Number.isFinite(numbers.parse(v))
+  const numeric = header.map((_, j) => body.length > 0 && body.some((r) => r[j]) && body.every((r) => !r[j] || isNum(r[j])))
   const ragged = rows.some((r) => r.length !== width)
   const unnamed = hasHeader && header.some((h) => !h)
 
   const use = () => {
     let out = text
     if (!hasHeader) out = header.join(sep) + '\n' + text
-    onUse(out)
+    onUse(out, sep)
   }
 
   return (

@@ -157,7 +157,7 @@ export default function FormatDialog({ rows, types, mergedCols, suggestion, init
       if (!chosen.length || !issues.length) return null
       return applyFixes(rows, columns, chosen, { fillDownCols: fillCols, mergedCols })
     }
-    if (kind === 'transpose') return rows.length ? transpose(rows, columns) : null
+    if (kind === 'transpose') return rows.length ? transpose(rows, columns, (n) => t('fmt.rowName', { n })) : null
     if (kind === 'toLong') {
       const keep = idCols.filter((c) => !valueCols.includes(c))
       const k = keyName.trim()

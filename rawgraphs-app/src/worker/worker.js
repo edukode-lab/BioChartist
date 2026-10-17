@@ -1,37 +1,19 @@
+// Parses (and types) the loaded table off the main thread, so large sheets do
+// not freeze the page.
 import * as Comlink from 'comlink'
-import { parseDataset, chart as rawChart } from '@rawgraphs/rawgraphs-core'
-import charts from '../charts'
-import { requireRawChartsFromUrlWebWorker } from '../hooks/rawRequire'
+import { inferTypes, parseDataset } from '@rawgraphs/rawgraphs-core'
+import { inferTypesWithDates } from '../igraphs/dataOps'
 
 const obj = {
   parseDataset(data, dataTypes, parsingOptions) {
-    let out = parseDataset(data, dataTypes, parsingOptions)
+    // no types given: guess them, with the date formats lab sheets use
+    const types = dataTypes || inferTypesWithDates(inferTypes, data, parsingOptions)
+    let out = parseDataset(data, types, parsingOptions)
     out.errors = (out.errors || []).map((err) => ({
       row: err.row,
       error: err.error,
     }))
     return out
-  },
-  mapData(chartName, { data, mapping, visualOptions, dataTypes }, customChart) {
-    let chart
-    if (customChart) {
-      const chartsInPack = requireRawChartsFromUrlWebWorker(customChart.url)
-      chart = chartsInPack.find((item) => item.metadata.name === chartName)
-    } else {
-      chart = charts.find((item) => item.metadata.name === chartName)
-    }
-    const viz = rawChart(chart, {
-      data,
-      mapping,
-      dataTypes,
-      visualOptions,
-    })
-    try {
-      const vizData = viz._getVizData()
-      return vizData
-    } catch (err) {
-      console.error(err)
-    }
   },
 }
 

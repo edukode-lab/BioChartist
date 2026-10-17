@@ -40,8 +40,11 @@ const AGG = {
 }
 export const AGGREGATIONS = Object.keys(AGG)
 
+// an empty cell is a missing value, not a 0 (Number('') is 0)
 const toNum = (v) => {
-  const n = Number(String(v).replace(',', '.'))
+  const s = v == null ? '' : String(v).trim()
+  if (s === '') return null
+  const n = Number(s.replace(',', '.'))
   return Number.isFinite(n) ? n : null
 }
 

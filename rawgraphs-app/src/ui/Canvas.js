@@ -28,6 +28,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
   const [svgSize, setSvgSize] = useState(null)
   const [box, setBox] = useState(null)
   const [fit, setFit] = useState(true)
+  const [palette, setPalette] = useState(null)
   const missing = missingDimensions(chart, mapping)
 
   useEffect(() => {
@@ -51,6 +52,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
       }
       setSvgSize(size)
       setError(result.error)
+      setPalette(result.palette)
       onRendered(result.error ? null : result)
     }, 120)
     return () => clearTimeout(id)
@@ -94,6 +96,12 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
         </div>
       )}
       {error && <div className={`${S.notice} ${S.error}`}>{t('edit.error', { msg: error })}</div>}
+      {!hidden && palette && palette.status === 'tooMany' && (
+        <div className={`${S.notice} ${S.warn}`}>{t('style.paletteTooMany', { colors: palette.colors, n: palette.categories })}</div>
+      )}
+      {!hidden && palette && palette.status === 'continuous' && (
+        <div className={`${S.notice} ${S.warn}`}>{t('style.paletteContinuous')}</div>
+      )}
       <div
         className={`${S.canvasPaper} ${S.canvasSheet}`}
         style={{
@@ -105,6 +113,40 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
         <div ref={ref} style={{ transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: '0 0' }} />
       </div>
     </div>
+  )
+}
+
+const MIN_SIZE = 100
+const MAX_SIZE = 5000
+
+/** A size field: the chart only follows complete, sensible values. */
+function SizeInput({ value, onChange }) {
+  const [draft, setDraft] = useState(value ?? '')
+  useEffect(() => setDraft(value ?? ''), [value])
+  const valid = (n) => Number.isFinite(n) && n >= MIN_SIZE && n <= MAX_SIZE
+  // typing "500" goes through "5" and "50": wait until it is a real size
+  const commit = () => {
+    const n = Math.round(Number(draft))
+    if (valid(n)) onChange(n)
+    else setDraft(value ?? '')
+  }
+  return (
+    <input
+      className={S.input}
+      type="number"
+      min={MIN_SIZE}
+      max={MAX_SIZE}
+      step="10"
+      value={draft}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        const n = Number(e.target.value)
+        // arrows of the field step by 10: follow them at once
+        if (valid(n) && Math.abs(n - (value || 0)) <= 10) onChange(n)
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === 'Enter' && commit()}
+    />
   )
 }
 
@@ -135,25 +177,11 @@ function SizePanel({ visualOptions, setVisualOptions }) {
       </div>
       <label className={S.fieldRow}>
         {t('size.width')}
-        <input
-          className={S.input}
-          type="number"
-          min="100"
-          step="10"
-          value={w ?? ''}
-          onChange={(e) => set({ width: Number(e.target.value) || undefined })}
-        />
+        <SizeInput value={w} onChange={(width) => set({ width })} />
       </label>
       <label className={S.fieldRow}>
         {t('size.height')}
-        <input
-          className={S.input}
-          type="number"
-          min="100"
-          step="10"
-          value={h ?? ''}
-          onChange={(e) => set({ height: Number(e.target.value) || undefined })}
-        />
+        <SizeInput value={h} onChange={(height) => set({ height })} />
       </label>
       <p className={S.small}>{t('size.hint')}</p>
     </div>

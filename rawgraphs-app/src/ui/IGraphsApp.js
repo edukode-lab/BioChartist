@@ -5,14 +5,15 @@ import baseCharts from '../charts'
 import useDataLoader from '../hooks/useDataLoader'
 import { LangContext, defaultLang, saveLang, translate } from '../igraphs/i18n'
 import { profileColumns } from '../igraphs/columnProfile'
-import { autoMapChart, buildDimensionMapping } from '../igraphs/autoMap'
+import { autoMapChart, buildDimensionMapping, retypeMapping } from '../igraphs/autoMap'
 import { defaultVisualOptions } from '../igraphs/render'
 import { DEFAULT_STYLE } from '../igraphs/globalStyle'
-import { getExcelSession, setExcelSession } from '../igraphs/excelSession'
+import { getExcelSession, setExcelSession, subscribeExcelSession } from '../igraphs/excelSession'
 import { chartInfo } from '../igraphs/chartGuide'
 import { diagnoseFit } from '../igraphs/fit'
 import { analyzeStructure, matrixToListCsv } from '../igraphs/structure'
 import { templateCsv, templateTable } from '../igraphs/templates'
+import { sampleName } from '../igraphs/samples'
 import { analyzeTable } from '../igraphs/clean'
 import {
   addColumn,
@@ -64,6 +65,14 @@ export default function IGraphsApp() {
   // chart chosen on the home screen before loading data
   const [picked, setPicked] = useState(null)
   const t = useCallback((k, v) => translate(lang, k, v), [lang])
+  // the data loader reports known problems as codes, to be shown in the UI language
+  const PARSE_MESSAGES = { JSON_NOT_TABLE: 'data.jsonNotTable', PARSE_EMPTY: 'data.parseEmpty', PARSE_FAILED: 'data.parseFailed' }
+  // ...or as a technical message, introduced as such
+  const parseMessage = !parseError
+    ? null
+    : PARSE_MESSAGES[parseError]
+      ? t(PARSE_MESSAGES[parseError])
+      : t('data.parseError', { msg: String(parseError) })
 
   const setLang = (l) => {
     setLangState(l)
@@ -73,8 +82,12 @@ export default function IGraphsApp() {
   const profiles = useMemo(() => (data ? profileColumns(data.dataset, data.dataTypes) : null), [data])
   const fit = useMemo(() => (chart && data && profiles ? diagnoseFit(chart, data, profiles) : null), [chart, data, profiles])
   const structure = useMemo(() => (data ? analyzeStructure(data) : null), [data])
+  // the loaded file (Excel sheet, CSV, pasted text): kept outside React, so
+  // the sheet picker survives the start screen; followed here as state
+  const [session, setSession] = useState(getExcelSession)
+  useEffect(() => subscribeExcelSession(setSession), [])
   // merged cells are known exactly when the data comes from an Excel sheet
-  const excelInfo = getExcelSession() && getExcelSession().info
+  const excelInfo = session && session.info
   const mergedCols = (excelInfo && excelInfo.mergedCols) || undefined
   const formatIssues = useMemo(
     () => (data && userData ? analyzeTable(userData, Object.keys(data.dataTypes), { mergedCols }) : []),
@@ -91,7 +104,9 @@ export default function IGraphsApp() {
       const next = {}
       Object.entries(tpl.map).forEach(([dimId, cols]) => {
         const dim = tpl.chart.dimensions.find((d) => d.id === dimId)
-        if (dim && cols.every((c) => c in data.dataTypes)) next[dimId] = buildDimensionMapping(dim, cols, data.dataTypes)
+        if (dim && cols.every((c) => c in data.dataTypes)) {
+          next[dimId] = buildDimensionMapping(dim, cols, data.dataTypes, (tpl.aggs || {})[dimId])
+        }
       })
       setChart(tpl.chart)
       setMapping(next)
@@ -134,9 +149,33 @@ export default function IGraphsApp() {
   )
 
   // ------------------------------------------------------------ data edits (undoable)
-  const snapshot = () => ({ rows: userData, types: data.dataTypes, mapping })
-  const commit = (rows, types, nextMapping) => {
+  // Rows change at once, but their types arrive when parsing ends: the types
+  // of the last edit are kept here so a quick second edit (or its undo
+  // snapshot) does not pair the new rows with the previous types.
+  // `types: undefined` means "infer them again", as in replaceData.
+  const latest = useRef({ types: null })
+  useEffect(() => {
+    latest.current = { types: data ? data.dataTypes : null }
+  }, [data])
+  const currentTypes = () => latest.current.types || data.dataTypes
+  const snapshot = () => ({ rows: userData, types: latest.current.types, mapping })
+
+  // merged cells listed by the Excel file stop matching once the columns change
+  const followMergedCells = (types, renamed) => {
+    const s = getExcelSession()
+    if (!s || !s.info || !s.info.mergedCols) return
+    const old = s.info.mergedCols
+    let next = null // a reshape: the table is new, judge it by its shape
+    if (renamed) next = old.map((c) => (c === renamed[0] ? renamed[1] : c))
+    else if (types) next = old.filter((c) => c in types)
+    if (next && next.length === old.length && next.every((c, i) => c === old[i])) return
+    setExcelSession({ ...s, info: { ...s.info, mergedCols: next } })
+  }
+
+  const commit = (rows, types, nextMapping, renamed) => {
     setHistory((h) => ({ undo: [...h.undo, snapshot()].slice(-HISTORY), redo: [] }))
+    followMergedCells(types, renamed)
+    latest.current = { types }
     loader.replaceData(rows, types)
     if (nextMapping) setMapping(nextMapping)
   }
@@ -145,6 +184,7 @@ export default function IGraphsApp() {
     if (!stack.length) return
     const prev = stack[stack.length - 1]
     setHistory({ [from]: stack.slice(0, -1), [to]: [...history[to], snapshot()] })
+    latest.current = { types: prev.types }
     loader.replaceData(prev.rows, prev.types)
     setMapping(prev.mapping)
   }
@@ -168,37 +208,42 @@ export default function IGraphsApp() {
 
   const ops = {
     editCells: (changes) => {
-      const cols = Object.keys(data.dataTypes)
+      const types = currentTypes()
+      const cols = Object.keys(types)
       let rows = userData.slice()
       changes.forEach(({ r, col, value }) => {
         while (rows.length <= r) rows = addRow(rows, cols)
         rows[r] = { ...rows[r], [col]: value }
       })
-      commit(rows, data.dataTypes)
+      commit(rows, types)
     },
-    addRow: () => commit(addRow(userData, Object.keys(data.dataTypes)), data.dataTypes),
-    deleteRows: (idx) => commit(deleteRows(userData, idx), data.dataTypes),
+    addRow: () => commit(addRow(userData, Object.keys(currentTypes())), currentTypes()),
+    deleteRows: (idx) => commit(deleteRows(userData, idx), currentTypes()),
+    /** @returns {boolean} false when the name is taken (the editor shows the old one again) */
     rename: (from, to) => {
-      const res = renameColumn(userData, data.dataTypes, from, to)
+      const res = renameColumn(userData, currentTypes(), from, to)
       if (!res) {
         window.alert(t('col.nameTaken', { name: to }))
-        return
+        return false
       }
-      commit(res.rows, res.types, remapColumns(mapping, from, res.name))
+      commit(res.rows, res.types, remapColumns(mapping, from, res.name), [from, res.name])
       setSelectedCol(res.name)
+      return true
     },
     setType: (col, type) => {
-      const next = type === 'date' ? { ...data.dataTypes, [col]: dateTypeFor(userData, col) } : setColumnType(data.dataTypes, col, type)
-      commit(userData, next, remapColumns(mapping, col, col))
+      const types = currentTypes()
+      const next = type === 'date' ? { ...types, [col]: dateTypeFor(userData, col) } : setColumnType(types, col, type)
+      if (next === types) return
+      commit(userData, next, retypeMapping(chart, mapping, col, next))
     },
     deleteColumn: (col) => {
       if (!window.confirm(t('col.confirmDelete', { name: col }))) return
-      const res = deleteColumn(userData, data.dataTypes, col)
+      const res = deleteColumn(userData, currentTypes(), col)
       commit(res.rows, res.types, remapColumns(mapping, col, null))
       setSelectedCol(null)
     },
     addColumn: () => {
-      const res = addColumn(userData, data.dataTypes, t('col.newName'))
+      const res = addColumn(userData, currentTypes(), t('col.newName'))
       commit(res.rows, res.types)
       setSelectedCol(res.name)
     },
@@ -221,13 +266,28 @@ export default function IGraphsApp() {
     setDialog(null)
   }
 
+  // a new start forgets everything of the previous work, titles included
+  // an example dataset opens the chart it was made for, variables chosen
+  const loadExampleDataset = (sample, text) => {
+    const sampleChart = charts.find((c) => c.metadata.id === sample.chartId)
+    pendingTemplate.current = sampleChart ? { chart: sampleChart, map: sample.map, aggs: sample.aggs } : null
+    setExcelSession({ fileName: sampleName(sample, lang), sheets: [], info: null })
+    setPicked(null)
+    dataLoader.loadSample(text, sample.delimiter)
+  }
+
   const reset = useCallback(() => {
     loader.resetDataLoader()
     setExcelSession(null)
+    pendingTemplate.current = null
     setChart(null)
     setMapping({})
+    setVisualOptions({})
+    setStyle({ ...DEFAULT_STYLE })
     setRendered(null)
     setSelectedCol(null)
+    setDragCol(null)
+    setDialog(null)
     setGalleryOpen(false)
     setPicked(null)
     clearHistory()
@@ -246,21 +306,33 @@ export default function IGraphsApp() {
     downloadText(JSON.stringify(project), 'igraphs-project.igraphs')
   }
 
-  const openProject = (text) => {
-    const project = deserializeProject(text, charts)
+  const openProject = (text, fileName) => {
+    let project
+    try {
+      project = deserializeProject(text, charts)
+    } catch (e) {
+      // rawgraphs-core explains it in English and in technical terms
+      console.warn(e)
+      throw Object.assign(new Error(t('data.projectError')), { forUser: true })
+    }
     clearHistory()
+    // the project replaces whatever file was open before
+    setExcelSession({ fileName: fileName || t('data.project'), sheets: [], info: null })
+    pendingTemplate.current = null
     loader.hydrateFromSavedProject(project)
     setChart(project.currentChart)
     setMapping(project.mapping)
     setVisualOptions(project.visualOptions)
     setStyle({ ...DEFAULT_STYLE, ...(project.styleOptions || {}) })
+    setRendered(null)
+    setSelectedCol(null)
+    setPicked(null)
     setGalleryOpen(false)
   }
 
   const svg = rendered && rendered.rawViz && rendered.rawViz._node && rendered.rawViz._node.firstChild
   const info = chart ? chartInfo(chart, lang) : null
-  const session = getExcelSession()
-  const sheetInfo = session && session.info
+  const sheetInfo = excelInfo
 
   // ------------------------------------------------------------ panes
   const columnsPane = data && profiles && (
@@ -371,7 +443,7 @@ export default function IGraphsApp() {
 
   const dataNotices = data && (
     <>
-      {parseError && <div className={`${S.notice} ${S.error}`}>{t('data.parseError', { msg: String(parseError) })}</div>}
+      {parseMessage && <div className={`${S.notice} ${S.error}`}>{parseMessage}</div>}
       {sheetInfo && sheetInfo.detected && sheetInfo.skippedRows > 0 && (
         <div className={S.notice}>{t('data.skipped', { n: sheetInfo.skippedRows })}</div>
       )}
@@ -397,7 +469,13 @@ export default function IGraphsApp() {
           <button
             type="button"
             className={`${S.btnSm} ${S.primary}`}
-            onClick={() => dataLoader.setUserInput(matrixToListCsv(data, structure.matrix), { type: 'paste' })}
+            onClick={() => {
+              // the sheet info (skipped title rows, merged cells) described the matrix, not the list
+              const s = getExcelSession()
+              if (s) setExcelSession({ ...s, info: null })
+              const headers = [t('matrix.source'), t('matrix.target'), t('matrix.value')]
+              dataLoader.setUserInput(matrixToListCsv(data, structure.matrix, { headers }), { type: 'paste' })
+            }}
           >
             {t('data.matrixConvert')}
           </button>
@@ -463,9 +541,10 @@ export default function IGraphsApp() {
                 onOpenProject={openProject}
                 onTemplate={(chartId) => setDialog({ kind: 'template', chartId })}
                 onExample={(exChart) => loadTemplate(exChart, templateTable(exChart.metadata.id, lang))}
+                onSample={loadExampleDataset}
                 picked={picked}
                 setPicked={setPicked}
-                loadError={parseError ? String(parseError) : null}
+                loadError={parseMessage}
               />
             )}
           </main>

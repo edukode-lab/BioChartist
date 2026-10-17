@@ -4,30 +4,31 @@
 // SVG from the DOM, everything here also ends up in SVG/PNG/JPG exports.
 
 export const FONT_OPTIONS = [
-  { value: '', label: 'Chart default' },
+  { value: '', label: '' },
   { value: 'Inter, sans-serif', label: 'Inter' },
   { value: 'Arial, Helvetica, sans-serif', label: 'Arial' },
   { value: '"Helvetica Neue", Helvetica, sans-serif', label: 'Helvetica' },
   { value: 'Georgia, serif', label: 'Georgia' },
   { value: '"Times New Roman", Times, serif', label: 'Times New Roman' },
-  { value: '"IBM Plex Mono", Menlo, Consolas, monospace', label: 'Monospace' },
+  { value: '"IBM Plex Mono", Menlo, Consolas, monospace', label: 'Monospace', mono: true },
 ]
 
+// names shown to the user are in i18n: palette.<id> and preset.<id>
 export const PALETTES = [
-  { id: '', label: 'Chart default', colors: [] },
-  { id: 'okabe', label: 'Okabe-Ito (colorblind safe)', colors: ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'] },
-  { id: 'tableau', label: 'Tableau 10', colors: ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'] },
-  { id: 'npg', label: 'Nature style', colors: ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F', '#8491B4', '#91D1C2', '#DC0000', '#7E6148', '#B09C85'] },
-  { id: 'dark2', label: 'Dark 2', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02', '#a6761d', '#666666'] },
-  { id: 'set2', label: 'Soft (Set 2)', colors: ['#66c2a5', '#fc8d62', '#8da0cb', '#e78ac3', '#a6d854', '#ffd92f', '#e5c494', '#b3b3b3'] },
-  { id: 'blues', label: 'Blues', colors: ['#08306b', '#2171b5', '#6baed6', '#c6dbef', '#deebf7'] },
-  { id: 'gray', label: 'Grayscale (print)', colors: ['#252525', '#636363', '#969696', '#cccccc', '#f0f0f0'] },
+  { id: '', colors: [] },
+  { id: 'okabe', colors: ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'] },
+  { id: 'tableau', colors: ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'] },
+  { id: 'npg', colors: ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F', '#8491B4', '#91D1C2', '#DC0000', '#7E6148', '#B09C85'] },
+  { id: 'dark2', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02', '#a6761d', '#666666'] },
+  { id: 'set2', colors: ['#66c2a5', '#fc8d62', '#8da0cb', '#e78ac3', '#a6d854', '#ffd92f', '#e5c494', '#b3b3b3'] },
+  { id: 'blues', colors: ['#08306b', '#2171b5', '#6baed6', '#c6dbef', '#deebf7'] },
+  { id: 'gray', colors: ['#252525', '#636363', '#969696', '#cccccc', '#f0f0f0'] },
 ]
 
 export const STYLE_PRESETS = [
-  { id: 'publication', label: 'Publication', style: { fontFamily: '"Times New Roman", Times, serif', fontScale: 100, palette: 'okabe', textColor: '#000000', padding: 10 } },
-  { id: 'presentation', label: 'Presentation', style: { fontFamily: 'Inter, sans-serif', fontScale: 140, palette: 'tableau', titleSize: 30, padding: 20 } },
-  { id: 'print', label: 'Black and white', style: { fontFamily: 'Arial, Helvetica, sans-serif', palette: 'gray', textColor: '#000000' } },
+  { id: 'publication', style: { fontFamily: '"Times New Roman", Times, serif', fontScale: 100, palette: 'okabe', textColor: '#000000', padding: 10 } },
+  { id: 'presentation', style: { fontFamily: 'Inter, sans-serif', fontScale: 140, palette: 'tableau', titleSize: 30, padding: 20 } },
+  { id: 'print', style: { fontFamily: 'Arial, Helvetica, sans-serif', palette: 'gray', textColor: '#000000' } },
 ]
 
 export const DEFAULT_STYLE = {
@@ -84,7 +85,10 @@ function parseRgb(str) {
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null
 }
 
-/** Maps each distinct data colour (in order of appearance) to the palette. */
+/**
+ * Maps each distinct data colour (in order of appearance) to the palette.
+ * @returns {{status: 'ok'|'continuous'|'tooMany'|'none', categories: number, colors: number}}
+ */
 function recolor(svg, palette, reverse) {
   const colors = reverse ? [...palette].reverse() : palette
   const shapes = Array.from(svg.querySelectorAll(SHAPES))
@@ -100,13 +104,22 @@ function recolor(svg, palette, reverse) {
       found.push([el, prop, key])
     })
   })
-  if (map.size === 0 || map.size > MAX_CATEGORIES) return // continuous scale: leave alone
+  const result = { categories: map.size, colors: colors.length }
+  if (map.size === 0) return { ...result, status: 'none' }
+  if (map.size > MAX_CATEGORIES) return { ...result, status: 'continuous' } // a gradient: leave alone
+  // two categories with the same colour would read as one: keep the chart's colours
+  if (map.size > colors.length) return { ...result, status: 'tooMany' }
   let i = 0
-  map.forEach((_, key) => map.set(key, colors[i++ % colors.length]))
+  map.forEach((_, key) => map.set(key, colors[i++]))
   found.forEach(([el, prop, key]) => {
     el.style[prop] = map.get(key)
   })
+  return { ...result, status: 'ok' }
 }
+
+// a colour scale over numbers or dates is a gradient, however few values it has
+const hasContinuousScale = (options) =>
+  Object.values(options || {}).some((v) => v && typeof v === 'object' && v.scaleType && v.scaleType !== 'ordinal')
 
 const isDefault = (s) =>
   Object.keys(DEFAULT_STYLE).every((k) => s[k] === DEFAULT_STYLE[k])
@@ -114,17 +127,24 @@ const isDefault = (s) =>
 /**
  * @param {Element} container  node the chart rendered into (svg is firstChild)
  * @param {object} style       values shaped like DEFAULT_STYLE
- * @param {string} background  the chart's own background colour option
+ * @param {object} options     the chart's visual options (background, colour scale)
+ * @returns {{palette: object|null}} what happened to the palette, if one was chosen
  */
-export function applyGlobalStyle(container, style, background = '#FFFFFF') {
+export function applyGlobalStyle(container, style, options = {}) {
+  const background = options.background || '#FFFFFF'
   const svg = container && container.firstChild
-  if (!svg || svg.nodeName.toLowerCase() !== 'svg') return
+  if (!svg || svg.nodeName.toLowerCase() !== 'svg') return { palette: null }
   const s = { ...DEFAULT_STYLE, ...style }
-  if (isDefault(s)) return
+  if (isDefault(s)) return { palette: null }
 
   // 0. categorical palette
   const pal = PALETTES.find((p) => p.id === s.palette)
-  if (pal && pal.colors.length) recolor(svg, pal.colors, s.paletteReverse)
+  let palette = null
+  if (pal && pal.colors.length) {
+    palette = hasContinuousScale(options)
+      ? { status: 'continuous', colors: pal.colors.length }
+      : recolor(svg, pal.colors, s.paletteReverse)
+  }
 
   // 1. text: font family, scale, colour (before adding our own texts)
   const texts = Array.from(svg.querySelectorAll('text, tspan'))
@@ -186,4 +206,5 @@ export function applyGlobalStyle(container, style, background = '#FFFFFF') {
       el('rect', { x: bw / 2, y: bw / 2, width: totalW - bw, height: totalH - bw, fill: 'none', stroke: s.borderColor, 'stroke-width': bw })
     )
   }
+  return { palette }
 }

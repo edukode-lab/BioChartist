@@ -56,17 +56,7 @@ function CsvParser(dataString, opts) {
   return [candidates[0].parsed, { separator: candidates[0].separator }]
 }
 
-export const SparqlMarker = Symbol("RawgraphsSparqlMarker")
-
-function SparqlParser(data, opts) {
-  if (data[SparqlMarker] === true) {
-    return [data, {}]
-  } 
-  throw new Error("Not a sparql result")
-}
-
 const PARSERS = [
-  { dataType: 'sparql', parse: SparqlParser },
   { dataType: 'json', parse: JsonParser },
   { dataType: 'csv', parse: CsvParser },
 ]
@@ -90,7 +80,7 @@ export function parseAndCheckData(dataString, opts) {
     return [
       dataType,
       data,
-      'Cannot parse dataset! (This should never happen)',
+      'PARSE_FAILED',
       {},
     ]
   } else {
@@ -99,7 +89,7 @@ export function parseAndCheckData(dataString, opts) {
     } else if (data.length > 0) {
       return [dataType, data, null, extra]
     } else {
-      return [null, null, "We can't parse your data.", {}]
+      return [null, null, 'PARSE_EMPTY', {}]
     }
   }
 }

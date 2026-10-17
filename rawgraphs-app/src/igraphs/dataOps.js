@@ -112,19 +112,50 @@ export function remapColumns(mapping, from, to) {
   return next
 }
 
+// formats rawgraphs-core can read; the check makes sure a "15/03/2024" really
+// is day/month (03/15/2024, written month first, cannot be read)
+const day = (d) => +d >= 1 && +d <= 31
+const month = (m) => +m >= 1 && +m <= 12
 const DATE_PATTERNS = [
-  ['YYYY-MM-DD', /^\d{4}-\d{2}-\d{2}$/],
-  ['YYYY-MM-DDTHH:mm:ss', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/],
-  ['YYYY-MM-DD HH:mm:ss', /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/],
-  ['DD/MM/YYYY', /^\d{1,2}\/\d{1,2}\/\d{4}$/],
-  ['YYYY-MM', /^\d{4}-\d{2}$/],
-  ['MM/YYYY', /^\d{1,2}\/\d{4}$/],
-  ['YYYY', /^\d{4}$/],
+  ['YYYY-MM-DD', /^\d{4}-(\d{2})-(\d{2})$/, (m, d) => month(m) && day(d)],
+  ['YYYY-MM-DDTHH:mm:ss', /^\d{4}-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}$/, (m, d) => month(m) && day(d)],
+  ['YYYY-MM-DD HH:mm:ss', /^\d{4}-(\d{2})-(\d{2}) \d{2}:\d{2}:\d{2}$/, (m, d) => month(m) && day(d)],
+  ['DD/MM/YYYY', /^(\d{1,2})\/(\d{1,2})\/\d{4}$/, (d, m) => day(d) && month(m)],
+  ['YYYY-MM', /^\d{4}-(\d{2})$/, (m) => month(m)],
+  ['MM/YYYY', /^(\d{1,2})\/\d{4}$/, (m) => month(m)],
+  ['YYYY', /^\d{4}$/, () => true],
 ]
+
+function dateFormatOf(rows, column, patterns = DATE_PATTERNS) {
+  const values = rows.map((r) => str(r[column]).trim()).filter(Boolean).slice(0, 500)
+  if (!values.length) return null
+  const hit = patterns.find(([, re, ok]) =>
+    values.every((v) => {
+      const m = v.match(re)
+      return m && ok(...m.slice(1))
+    })
+  )
+  return hit ? hit[0] : null
+}
 
 /** Date type with the format the column's values are written in. */
 export function dateTypeFor(rows, column) {
-  const values = rows.map((r) => str(r[column]).trim()).filter(Boolean).slice(0, 500)
-  const hit = DATE_PATTERNS.find(([, re]) => values.length && values.every((v) => re.test(v)))
-  return hit ? { type: 'date', dateFormat: hit[0] } : 'date'
+  const format = dateFormatOf(rows, column)
+  return format ? { type: 'date', dateFormat: format } : 'date'
+}
+
+/**
+ * Types guessed by rawgraphs-core, which only recognises ISO dates
+ * (2024-03-15): text columns written as 15/03/2024, 03/2024 or 2024-03
+ * become dates too. Years alone stay numbers.
+ */
+export function inferTypesWithDates(inferTypes, rows, parsingOptions) {
+  const types = inferTypes(rows, parsingOptions)
+  const textDates = DATE_PATTERNS.filter(([format]) => format !== 'YYYY')
+  Object.keys(types).forEach((c) => {
+    if (typeOf(types[c]) !== 'string') return
+    const format = dateFormatOf(rows, c, textDates)
+    if (format) types[c] = { type: 'date', dateFormat: format }
+  })
+  return types
 }

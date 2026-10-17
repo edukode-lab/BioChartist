@@ -66,7 +66,7 @@ export default function TopBar({
         <button type="button" className={`${S.btn} ${S.hideNarrow}`} onClick={onTemplates}>
           {t('tpl.short')}
         </button>
-        <div className={S.lang} role="group" aria-label="language">
+        <div className={S.lang} role="group" aria-label={t('top.language')}>
           {['es', 'en'].map((l) => (
             <button key={l} type="button" className={l === lang ? S.langOn : ''} onClick={() => setLang(l)}>
               {l.toUpperCase()}

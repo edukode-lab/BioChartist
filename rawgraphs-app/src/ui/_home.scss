@@ -376,6 +376,36 @@ $navy: #0f2233;
   }
 }
 
+// RAWGraphs datasets: two columns of "chart icon · dataset · chart, source"
+.sampleList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  column-gap: var(--ig-space-4);
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.sampleItem {
+  justify-content: flex-start;
+
+  img {
+    width: 28px;
+    height: 28px;
+    flex: none;
+  }
+
+  > span:nth-of-type(1) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  small {
+    color: var(--ig-text-3);
+  }
+}
+
 // ---------------------------------------------------------------- chart gallery
 .homeSection {
   max-width: 1200px;

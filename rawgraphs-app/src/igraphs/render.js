@@ -15,12 +15,14 @@ function clear(node) {
 }
 
 /**
- * @returns {{rawViz: object|null, mappedData: any, error: string|null}}
+ * @returns {{rawViz: object|null, mappedData: any, error: string|null, palette: object|null}}
  */
 export function renderChart(node, { chart, data, mapping, visualOptions, style }) {
   clear(node)
   try {
-    const options = { ...defaultVisualOptions(chart, mapping), ...(visualOptions || {}) }
+    // an option left empty keeps its default instead of erasing it
+    const given = Object.fromEntries(Object.entries(visualOptions || {}).filter(([, v]) => v !== undefined))
+    const options = { ...defaultVisualOptions(chart, mapping), ...given }
     const viz = rawChart(chart, {
       data: data.dataset,
       mapping,
@@ -29,11 +31,11 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style }
     })
     const mappedData = viz._getVizData()
     const rawViz = viz.renderToDOM(node, mappedData)
-    if (style) applyGlobalStyle(node, style, options.background)
-    return { rawViz, mappedData, error: null }
+    const styled = style ? applyGlobalStyle(node, style, options) : { palette: null }
+    return { rawViz, mappedData, error: null, palette: styled.palette }
   } catch (e) {
     clear(node)
-    return { rawViz: null, mappedData: null, error: e.message || String(e) }
+    return { rawViz: null, mappedData: null, error: e.message || String(e), palette: null }
   }
 }
 

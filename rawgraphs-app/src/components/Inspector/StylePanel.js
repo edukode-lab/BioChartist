@@ -26,9 +26,13 @@ export default function StylePanel({ style, setStyle }) {
 
   const palettes = PALETTES.map((p) => ({
     value: p.id,
-    label: p.id ? p.label : t('style.default'),
+    label: p.id ? t('palette.' + p.id) : t('style.default'),
   }))
-  const fonts = FONT_OPTIONS.map((f) => ({ ...f, label: f.value ? f.label : t('style.default') }))
+  // font names stay as they are; only the generic ones are translated
+  const fonts = FONT_OPTIONS.map((f) => ({
+    ...f,
+    label: !f.value ? t('style.default') : f.mono ? t('style.fontMono') : f.label,
+  }))
   const base = PALETTES.find((p) => p.id === style.palette)?.colors || []
   const paletteColors = style.paletteReverse ? [...base].reverse() : base
   const align = ['left', 'center', 'right'].map((a) => ({ value: a, label: t('style.' + a) }))

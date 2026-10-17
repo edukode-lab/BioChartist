@@ -68,10 +68,10 @@ export default function CategoryDialog({ rows, column, onApply, onClose }) {
             q && !p.value.toLowerCase().includes(q) && !p.to.toLowerCase().includes(q) ? null : (
               <li key={p.value} className={p.drop ? S.catDropped : undefined}>
                 <span className={S.catMove}>
-                  <button type="button" className={S.iconBtn} disabled={i === 0 || !!q} onClick={() => move(i, -1)} aria-label="up">
+                  <button type="button" className={S.iconBtn} disabled={i === 0 || !!q} onClick={() => move(i, -1)} aria-label={t('edit.moveUp')} title={t('edit.moveUp')}>
                     ↑
                   </button>
-                  <button type="button" className={S.iconBtn} disabled={i === plan.length - 1 || !!q} onClick={() => move(i, 1)} aria-label="down">
+                  <button type="button" className={S.iconBtn} disabled={i === plan.length - 1 || !!q} onClick={() => move(i, 1)} aria-label={t('edit.moveDown')} title={t('edit.moveDown')}>
                     ↓
                   </button>
                 </span>

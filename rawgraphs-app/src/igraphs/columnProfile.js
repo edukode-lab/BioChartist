@@ -30,15 +30,16 @@ export function profileColumns(dataset, dataTypes) {
       max = Math.max(...nums)
       sequential = isInteger && uniqueRatio > 0.95 && max - min + 1 <= filled * 1.1
     }
+    // years (2015..2024) are a time axis, not row numbers or codes, even when
+    // the table has one row per year
+    const yearLike = isInteger && min >= 1800 && max <= 2100
     // an identifier: numbered rows, or text that is different on every row
     const idLike =
-      (type === 'number' && (sequential || (ID_NAME.test(name.trim()) && uniqueRatio > 0.9))) ||
+      (type === 'number' && ((sequential && !yearLike) || (ID_NAME.test(name.trim()) && uniqueRatio > 0.9))) ||
       (type === 'string' && filled > 20 && uniqueRatio > 0.9)
 
     // a small set of integer codes (0/1/2, 1..5): a category, not a measurement
-    // years (2015..2024) are a time axis, not codes
-  const yearLike = isInteger && min >= 1800 && max <= 2100
-  const codeLike = type === 'number' && isInteger && !yearLike && distinct.size <= 10 && filled >= distinct.size * 3
+    const codeLike = type === 'number' && isInteger && !yearLike && distinct.size <= 10 && filled >= distinct.size * 3
 
     // yes/no style columns (0/1, si/no, -/x): weak categories
     const flag = filled > 2 && distinct.size <= 2

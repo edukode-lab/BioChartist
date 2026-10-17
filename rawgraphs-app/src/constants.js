@@ -1,5 +1,3 @@
-// import React from "react"
-import { BsClock, BsHash, BsType } from 'react-icons/bs'
 import arEG from 'd3-time-format/locale/ar-EG.json'
 import caES from 'd3-time-format/locale/ca-ES.json'
 import csCZ from 'd3-time-format/locale/cs-CZ.json'
@@ -30,23 +28,6 @@ import svSE from 'd3-time-format/locale/sv-SE.json'
 import ukUA from 'd3-time-format/locale/uk-UA.json'
 import zhCN from 'd3-time-format/locale/zh-CN.json'
 import zhTW from 'd3-time-format/locale/zh-TW.json'
-
-// // creplaced with the following
-// export const DATATYPE_ICONS = {
-//   'date': <BsClock />,
-//   'number': <BsHash />,
-//   'string': <BsType />
-// }
-
-export const DateIcon = BsClock
-export const NumberIcon = BsHash
-export const StringIcon = BsType
-
-export const dataTypeIcons = {
-  date: DateIcon,
-  number: NumberIcon,
-  string: StringIcon,
-}
 
 export const localeList = {
   'ar-EG': arEG,
@@ -93,18 +74,6 @@ export const separatorsLabels = {
 export const separatorsList = Object.keys(separatorsLabels)
 
 export const DefaultSeparator = ","
-
-export const AGGREGATIONS_LABELS = {
-  "count": "Count",
-  "mean": "Average",
-  "median": "Median",
-  "max": "Max",
-  "min": "Min",
-  "countDistinct": "Count unique",
-  "sum": "Sum",
-  "csv": "CSV",
-  "csvDistinct": "CSV (unique)",
-}
 
 export const SCALES_LABELS = {
   "sequential": "Sequential",

@@ -50,12 +50,23 @@ export const isTimeLike = (p) =>
     (TIME_NAME.test(p.name) ||
       (p.isInteger && p.min >= 1800 && p.max <= 2100 && p.distinct > 1)))
 
-export const isMeasure = (p) =>
-  p.type === 'number' && !p.idLike && !p.codeLike && !p.constant && (p.min == null || p.min >= 0)
+// a measurement (temperatures, log changes and coordinates can be negative)
+export const isMeasure = (p) => p.type === 'number' && !p.idLike && !p.codeLike && !p.constant
+
+// parts of a whole (pie slices, stacked bars) cannot be negative
+const isPart = (p) => isMeasure(p) && (p.min == null || p.min >= 0)
+
+// names of physical measurements, positions or times: whole numbers in these
+// columns are not counts of the same thing ("altitud_m", "edad", "lat")
+const NOT_COUNT_WORD = /^(altitud|altura|elevaci|elevation|temp|latit|longit|profund|depth|height|length|peso|weight|masa|mass|volum|dist|di[aá]metro|diameter|edad|fecha|date|hora|hour|tiempo|time)/i
+const NOT_COUNT_TOKEN = /^(alt|lat|lon|lng|ph|area|área|age|año|ano|anio|year|dia|día|dias|días|day|days|m|cm|mm|km|g|kg|mg|ml|l|pct|ppm|c|°c|%)$/i
+const notCount = (name) =>
+  /%/.test(name) ||
+  name.split(/[\s_\-./()]+/).some((w) => w && (NOT_COUNT_WORD.test(w) || NOT_COUNT_TOKEN.test(w)))
 
 // Columns that can be added up or drawn on one axis: same first word in the
 // name ("Absorbance A260/A280", "Absorbance A260/A230"), year columns
-// ("2019", "2020"), or whole-number counts.
+// ("2019", "2020"), or whole-number counts ("aves", "plantas", "herpetos").
 export function comparableGroups(columns, profiles) {
   const groups = {}
   const add = (key, c) => (groups[key] = groups[key] || []).push(c)
@@ -63,7 +74,7 @@ export function comparableGroups(columns, profiles) {
     const name = c.trim()
     if (/^(18|19|20)\d\d$/.test(name)) add('#year', c)
     else add('w:' + name.split(/[\s_\-./()]+/)[0].toLowerCase(), c)
-    if (profiles[c].isInteger) add('#count', c)
+    if (profiles[c].isInteger && !(profiles[c].min < 0) && !notCount(name)) add('#count', c)
   })
   return Object.values(groups)
     .filter((g) => g.length >= 2)
@@ -119,6 +130,27 @@ export function buildDimensionMapping(dimension, columns, dataTypes, aggregation
         }
       : undefined,
   }
+}
+
+/**
+ * Mapping after a column changed type: the variables that use it are rebuilt,
+ * so their validity and the way they combine values (sum for numbers, a list
+ * for text) follow the new type. Other variables keep their choices.
+ */
+export function retypeMapping(chart, mapping, column, dataTypes) {
+  if (!chart) return mapping
+  const next = {}
+  Object.entries(mapping || {}).forEach(([dimId, m]) => {
+    const dim = (chart.dimensions || []).find((d) => d.id === dimId)
+    const cols = m.value || []
+    if (!dim || !cols.includes(column)) {
+      next[dimId] = m
+      return
+    }
+    const aggs = (m.config && m.config.aggregation) || []
+    next[dimId] = buildDimensionMapping(dim, cols, dataTypes, cols.map((c, i) => (c === column ? undefined : aggs[i])))
+  })
+  return next
 }
 
 /**
@@ -180,7 +212,7 @@ export function autoMapChart(chart, data, profiles = profileColumns(data.dataset
 
   // 1. parts of a whole: numeric columns measured in the same unit
   if (rules.sameUnits) {
-    const measures = Object.keys(profiles).filter((c) => isMeasure(profiles[c]))
+    const measures = Object.keys(profiles).filter((c) => isPart(profiles[c]))
     const group = comparableGroups(measures, profiles)[0]
     if (group) {
       if (rules.sameUnits.length === 1 && byId(rules.sameUnits[0])) {

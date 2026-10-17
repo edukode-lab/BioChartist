@@ -24,12 +24,21 @@ export function toNumberText(v) {
   if (!/\d/.test(s)) return null
   const dots = (s.match(/\./g) || []).length
   const commas = (s.match(/,/g) || []).length
+  // a separator that repeats can only group thousands ("1.234.567");
+  // "12.05.2023" (a date) or "1.2.3" (a code) are not numbers
+  const grouped = (intPart, sep) => new RegExp(`^[-+]?\\d{1,3}(\\${sep}\\d{3})+$`).test(intPart)
   if (dots && commas) {
-    // the last separator is the decimal one
-    s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '')
+    // the last separator is the decimal one, and it appears once
+    const decimal = s.lastIndexOf(',') > s.lastIndexOf('.') ? ',' : '.'
+    const group = decimal === ',' ? '.' : ','
+    const [intPart, ...rest] = s.split(decimal)
+    if (rest.length !== 1 || !grouped(intPart, group)) return null
+    s = intPart.split(group).join('') + '.' + rest[0]
   } else if (commas) {
+    if (commas > 1 && !grouped(s, ',')) return null
     s = commas > 1 ? s.replace(/,/g, '') : s.replace(',', '.')
   } else if (dots > 1) {
+    if (!grouped(s, '.')) return null
     s = s.replace(/\./g, '')
   }
   return PLAIN_NUM.test(s) ? String(Number(s)) : null
@@ -203,24 +212,37 @@ const FIX = {
 /** Apply the chosen fixes in order; each one is re-detected on the current rows. */
 export function applyFixes(rows, columns, ids, opts = {}) {
   let state = { rows, columns }
+  let o = opts
   ;['emptyRows', 'emptyCols', 'twoRowHeader', 'totals', 'fillDown', 'textNumbers'].forEach((id) => {
     if (!ids.includes(id)) return
-    const issue = analyzeTable(state.rows, state.columns, opts).find((i) => i.id === id)
-    if (issue) state = FIX[id](state.rows, state.columns, issue, opts)
+    const issue = analyzeTable(state.rows, state.columns, o).find((i) => i.id === id)
+    if (!issue) return
+    const before = state.columns
+    state = FIX[id](state.rows, state.columns, issue, o)
+    if (id === 'twoRowHeader') {
+      // columns keep their position but get new names: the column lists in the
+      // options (chosen by the user, or merged in the Excel file) follow them
+      const renamed = new Map(before.map((c, i) => [c, state.columns[i]]))
+      const follow = (list) => (Array.isArray(list) ? list.map((c) => renamed.get(c) ?? c) : list)
+      o = { ...o, fillDownCols: follow(o.fillDownCols), mergedCols: follow(o.mergedCols) }
+    }
   })
   ;['totals', 'emptyRows', 'emptyCols'].forEach((id) => {
-    const issue = ids.includes(id) && analyzeTable(state.rows, state.columns, opts).find((i) => i.id === id)
+    const issue = ids.includes(id) && analyzeTable(state.rows, state.columns, o).find((i) => i.id === id)
     if (issue) state = FIX[id](state.rows, state.columns, issue)
   })
   return state
 }
 
-/** Rows become columns: the first column holds the new headers. */
-export function transpose(rows, columns) {
+/**
+ * Rows become columns: the first column holds the new headers.
+ * @param {(n: number) => string} rowName  header for a row without a name, in the UI language
+ */
+export function transpose(rows, columns, rowName = (n) => `row ${n}`) {
   const [key, ...rest] = columns
   const used = { [key]: 1 } // a header equal to the key column would overwrite it
   const headers = rows.map((r, i) => {
-    let h = headerFor(str(r[key]), key) || `fila ${i + 1}`
+    let h = headerFor(str(r[key]), key) || rowName(i + 1)
     used[h] = (used[h] || 0) + 1
     if (used[h] > 1) h = `${h} (${used[h]})`
     return h

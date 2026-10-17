@@ -12,18 +12,22 @@ import {
 } from '../igraphs/excelSession'
 import { GOALS, chartInfo } from '../igraphs/chartGuide'
 import { hasTemplate } from '../igraphs/templates'
-import { samplesList } from '../components/DataSamples/DataSamples'
+import { SAMPLES, sampleName, samplesFor } from '../igraphs/samples'
 import PasteZone from './PasteZone'
 
 const EXCEL_EXT = /\.(xlsx|xlsm|xlsb|xls|ods)$/i
-const RAW_SAMPLES = [
-  'Iris flowers',
-  'Felidae classification (cats and friends)',
-  'Estimated migration flows between macro-areas from 1960 to 1970',
-  'Weather in New York, 2012-2015',
-]
-  .map((n) => samplesList.find((s) => s.name === n))
-  .filter(Boolean)
+const PROJECT_EXT = /\.(igraphs|rawgraphs|json)$/i
+
+// a saved iGraphs / RAWGraphs project (a JSON object with a version and a chart)
+const isProject = (text) => {
+  try {
+    const p = JSON.parse(text)
+    return !!p && !Array.isArray(p) && typeof p === 'object' && 'version' in p && 'chart' in p
+  } catch (e) {
+    return false
+  }
+}
+
 // lab examples built from the chart templates
 const EXAMPLES = [
   ['rawgraphs.boxplot', '🌱'],
@@ -48,7 +52,7 @@ const isTyping = (el) => {
   return tag === 'input' || tag === 'textarea' || tag === 'select' || (el && el.isContentEditable)
 }
 
-export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onExample, picked, setPicked, loadError }) {
+export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onExample, onSample, picked, setPicked, loadError }) {
   const t = useT()
   const lang = useLang()
   const [tab, setTab] = useState('file')
@@ -58,6 +62,8 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
   const projectInput = useRef(null)
   const panel = useRef(null)
   const byId = useMemo(() => Object.fromEntries(charts.map((c) => [c.metadata.id, c])), [charts])
+  // messages written for the user are shown as they are; technical ones are introduced
+  const errorText = (e) => (e && e.forUser ? e.message : t('data.parseError', { msg: (e && e.message) || String(e) }))
 
   const readExcel = useCallback(
     async (file) => {
@@ -85,16 +91,21 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
       try {
         if (EXCEL_EXT.test(file.name)) {
           await readExcel(file)
-        } else {
-          setExcelSession({ fileName: file.name, sheets: [], info: null })
-          dataLoader.setUserInput(await file.text(), { type: 'upload' })
+          return
         }
+        const text = await file.text()
+        if (PROJECT_EXT.test(file.name) && isProject(text)) {
+          onOpenProject(text, file.name)
+          return
+        }
+        setExcelSession({ fileName: file.name, sheets: [], info: null })
+        dataLoader.setUserInput(text, { type: 'upload' })
       } catch (e) {
         setExcelSession(null)
-        setError(e.message)
+        setError(errorText(e))
       }
     },
-    [dataLoader, readExcel]
+    [dataLoader, readExcel, onOpenProject]
   )
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({ onDrop, maxFiles: 1, noClick: true })
 
@@ -113,15 +124,21 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
     return () => window.removeEventListener('paste', onPaste)
   }, [])
 
-  const usePasted = (text) => {
+  // read with the separator the preview showed, so both see the same columns
+  const usePasted = (text, separator) => {
     setExcelSession({ fileName: t('data.paste'), sheets: [], info: null })
-    dataLoader.setUserInput(text, { type: 'paste' })
+    dataLoader.setUserInput(text, { type: 'paste' }, { separator })
   }
 
   const loadRawSample = async (sample) => {
-    const text = await (await fetch(sample.url)).text()
-    setExcelSession({ fileName: sample.name, sheets: [], info: null })
-    dataLoader.loadSample(text, sample.delimiter)
+    setError(null)
+    try {
+      const res = await fetch(sample.url)
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+      onSample(sample, await res.text())
+    } catch (e) {
+      setError(errorText(e))
+    }
   }
 
   const pick = (chart) => {
@@ -135,6 +152,11 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
   const goals = GOALS.filter((g) => entries.some((e) => e.info.goals.includes(g)))
   const shown = entries.filter((e) => goal === 'all' || e.info.goals.includes(goal))
   const pickedInfo = picked ? chartInfo(picked, lang) : null
+  // every dataset shipped with the app, in the gallery's order
+  const order = new Map(entries.map((e, i) => [e.chart.metadata.id, i]))
+  const samples = SAMPLES.filter((s) => byId[s.chartId]).sort(
+    (a, b) => order.get(a.chartId) - order.get(b.chartId) || sampleName(a, lang).localeCompare(sampleName(b, lang), lang)
+  )
 
   return (
     <div className={S.home}>
@@ -184,7 +206,7 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
         )}
         {(error || loadError) && (
           <div className={`${S.notice} ${S.error}`} style={{ margin: '12px 18px 0' }}>
-            {t('data.parseError', { msg: error || loadError })}
+            {error || loadError}
           </div>
         )}
 
@@ -220,9 +242,9 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
                   const file = e.target.files && e.target.files[0]
                   if (!file) return
                   try {
-                    onOpenProject(await file.text())
+                    onOpenProject(await file.text(), file.name)
                   } catch (err) {
-                    setError(err.message)
+                    setError(errorText(err))
                   }
                   e.target.value = ''
                 }}
@@ -250,12 +272,19 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
                 ))}
               </div>
               <details className={S.moreSamples}>
-                <summary>{t('home.moreSamples')}</summary>
-                <ul className={S.list}>
-                  {RAW_SAMPLES.map((s) => (
-                    <li key={s.name}>
-                      <button type="button" className={S.listItem} onClick={() => loadRawSample(s)}>
-                        <span>{s.name}</span>
+                <summary>{t('home.moreSamples', { n: samples.length })}</summary>
+                <ul className={`${S.list} ${S.sampleList}`}>
+                  {samples.map((s) => (
+                    <li key={s.url}>
+                      <button type="button" className={`${S.listItem} ${S.sampleItem}`} onClick={() => loadRawSample(s)}>
+                        <img src={byId[s.chartId].metadata.icon} alt="" />
+                        <span>
+                          <b>{sampleName(s, lang)}</b>
+                          <small>
+                            {chartInfo(byId[s.chartId], lang).name}
+                            {s.source ? ` · ${s.source}` : ''}
+                          </small>
+                        </span>
                         <span aria-hidden="true">›</span>
                       </button>
                     </li>
@@ -300,6 +329,11 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
                     <button type="button" className={`${S.btnSm} ${S.primary}`} onClick={() => pick(chart)}>
                       {t('home.start')}
                     </button>
+                    {samplesFor(id).length > 0 && (
+                      <button type="button" className={S.btnSm} onClick={() => loadRawSample(samplesFor(id)[0])}>
+                        ▶ {t('home.seeExample')}
+                      </button>
+                    )}
                     {hasTemplate(id) && (
                       <button type="button" className={S.btnSm} onClick={() => onTemplate(id)}>
                         ⤓ {t('home.template')}
@@ -322,10 +356,10 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
           <table className={S.miniTable}>
             <thead>
               <tr>
-                <th>especie</th>
-                <th>localidad</th>
-                <th>fecha</th>
-                <th>abundancia</th>
+                <th>{t('guide.species')}</th>
+                <th>{t('guide.locality')}</th>
+                <th>{t('guide.date')}</th>
+                <th>{t('guide.abundance')}</th>
               </tr>
             </thead>
             <tbody>
@@ -343,8 +377,8 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
           <table className={S.miniTable}>
             <thead>
               <tr>
-                <th colSpan={2} className={S.miniBad}>Muestreo 2024</th>
-                <th>abund.</th>
+                <th colSpan={2} className={S.miniBad}>{t('guide.survey')}</th>
+                <th>{t('guide.abundShort')}</th>
               </tr>
             </thead>
             <tbody>
@@ -377,6 +411,15 @@ export function SourceBar({ dataLoader, onReset, summary }) {
     dataLoader.setUserInput(csv, { type: 'upload' })
   }
   const info = session && session.info
+  // typed header row: loaded on Enter or when leaving the field, not on every
+  // key (typing "12" would first load row 1)
+  const [rowDraft, setRowDraft] = useState('')
+  useEffect(() => setRowDraft(info ? String(info.headerRow + 1) : ''), [info])
+  const commitRow = () => {
+    const v = parseInt(rowDraft, 10)
+    if (v >= 1 && v - 1 !== info.headerRow) load(session.active, v - 1)
+    else setRowDraft(String(info.headerRow + 1))
+  }
 
   return (
     <div className={S.dataBar}>
@@ -401,10 +444,12 @@ export function SourceBar({ dataLoader, onReset, summary }) {
               className={`${S.input} ${S.num}`}
               type="number"
               min="1"
-              value={info.headerRow + 1}
-              onChange={(e) => {
-                const v = parseInt(e.target.value, 10)
-                if (v >= 1) load(session.active, v - 1)
+              value={rowDraft}
+              onChange={(e) => setRowDraft(e.target.value)}
+              onBlur={commitRow}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+                if (e.key === 'Escape') setRowDraft(String(info.headerRow + 1))
               }}
             />
           </label>

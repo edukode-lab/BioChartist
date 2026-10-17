@@ -162,7 +162,9 @@ const TEMPLATES = {
       ['Sitio B', 'Aves', 22], ['Sitio B', 'Plantas', 95], ['Sitio B', 'Herpetos', 15],
       ['Sitio C', 'Aves', 18], ['Sitio C', 'Plantas', 140], ['Sitio C', 'Herpetos', 9],
     ],
-    map: { bars: [0], size: [2], color: [1] },
+    // one small chart per group: colouring each bar by group would mix the
+    // three groups summed in it
+    map: { bars: [0], size: [2], series: [1], color: [0] },
   },
   'rawgraphs.barchartstacked': {
     cols: [['localidad', 'locality'], ['aves', 'birds'], ['plantas', 'plants'], ['herpetos', 'herps']],

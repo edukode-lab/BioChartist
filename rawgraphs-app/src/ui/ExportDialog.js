@@ -77,8 +77,9 @@ export default function ExportDialog({ svg, defaultName, onClose }) {
   const factor = format === 'svg' ? 1 : scale
 
   return (
-    <div className={S.backdrop} onClick={onClose}>
-      <div className={S.dialog} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+    // closes only when the press starts outside (not when selecting the file name)
+    <div className={S.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={S.dialog} role="dialog" aria-modal="true" aria-label={t('export.title')}>
         <h2 className={S.h1} style={{ fontSize: 20, marginTop: 0 }}>
           {t('export.title')}
         </h2>

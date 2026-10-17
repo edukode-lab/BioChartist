@@ -21,8 +21,8 @@ function ColumnEditor({ name, type, profile, nRows, ops }) {
   useEffect(() => setDraft(name), [name])
   const role = columnRole(profile, nRows)
   const commit = () => {
-    if (draft.trim() && draft !== name) ops.rename(name, draft)
-    else setDraft(name)
+    // a name already taken is refused: show the current one again
+    if (!(draft.trim() && draft !== name && ops.rename(name, draft))) setDraft(name)
   }
   return (
     <div className={S.colEditor}>
