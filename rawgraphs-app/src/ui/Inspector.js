@@ -19,12 +19,12 @@ import { Section } from '../components/Inspector/controls'
 import ColorsPage from '../components/Inspector/ColorsPage'
 import {
   FrameSection,
-  PresetsSection,
   TextSection,
   TitlesSection,
 } from '../components/Inspector/StylePanel'
 import ChartOptions from '../components/ChartOptions'
 import NamesSection from '../components/Inspector/NamesSection'
+import ThemesPage from '../components/Inspector/ThemesPage'
 import { AxesSection, ShapesSection } from '../components/Inspector/AxesPage'
 import { MARGIN_IDS, MarginsSection, SizeSection } from '../components/Inspector/SizePage'
 
@@ -119,8 +119,7 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
   const pages = {
     themes: (
       <>
-        <PresetsSection setStyle={setStyle} />
-        <p className={S.small}>{t('insp.themesHelp')}</p>
+        <ThemesPage style={style} setStyle={setStyle} />
         <Section title={t('insp.resetAll')}>
           <p className={S.small}>{t('insp.resetAllHelp')}</p>
           <button type="button" className={S.btn} onClick={resetAll}>

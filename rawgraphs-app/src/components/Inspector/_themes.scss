@@ -1,0 +1,63 @@
+// Themes page. Imported by Inspector.module.scss.
+
+.themeList {
+  margin: 0 0 var(--ig-space-2);
+  padding: 0;
+  list-style: none;
+}
+.themeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 4px;
+  margin: 0 -4px;
+  border-radius: 5px;
+
+  &:hover {
+    background: var(--ig-surface-2);
+  }
+}
+.themeName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  small {
+    margin-left: 6px;
+    color: var(--ig-text-3);
+    font-size: 10.5px;
+  }
+}
+.themeSave {
+  display: flex;
+  gap: 6px;
+  margin-bottom: var(--ig-space-2);
+
+  .input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.themeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ig-space-3);
+  align-items: center;
+
+  .chip:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+.toast {
+  position: sticky;
+  bottom: 8px;
+  margin: var(--ig-space-3) 0 0;
+  padding: 8px 10px;
+  border-radius: var(--ig-radius-sm);
+  background: var(--ig-text);
+  color: #fff;
+  font-size: var(--ig-fs-xs);
+}
