@@ -34,7 +34,7 @@ se oculta (o se atenúa si depende de otro interruptor), no se deja visible. Dum
 ## Orden previsto
 
 Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas ✔ → multiconjunto (Grouped bars) ✔ →
-Beeswarm ✔ → Pastel ✔ → jerarquías ✔ (Treemap, Sunburst, Circle packing, dendrogramas, Voronoi) → flujos ✔ (Sankey, Aluvial, Chord, Arc) → tiempo ✔ (Bump, Streamgraph, Horizon, Gantt; no hay gráfico de calendario) → resto ✔ (Radar, Slope, Paralelas, Matriz, Hexbin, Contorno, Convex hull, Voronoi). **Revisión de los 34 gráficos terminada.** resto (jerarquías, flujos, tiempo, calendario…).
+Beeswarm ✔ → Pastel ✔ → jerarquías ✔ (Treemap, Sunburst, Circle packing, dendrogramas, Voronoi) → flujos ✔ (Sankey, Aluvial, Chord, Arc) → tiempo ✔ (Bump, Streamgraph, Horizon, Gantt; no hay gráfico de calendario) → resto ✔ (Radar, Slope, Paralelas, Matriz, Hexbin, Contorno, Convex hull, Voronoi). **Revisión de los gráficos propios terminada** (queda el Calendario, ver abajo). resto (jerarquías, flujos, tiempo, calendario…).
 
 ## Hecho
 
@@ -352,6 +352,14 @@ Cambios (`rawgraphs-charts/src/<gráfico>`):
 - Paralelas: grosor 1,5 y opacidad 0,8 por defecto (con la paleta Spectral muchas líneas salían amarillo pálido al 50 % y no se veían).
 Pendiente menor: en Hexbin y Voronoi el eje X cruza por y = 0 en mitad de los datos cuando hay valores negativos; el Radar con
 muchas series pequeñas deja el círculo reducido y las marcas de la escala (0-90) se aprietan arriba.
+
+### Calendario (`rawgraphs.calendarheatmap`) — solo mirado, sin tocar
+No es de este repositorio: viene del paquete `@rawgraphs/rawgraphs-calendar-heatmap` (en `node_modules`, compilado). Con el ejemplo se dibuja
+pequeño en la esquina superior izquierda del lienzo (no ocupa el ancho disponible), las líneas de separación de los meses cruzan las
+filas vacías y «Years sorting», «Years padding» y el margen inferior no cambian nada con un solo año. Arreglarlo exige copiar el
+paquete al repositorio (como `rawgraphs-charts`); pendiente de decidir.
+Barrido automático final (`harness-tools/run.mjs`, 33 gráficos): sin errores salvo los avisos de relleno excesivo de apiladas y
+agrupadas con 10 columnas (es el mensaje propio del gráfico). El de Arc con «Show node names» apagado fallaba y está corregido.
 
 ### Violín (`rawgraphs.violinplot`) ✔
 Antes: títulos de eje en negro y negrita dentro del gráfico («weather» pisaba el eje); las puntas de los violines salían

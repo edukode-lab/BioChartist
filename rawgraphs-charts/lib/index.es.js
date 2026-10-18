@@ -588,7 +588,9 @@ function render$v(svgNode, data, visualOptions, mapping, originalData, styles) {
   nodes.filter(() => showLabels).append('text').attr('class', 'ig-label')
   // .attr('x', (d) => d.x)
   // .attr('y', (d) => d.y + sizeScale(d[nodeSize]))
-  .text(d => d.id).attr('transform', d => `translate(${d.x},${d.y + sizeScale(d[nodeSize]) + 5}) rotate(-90)`).attr('alignment-baseline', 'middle').attr('font-family', 'Arial, sans-serif').attr('text-anchor', 'end').styles(styles.labelPrimary);
+  .text(d => d.id).attr('transform', d => `translate(${d.x},${d.y + sizeScale(d[nodeSize]) + 5}) rotate(-90)`).attr('alignment-baseline', 'middle').attr('font-family', 'Arial, sans-serif').attr('text-anchor', 'end').each(function () {
+    d3.select(this).styles(styles.labelPrimary);
+  });
 }
 
 /*

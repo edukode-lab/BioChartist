@@ -180,7 +180,9 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     .attr('alignment-baseline', 'middle')
     .attr('font-family', 'Arial, sans-serif')
     .attr('text-anchor', 'end')
-    .styles(styles.labelPrimary)
+    .each(function () {
+      d3.select(this).styles(styles.labelPrimary)
+    })
 }
 
 /*
