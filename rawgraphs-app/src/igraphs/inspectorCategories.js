@@ -34,7 +34,7 @@ const BY_ID = {
 const MARKS = new Set([
   'dotsDiameter', 'maxDiameter', 'keepInsideAxes', 'minDiameter', 'diameter', 'barsWidth', 'barPadding',
   'showStroke', 'strokeWidth', 'strokeOpacity', 'fillOpacity', 'linksOpacity', 'linkOpacity',
-  'groupOpacity', 'groupStrokeWidth', 'showPoints', 'pointsJitter', 'pointsColored', 'showQuartiles', 'whiskersDashed', 'capWidth', 'errorWidth', 'showDots', 'nodesWidth', 'nodeSize',
+  'groupOpacity', 'groupStrokeWidth', 'showPoints', 'pointsJitter', 'pointsColored', 'showQuartiles', 'summaryLine', 'whiskersDashed', 'capWidth', 'errorWidth', 'showDots', 'nodesWidth', 'nodeSize',
   'showHeads', 'headRadius', 'ringWidth', 'arcTichkness', 'rounding', 'innerDiameter', 'chordOpacity',
 ])
 

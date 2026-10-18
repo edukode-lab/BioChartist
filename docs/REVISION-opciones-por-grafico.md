@@ -34,7 +34,7 @@ se oculta (o se atenúa si depende de otro interruptor), no se deja visible. Dum
 ## Orden previsto
 
 Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas ✔ → multiconjunto (Grouped bars) ✔ →
-Beeswarm → Pastel → resto (jerarquías, flujos, tiempo, calendario…).
+Beeswarm ✔ → Pastel → resto (jerarquías, flujos, tiempo, calendario…).
 
 ## Hecho
 
@@ -258,6 +258,22 @@ giran 45° si no caben.
 - «Padding between bars» estaba en la página Formas y «Padding between sets» en Gráfico: los dos en Gráfico (`barsPadding` fuera de `MARKS`).
 - Con valores negativos los nombres caían encima de las barras (también en Barras): los nombres del eje van ahora al borde inferior (o
   izquierdo en horizontal) del trazado, fuera de las barras. Cambio en `barchart` y `barchartmultiset`.
+
+### Beeswarm, revisión con el panel real (`rawgraphs.beeswarm`) ✔
+Ejemplo: especie × longitud (45 filas). Reescrito el `render.js` (`rawgraphs-charts/src/beeswarm`):
+- Los nombres de los grupos se cortaban por la izquierda («za latifolia»): el margen izquierdo crece hasta el nombre más largo (o hasta
+  la marca más larga del eje de valores en vertical); los nombres giran 45° en vertical si no caben.
+- Títulos de eje sobre los puntos: ahora el del valor va bajo las marcas (o sobre el eje en vertical) y el de los grupos sobre su eje
+  (o bajo los nombres en vertical); el trazado cede el hueco que falta del margen.
+- Nuevo «Value axis» (Horizontal / Vertical): vertical pone los grupos en X y el valor en Y, como Caja y Violín. La simulación de
+  fuerzas es la misma en coordenadas abstractas (valor / carril), así que vale para ambas.
+- Nuevo «Summary line per group» (Ninguna / Mediana / Media): línea oscura que cruza el carril de cada grupo (en Formas). No se dibuja
+  con fechas.
+- «Min diameter» solo aparece si hay variable Tamaño (sin ella todos los puntos usan el «Max diameter»).
+- Nombres: «Padding» → «Space between dots»; «Apply forces only on y axis» → «Dots keep their exact value»; las marcas del eje
+  pasan de «eje x» a «eje de valores».
+- «Auto hide labels» pasa a activado por defecto (el ejemplo de salarios con ~800 etiquetas era ilegible; mismo criterio que Burbujas).
+Pendiente menor: la variable se sigue llamando «X Axis» en el panel izquierdo aunque el eje sea vertical.
 
 ### Violín (`rawgraphs.violinplot`) ✔
 Antes: títulos de eje en negro y negrita dentro del gráfico («weather» pisaba el eje); las puntas de los violines salían
