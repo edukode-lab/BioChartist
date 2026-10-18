@@ -275,6 +275,7 @@ export function render(
       .selectAll('rect')
       .data((d) => d)
       .join('rect')
+      .attr('class', 'ig-bar-mark')
       .attr('x', (d) => stacksScale(d.data[0]))
       .attr('y', (d) => sizeScale(d[1]))
       .attr('width', stacksScale.bandwidth())

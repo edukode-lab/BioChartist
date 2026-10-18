@@ -202,6 +202,7 @@ export function render(
   if (bars) {
     marks
       .append('rect')
+      .attr('class', 'ig-bar-mark')
       .attr('x', (g) => xScale(g.group))
       .attr('width', xScale.bandwidth())
       .attr('y', (g) => Math.min(base, yScale(g.mean)))

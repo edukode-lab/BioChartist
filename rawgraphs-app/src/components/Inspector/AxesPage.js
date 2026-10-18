@@ -111,6 +111,9 @@ export function ShapesSection({ style, setStyle, hasRects, hasFills }) {
           {Number(style.shapeStroke) > 0 && (
             <ToggleField label={t('shapes.strokeMatch')} value={!!style.shapeStrokeMatch} onChange={set('shapeStrokeMatch')} />
           )}
+          {Number(style.shapeStroke) > 0 && style.shapeStrokeMatch && (
+            <SliderField label={t('shapes.strokeDarken')} value={style.shapeStrokeDarken} onChange={set('shapeStrokeDarken')} min={0} max={60} step={5} unit="%" />
+          )}
           {Number(style.shapeStroke) > 0 && !style.shapeStrokeMatch && (
             <ColorField label={t('shapes.strokeColor')} value={style.shapeStrokeColor} onChange={set('shapeStrokeColor')} />
           )}

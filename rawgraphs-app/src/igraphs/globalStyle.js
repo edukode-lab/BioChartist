@@ -3,7 +3,7 @@
 // customisation without touching its render code. Because the export reads the
 // SVG from the DOM, everything here also ends up in SVG/PNG/JPG exports.
 
-import { color as d3color, interpolateSpectral, interpolateTurbo, quantize, rgb, schemeCategory10 } from 'd3'
+import { color as d3color, hcl, interpolateSpectral, interpolateTurbo, quantize, rgb, schemeCategory10 } from 'd3'
 import { setRichText } from './richText'
 import { applyAxesStyle, formatNumberText } from './axesStyle'
 import { placeLegend } from './legendPlace'
@@ -46,6 +46,8 @@ export const PALETTES = [
   { id: 'set3', group: 'pastel', colors: ['#8DD3C7', '#FFFFB3', '#BEBADA', '#FB8072', '#80B1D3', '#FDB462', '#B3DE69', '#FCCDE5', '#D9D9D9', '#BC80BD', '#CCEBC5', '#FFED6F'] },
   { id: 'pastel1', group: 'pastel', colors: ['#FBB4AE', '#B3CDE3', '#CCEBC5', '#DECBE4', '#FED9A6', '#FFFFCC', '#E5D8BD', '#FDDAEC', '#F2F2F2'] },
   // vivid, screen-first palettes (the modern themes use them)
+  // the colours of the soft look: strong as an outline, light as a translucent fill
+  { id: 'indigo', group: 'modern', colors: ['#4F46E5', '#10B981', '#F59E0B', '#F43F5E', '#06B6D4', '#8B5CF6', '#EC4899', '#84CC16', '#0EA5E9', '#F97316', '#14B8A6', '#A855F7'] },
   { id: 'vivid', group: 'modern', colors: ['#6366F1', '#F43F5E', '#10B981', '#F59E0B', '#06B6D4', '#8B5CF6', '#EC4899', '#84CC16', '#0EA5E9', '#F97316', '#14B8A6', '#A855F7'] },
   { id: 'neon', group: 'modern', colors: ['#22D3EE', '#A78BFA', '#F472B6', '#34D399', '#FBBF24', '#FB7185', '#60A5FA', '#A3E635', '#C084FC', '#2DD4BF', '#FB923C', '#E879F9'] },
   { id: 'sunset', group: 'modern', colors: ['#FF6B6B', '#FFA94D', '#FFD43B', '#845EF7', '#F06595', '#5C7CFA', '#FF8787', '#E599F7', '#20C997', '#FF922B', '#BE4BDB', '#339AF0'] },
@@ -109,6 +111,7 @@ export const DEFAULT_STYLE = {
   shapeStroke: 0, // px outline around data shapes
   shapeStrokeColor: '#ffffff',
   shapeStrokeMatch: false, // the outline takes each shape's own colour
+  shapeStrokeDarken: 0, // % darker than the shape's colour, for outlines that stand out from a soft fill
   patterns: false, // hatch patterns per category, for black-and-white print
   legendPosition: 'right', // right | bottom | top | inside (see legendPlace.js)
   title: '',
@@ -196,6 +199,18 @@ export function extendPalette(colors, n) {
     out.push(hslToHex(h, s, Math.min(0.92, Math.max(0.12, l + shift))))
   }
   return out
+}
+
+/**
+ * A colour made darker by a percentage of its lightness, keeping hue and
+ * chroma ('#rrggbb'). Done in HCL, where lightness is perceptual: a pastel
+ * becomes a deeper tone of itself instead of a neon one.
+ */
+export function darken(color, percent) {
+  const c = hcl(d3color(color))
+  if (!c || Number.isNaN(c.h) || !percent) return cssToHex(color) || color
+  c.l = Math.max(0, c.l * (1 - percent / 100))
+  return c.formatHex()
 }
 
 export function parseRgb(str) {
@@ -313,10 +328,14 @@ function recolor(svg, s, pal, colorInfo) {
   const opacity = Number(s.fillOpacity)
   const stroke = Number(s.shapeStroke) || 0
   const fills = s.patterns ? patternFills(svg, target, index) : null
+  // with matching outlines, strokes (outlines, whiskers, lines), labels and the measurements drawn over
+  // the shapes can be darker than the fill, so they stand out from a soft one
+  const shade = s.shapeStrokeMatch && Number(s.shapeStrokeDarken) > 0 ? (c) => darken(c, Number(s.shapeStrokeDarken)) : (c) => c
   found.forEach(([el, prop, key]) => {
-    if (target.has(key)) el.style[prop] = target.get(key)
+    if (target.has(key)) el.style[prop] = prop === 'stroke' || el.nodeName === 'text' ? shade(target.get(key)) : target.get(key)
     // a coloured label only changes colour: no opacity, outline or pattern; the
     // measurements drawn over a bar or box (.ig-points) keep their own look so they stay visible
+    if (el.closest && el.closest('.ig-points') && prop === 'fill' && target.has(key)) el.style.fill = shade(target.get(key))
     if (el.nodeName === 'text' || (el.closest && el.closest('.ig-points'))) return
     // lines and ribbons have no fill: the opacity acts on their stroke, on top of the chart's own
     if (prop === 'stroke' && opacity < 100 && getComputedStyle(el).fill === 'none') {
@@ -327,7 +346,7 @@ function recolor(svg, s, pal, colorInfo) {
     if (fills && fills.has(key)) el.style.fill = fills.get(key)
     if (opacity < 100) el.style.fillOpacity = String(opacity / 100)
     if (stroke) {
-      el.style.stroke = s.shapeStrokeMatch ? target.get(key) || key : s.shapeStrokeColor || '#ffffff'
+      el.style.stroke = s.shapeStrokeMatch ? shade(target.get(key) || key) : s.shapeStrokeColor || '#ffffff'
       el.style.strokeWidth = String(stroke)
     }
   })
@@ -350,8 +369,8 @@ const SIDES = [
 
 /**
  * The side bars grow from: most data rectangles (60 %) start on a common
- * baseline or on the end of the segment below them (stacked bars). Boxes
- * share no edge; the cells of a grid all have the same length.
+ * baseline or on the end of the segment below them (stacked bars), among
+ * the rectangles a chart marked as bars. Only those are passed in.
  * @returns {'bottom'|'top'|'left'|'right'|null}
  */
 export function barBaseline(boxes) {
@@ -368,7 +387,9 @@ export function barBaseline(boxes) {
     counts.forEach((c, k) => {
       if (c > n) [base, n] = [k, c]
     })
-    if (n < 2) return
+    // every bar (column of a stack) rests on the baseline; in a treemap only a few tiles do
+    const positions = new Set(boxes.map((b) => Math.round(across(b) * 2) / 2)).size
+    if (n < 2 || n < positions * 0.6) return
     const lengths = boxes.map(length)
     if (Math.max(...lengths) - Math.min(...lengths) < 0.5) return
     const ends = new Set(boxes.map((b) => edgeKey(across(b), end(b))))
@@ -406,7 +427,8 @@ function roundMarks(svg, radius, corners = 'all') {
     const c = parseRgb(getComputedStyle(r).fill)
     if (c && !isNeutral(...c)) data.push(r)
   })
-  const bars = corners === 'end' ? data.filter((r) => !r.closest('#legend')) : []
+  // only the rectangles a chart marks as bars (ig-bar-mark); tiles, cells and boxes keep all corners
+  const bars = corners === 'end' ? data.filter((r) => r.classList.contains('ig-bar-mark')) : []
   const boxes = bars.map(box)
   const base = barBaseline(boxes)
   if (base) {
@@ -497,7 +519,8 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   if (Number(s.fillOpacity) < 60) {
     svg.querySelectorAll('line.ig-median').forEach((l) => {
       const box = l.parentNode.querySelector('rect')
-      const c = box && (box.style.fill || box.getAttribute('fill'))
+      // the box outline when it has one (it may be darker), else the fill
+      const c = box && ((Number(s.shapeStroke) > 0 && box.style.stroke) || box.style.fill || box.getAttribute('fill'))
       if (!c || c.startsWith('url')) return
       l.style.stroke = c
       l.style.strokeWidth = '2.5'

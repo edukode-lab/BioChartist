@@ -926,7 +926,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     // values written at the end of horizontal bars need room on the right
     const valueRoom = showValues && horizontalBars ? (d3.max(d.data[1], b => textWidth$2(formatValue(b.size))) || 0) + 8 : 0;
     const sizeScale = d3.scaleLinear().domain(useSameScale ? sizeDomain : seriesDomain).nice().range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0]);
-    selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => {
+    selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('class', 'ig-bar-mark').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => {
       return horizontalBars ? sizeScale(Math.min(0, d.size)) : barScale(d.bars);
     }).attr('y', d => {
       return horizontalBars ? barScale(d.bars) : sizeScale(Math.max(0, d.size));
@@ -1307,7 +1307,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
       throw new Error('Paddings are too high, decrase them in the "chart" options panel');
     }
     serieWidth / setScale.domain() / barScale.domain();
-    selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => setScale(d.groups) + barScale(d.bars)).attr('y', d => sizeScale(Math.max(0, d.size))).attr('height', d => Math.abs(sizeScale(d.size) - sizeScale(0))).attr('width', barScale.bandwidth()).attr('fill', d => colorScale(d.bars));
+    selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('class', 'ig-bar-mark').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => setScale(d.groups) + barScale(d.bars)).attr('y', d => sizeScale(Math.max(0, d.size))).attr('height', d => Math.abs(sizeScale(d.size) - sizeScale(0))).attr('width', barScale.bandwidth()).attr('fill', d => colorScale(d.bars));
     selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + sizeScale(0) + ')').call(d3.axisBottom(setScale).tickSizeOuter(0));
     selection.append('g').attr('id', 'yAxis').call(d3.axisLeft(sizeScale).tickSizeOuter(0));
     if (showSeriesLabels) {
@@ -1697,7 +1697,7 @@ function render$s(svgNode, data, visualOptions, mapping, originalData, styles) {
     );
     let localDomain = [0, d3.max(d3.rollups(d.data[1], v => d3.sum(v, d => d.size), d => d.stacks).map(d => d[1]))];
     const sizeScale = d3.scaleLinear().domain(useSameScale ? sizeDomain : localDomain).nice().range([serieHeight, 0]);
-    selection.selectAll('g').data(stackedData).join('g').attr('id', d => d.key).attr('fill', d => colorScale(d.key)).selectAll('rect').data(d => d).join('rect').attr('x', d => stacksScale(d.data[0])).attr('y', d => sizeScale(d[1])).attr('width', stacksScale.bandwidth()).attr('height', d => serieHeight - sizeScale(d[1] - d[0]));
+    selection.selectAll('g').data(stackedData).join('g').attr('id', d => d.key).attr('fill', d => colorScale(d.key)).selectAll('rect').data(d => d).join('rect').attr('class', 'ig-bar-mark').attr('x', d => stacksScale(d.data[0])).attr('y', d => sizeScale(d[1])).attr('width', stacksScale.bandwidth()).attr('height', d => serieHeight - sizeScale(d[1] - d[0]));
     selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + sizeScale(0) + ')').call(d3.axisBottom(stacksScale).tickSizeOuter(0)).call(g => {
       if (turnLabels) {
         g.selectAll('.tick text').attr('transform', 'rotate(-45)').attr('text-anchor', 'end').attr('dx', '-0.4em').attr('dy', '0.2em');
@@ -11583,7 +11583,7 @@ function render$3(svgNode, data, visualOptions, mapping, originalData, styles) {
   const marks = svg.append('g').attr('id', 'means').attr('clip-path', manual ? `url(#${clipId})` : null).selectAll('g').data(groups).join('g');
   const base = yScale(Math.max(yScale.domain()[0], Math.min(0, yScale.domain()[1])));
   if (bars) {
-    marks.append('rect').attr('x', g => xScale(g.group)).attr('width', xScale.bandwidth()).attr('y', g => Math.min(base, yScale(g.mean))).attr('height', g => Math.abs(base - yScale(g.mean))).attr('fill', g => colorScale(g.color));
+    marks.append('rect').attr('class', 'ig-bar-mark').attr('x', g => xScale(g.group)).attr('width', xScale.bandwidth()).attr('y', g => Math.min(base, yScale(g.mean))).attr('height', g => Math.abs(base - yScale(g.mean))).attr('fill', g => colorScale(g.color));
   }
   if (showPoints) {
     const spread = xScale.bandwidth() * Math.max(0, Math.min(1, pointsJitter || 0));

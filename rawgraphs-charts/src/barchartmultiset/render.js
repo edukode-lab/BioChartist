@@ -212,6 +212,7 @@ export function render(
       .selectAll('rect')
       .data((d) => d.data[1])
       .join('rect')
+      .attr('class', 'ig-bar-mark')
       .attr('id', (d) => d.series + ' - ' + d.bars)
       .attr('x', (d) => setScale(d.groups) + barScale(d.bars))
       .attr('y', (d) => sizeScale(Math.max(0, d.size)))

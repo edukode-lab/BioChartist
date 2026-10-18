@@ -19,17 +19,17 @@ const JOURNAL_AXES = { axisLines: 'all', axisTicks: true, axisColor: '#000000', 
 export const STYLE_PRESETS = [
   // ── modern
   {
-    id: 'modern',
-    group: 'modern',
-    style: { ...CLEAN_AXES, palette: 'vivid', fontFamily: INTER, textColor: '#111827', barRadius: 5, barCorners: 'end', padding: 18, titleSize: 24 },
-  },
-  {
     id: 'soft',
     group: 'modern',
     style: {
-      ...CLEAN_AXES, palette: 'vivid', fontFamily: INTER, textColor: '#111827', fillOpacity: 25, shapeStroke: 1.5, shapeStrokeMatch: true,
+      ...CLEAN_AXES, palette: 'indigo', fontFamily: INTER, textColor: '#111827', fillOpacity: 20, shapeStroke: 1.75, shapeStrokeMatch: true,
       barRadius: 6, barCorners: 'end', padding: 18, titleSize: 24,
     },
+  },
+  {
+    id: 'modern',
+    group: 'modern',
+    style: { ...CLEAN_AXES, palette: 'vivid', fontFamily: INTER, textColor: '#111827', barRadius: 5, barCorners: 'end', padding: 18, titleSize: 24 },
   },
   {
     id: 'pastel',

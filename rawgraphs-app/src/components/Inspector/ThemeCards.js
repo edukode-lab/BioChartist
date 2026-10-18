@@ -3,7 +3,7 @@
 // before it is applied. The drawing is generic, not the user's chart.
 import React from 'react'
 import S from './Inspector.module.scss'
-import { CONTENT_KEYS, DEFAULT_STYLE, PALETTES, paletteColors, STYLE_PRESETS } from '../../igraphs/globalStyle'
+import { CONTENT_KEYS, darken, DEFAULT_STYLE, PALETTES, paletteColors, STYLE_PRESETS } from '../../igraphs/globalStyle'
 import { PRESET_GROUPS } from '../../igraphs/presets'
 import { useT } from '../../igraphs/i18n'
 
@@ -70,7 +70,7 @@ export function ThemePreview({ style: raw }) {
         const paint = {
           fill: colors[i % colors.length],
           fillOpacity: s.fillOpacity / 100,
-          stroke: stroke ? (s.shapeStrokeMatch ? colors[i % colors.length] : s.shapeStrokeColor) : undefined,
+          stroke: stroke ? (s.shapeStrokeMatch ? darken(colors[i % colors.length], Number(s.shapeStrokeDarken) || 0) : s.shapeStrokeColor) : undefined,
           strokeWidth: stroke ? Math.min(1.5, Number(s.shapeStroke)) : undefined,
         }
         return d ? <path key={i} d={d} {...paint} /> : <rect key={i} x={x} y={y} width={bw} height={h} rx={k} {...paint} />

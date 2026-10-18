@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyGlobalStyle, barBaseline, DEFAULT_STYLE, extendPalette, PALETTES, paletteColors, roundedEndPath } from './globalStyle'
+import { applyGlobalStyle, barBaseline, darken, DEFAULT_STYLE, extendPalette, PALETTES, paletteColors, roundedEndPath } from './globalStyle'
 
 const NS = 'http://www.w3.org/2000/svg'
 
@@ -249,7 +249,7 @@ describe('bars with a rounded end', () => {
       [70, 60, 60, 'rgb(200, 150, 30)'],
     ].forEach(([x, y, h, c]) => {
       const r = document.createElementNS(NS, 'rect')
-      Object.entries({ x, y, width: 20, height: h, style: `fill: ${c}` }).forEach(([k, v]) => r.setAttribute(k, v))
+      Object.entries({ x, y, width: 20, height: h, class: 'ig-bar-mark', style: `fill: ${c}` }).forEach(([k, v]) => r.setAttribute(k, v))
       svg.appendChild(r)
     })
     return { container, svg }
@@ -277,6 +277,20 @@ describe('bars with a rounded end', () => {
     expect(square).not.toBeNull()
     expect(square.getAttribute('rx')).toBeNull()
   })
+  it('rounds all four corners of rectangles no chart marked as bars (tiles, cells)', () => {
+    const { container, svg } = bars()
+    svg.querySelectorAll('rect[style]').forEach((r) => r.removeAttribute('class'))
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 6, barCorners: 'end' })
+    expect(svg.querySelectorAll('path.ig-bar')).toHaveLength(0)
+    svg.querySelectorAll('rect[style]').forEach((r) => expect(r.getAttribute('rx')).toBe('6'))
+  })
+  it('rounds all four corners of rectangles no chart marked as bars (tiles, cells)', () => {
+    const { container, svg } = bars()
+    svg.querySelectorAll('rect[style]').forEach((r) => r.removeAttribute('class'))
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 6, barCorners: 'end' })
+    expect(svg.querySelectorAll('path.ig-bar')).toHaveLength(0)
+    svg.querySelectorAll('rect[style]').forEach((r) => expect(r.getAttribute('rx')).toBe('6'))
+  })
   it('rounds all four corners by default', () => {
     const { container, svg } = bars()
     applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 6 })
@@ -302,5 +316,26 @@ describe('outline in the colour of each shape', () => {
     expect(toRgb(t.style.fill)).toBe(toRgb(okabe[0]))
     expect(t.style.fillOpacity).toBe('')
     expect(t.style.stroke).toBe('')
+  })
+})
+
+describe('darker outlines', () => {
+  it('darkens a colour by a share of its lightness, keeping the hue', () => {
+    expect(darken('#A5B4FC', 0)).toBe('#a5b4fc')
+    const d = darken('#A5B4FC', 30)
+    const [r0, g0, b0] = [0xa5, 0xb4, 0xfc]
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(d.slice(i, i + 2), 16))
+    expect(r + g + b).toBeLessThan(r0 + g0 + b0)
+    expect(b).toBeGreaterThan(r) // still bluish
+    // a deeper tone, not a neon one: the pastel's saturation stays moderate
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(150)
+  })
+  it('outlines each shape in a darker tone of its palette colour', () => {
+    const { container, svg } = chart([rgb(1), rgb(2)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'pastel', fillOpacity: 45, shapeStroke: 1.5, shapeStrokeMatch: true, shapeStrokeDarken: 30 })
+    Array.from(svg.querySelectorAll('rect[data-i]')).forEach((r, i) => {
+      expect(toRgb(r.style.fill)).toBe(toRgb(PALETTES.find((p) => p.id === 'pastel').colors[i]))
+      expect(toRgb(r.style.stroke)).toBe(toRgb(darken(PALETTES.find((p) => p.id === 'pastel').colors[i], 30)))
+    })
   })
 })

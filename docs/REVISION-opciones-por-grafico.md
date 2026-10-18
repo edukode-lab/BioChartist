@@ -222,3 +222,11 @@ Corregido: Y sobre el eje y X bajo los nombres (igual que Boxplot); recorte siem
 - El marco gris de cada panel («Mostrar rejilla de series») solo se dibuja cuando hay más de un panel (barras, multiconjunto,
   apiladas, burbujas, bump, líneas, tarta, radar, slope, streamgraph).
 - Los títulos de eje toman el «Color de los valores» del tema y pasan a peso medio (`axesStyle.js`).
+
+### Estilo de referencia «suave» (fase 15)
+Referencia aceptada por el usuario: relleno muy transparente (~20 %) y contorno de 1,75 px del mismo color, a plena intensidad,
+con paleta viva (índigo, esmeralda, ámbar, rosa, cian), puntos del color del grupo y ejes limpios. Es el tema «Moderno suave»
+(paleta `indigo`). «Pastel» NO significa paleta pastel: es el color vivo con el relleno casi transparente.
+- Nuevo control «Oscurecer el contorno» (`shapeStrokeDarken`, 0 por defecto, solo manual).
+- «Solo el extremo» redondea únicamente las barras que el gráfico marca con la clase `ig-bar-mark` (barras, multiconjunto,
+  apiladas, media ± error); treemap, celdas y cajas se redondean por todas las esquinas.

@@ -59,7 +59,7 @@ export const STYLE_KEYS = {
   text: ['title', 'subtitle', 'caption', 'titleSize', 'titleAlign', 'textColor', 'fontFamily', 'fontScale', 'labels', 'categoryOrder', 'panelLabel', 'panelLabelSize', 'showDataLabels'],
   size: ['padding', 'borderShow', 'borderColor', 'borderWidth'],
   axes: ['axisLines', 'axisTicks', 'axisWidth', 'axisColor', 'axisFontScale', 'axisTextColor', 'axisGrid', 'gridColor', 'gridDash', 'decimalMark', 'decimals'],
-  marks: ['barRadius', 'barCorners', 'shapeStroke', 'shapeStrokeColor', 'shapeStrokeMatch', 'patterns'],
+  marks: ['barRadius', 'barCorners', 'shapeStroke', 'shapeStrokeColor', 'shapeStrokeMatch', 'shapeStrokeDarken', 'patterns'],
   legend: ['legendPosition'],
 }
 
