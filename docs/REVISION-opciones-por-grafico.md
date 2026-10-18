@@ -33,7 +33,7 @@ se oculta (o se atenúa si depende de otro interruptor), no se deja visible. Dum
 
 ## Orden previsto
 
-Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas / multiconjunto →
+Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas ✔ → multiconjunto →
 Beeswarm → Pastel → resto (jerarquías, flujos, tiempo, calendario…).
 
 ## Hecho
@@ -229,6 +229,24 @@ Problemas encontrados y corregidos (`rawgraphs-charts/src/violinplot`):
 - «Ordenar violines por» pasa por defecto a «Original» (antes valor total = suma, sin sentido con negativos); «Padding» →
   «Espacio entre violines».
 Pendiente menor: con grupos de muy pocos datos (6) la densidad sale casi como columnas; es el efecto de los datos.
+
+### Barras apiladas, revisión con el panel real (`rawgraphs.barchartstacked`) ✔
+Recorrido con `ui14.mjs "Stacked bars" …` (abre el gráfico y carga «See example layout» → «Try this example»; acepta el `confirm`).
+Problemas y cambios (`rawgraphs-charts/src/barchartstacked`):
+- Leyenda apagada por defecto: con 3 colores no se sabía qué era cada parte → `showLegend` pasa a activada.
+- Nombres poco claros: «Padding» → «Padding between bars» (Separación entre barras); «Sort stacks by» → «Order of the parts in each bar»
+  (Orden de las partes en cada barra).
+- Nuevas opciones (todas en el panel): «Bars orientation» (vertical / horizontal, como Barras; en horizontal el margen izquierdo crece
+  hasta el nombre más largo y las marcas del eje de valores se reducen para no pisarse), «Show as percentage (100 %)» (cada barra vale
+  100 y las partes son su proporción; eje en %) y «Show values on the parts» (página Texto → Etiquetas del gráfico; número centrado
+  en cada parte, que no se dibuja si no cabe).
+- Los números sobre las partes (`text.ig-onfill`, `data-seg` enlaza texto y rectángulo) toman blanco u oscuro según el relleno **final**
+  (`contrastOnFill` en `globalStyle.js`, con pruebas): con un tema de relleno transparente pasan a oscuro. Si el usuario fija un color
+  de texto, se respeta.
+- Con vertical, el margen izquierdo crece hasta la marca más larga del eje (antes «24,000,000» se cortaba).
+Pendiente menor: el eje de valores no tiene título (no hay variable de valor única; el título lo da la leyenda); la leyenda sale en
+orden alfabético y no en el orden de apilado; título de la leyenda «Colors». Con 30 barras en vertical los valores no caben y se
+ocultan (conviene horizontal).
 
 ### Violín (`rawgraphs.violinplot`) ✔
 Antes: títulos de eje en negro y negrita dentro del gráfico («weather» pisaba el eje); las puntas de los violines salían

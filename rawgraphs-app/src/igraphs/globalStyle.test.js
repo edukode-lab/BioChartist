@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { color as d3color } from 'd3'
 import { applyGlobalStyle, barBaseline, darken, DEFAULT_STYLE, extendPalette, fadeColor, PALETTES, paletteColors, roundedEndPath } from './globalStyle'
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -391,5 +392,36 @@ describe('box plot lines', () => {
     const { container, whisker } = box()
     applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 4 })
     expect(whisker.style.strokeWidth).toBe('')
+  })
+})
+
+describe('numbers written on the parts of a bar', () => {
+  function part(fill) {
+    const { container, svg } = chart([])
+    const g = document.createElementNS(NS, 'g')
+    const r = document.createElementNS(NS, 'rect')
+    r.setAttribute('style', `fill: ${fill}`)
+    r.setAttribute('data-seg', 'sg0')
+    g.appendChild(r)
+    svg.appendChild(g)
+    const t = document.createElementNS(NS, 'text')
+    t.setAttribute('class', 'ig-label ig-onfill')
+    t.setAttribute('data-seg', 'sg0')
+    t.textContent = '12'
+    svg.appendChild(t)
+    return { container, text: t }
+  }
+  it('are white on a dark fill and dark on a light one', () => {
+    const dark = part('rgb(49, 46, 129)')
+    applyGlobalStyle(dark.container, { ...DEFAULT_STYLE, barRadius: 1 })
+    expect(d3color(dark.text.style.fill).formatHex()).toBe('#ffffff')
+    const light = part('rgb(254, 243, 199)')
+    applyGlobalStyle(light.container, { ...DEFAULT_STYLE, barRadius: 1 })
+    expect(d3color(light.text.style.fill).formatHex()).toBe('#1b1f27')
+  })
+  it('turn dark when a dark fill becomes translucent', () => {
+    const { container, text } = part('rgb(49, 46, 129)')
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, fillOpacity: 20 })
+    expect(d3color(text.style.fill).formatHex()).toBe('#1b1f27')
   })
 })

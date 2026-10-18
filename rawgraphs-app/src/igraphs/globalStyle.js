@@ -423,6 +423,32 @@ const OPPOSITE = { bottom: 'top', top: 'bottom', left: 'right', right: 'left' }
  * (a segment with another one stacked on it stays square); boxes and the
  * legend keep all four corners rounded.
  */
+// the paint of a shape, looking up to the group that sets it
+function paintOf(node, prop) {
+  for (let n = node; n && n.nodeType === 1; n = n.parentNode) {
+    const v = (n.style && n.style[prop === 'fill-opacity' ? 'fillOpacity' : prop]) || n.getAttribute(prop)
+    if (v) return v
+  }
+  return ''
+}
+
+// Numbers written on a part of a bar (text.ig-onfill) take the text colour that reads on the
+// part's final fill: white on a dark one, dark on a light or translucent one.
+function contrastOnFill(svg, background) {
+  svg.querySelectorAll('text.ig-onfill').forEach((t) => {
+    const rect = svg.querySelector(`rect[data-seg="${t.getAttribute('data-seg')}"]`)
+    const fill = rect && paintOf(rect, 'fill')
+    const c = fill && !fill.startsWith('url') ? d3color(fill) : null
+    if (!c) return
+    const op = parseFloat(paintOf(rect, 'fill-opacity'))
+    const a = Number.isNaN(op) ? 1 : op
+    const back = d3color(background) || d3color('#ffffff')
+    const mix = (x, y) => x * a + y * (1 - a)
+    const lum = (0.299 * mix(c.r, back.r) + 0.587 * mix(c.g, back.g) + 0.114 * mix(c.b, back.b)) / 255
+    t.style.fill = lum > 0.6 ? '#1b1f27' : '#ffffff'
+  })
+}
+
 function roundMarks(svg, radius, corners = 'all') {
   if (radius <= 0) return
   const { w, h } = readSize(svg)
@@ -529,6 +555,10 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   // bigger text or another font can make names overlap that did not before
   if (s.fontScale !== 100 || s.axisFontScale !== 100 || s.fontFamily) hideOverlappingTexts(svg)
   roundMarks(svg, Number(s.barRadius) || 0, s.barCorners)
+  if (!s.textColor) {
+    const bg = svg.querySelector('#background')
+    contrastOnFill(svg, s.background || (bg && bg.getAttribute('fill')) || '#ffffff')
+  }
   // box plots: whiskers follow the outline width and the median is a little thicker; the median is
   // drawn in the background colour across the box, so on a translucent box it takes the box's colour
   const line = Number(s.shapeStroke) || 0

@@ -30,7 +30,7 @@ export const visualOptions = {
   showLegend: {
     type: 'boolean',
     label: 'Show legend',
-    default: false,
+    default: true,
     group: 'artboard',
   },
 
@@ -50,14 +50,39 @@ export const visualOptions = {
 
   stacksPadding: {
     type: 'number',
-    label: 'Padding',
+    label: 'Padding between bars',
     default: 1,
     group: 'chart',
   },
 
+  barsOrientation: {
+    type: 'text',
+    label: 'Bars orientation',
+    group: 'chart',
+    options: [
+      { label: 'Vertically', value: 'vertical' },
+      { label: 'Horizontally', value: 'horizontal' },
+    ],
+    default: 'vertical',
+  },
+
+  showPercent: {
+    type: 'boolean',
+    label: 'Show as percentage (100 %)',
+    default: false,
+    group: 'chart',
+  },
+
+  showValues: {
+    type: 'boolean',
+    label: 'Show values on the parts',
+    default: false,
+    group: 'labels',
+  },
+
   stacksOrder: {
     type: 'text',
-    label: 'Sort stacks by',
+    label: 'Order of the parts in each bar',
     group: 'chart',
     options: ['Earliest', 'Ascending', 'Descending', 'None', 'Reverse'],
     default: 'None',
