@@ -146,6 +146,8 @@ function styles$1(name, value) {
   }
 }
 
+// a node's value as written on it: whole numbers as they are, others with up to 2 decimals
+const formatValue$5 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 function render$w(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
     // artboard
@@ -167,7 +169,11 @@ function render$w(svgNode, data, visualOptions, mapping, originalData, styles) {
     // color
     colorScale,
     // Labels
-    showValues
+    showValues,
+    showLabels,
+    autoHideLabels,
+    showLabelsOutline,
+    colorNodes
   } = visualOptions;
   const margin = {
     top: marginTop,
@@ -176,7 +182,9 @@ function render$w(svgNode, data, visualOptions, mapping, originalData, styles) {
     left: marginLeft
   };
   const chartWidth = width - margin.left - margin.right;
-  const chartHeight = height - margin.top - margin.bottom;
+  // the titles of the steps stand in a row above the plot: the plot gives them the room the margin does not have
+  const titleRoom = Math.max(0, 16 - margin.top);
+  const chartHeight = height - margin.top - margin.bottom - titleRoom;
 
   // links are a deep copy of the dataset, to avoid modification of origina data variable
   const links = data.map(d => Object.assign({}, d));
@@ -276,21 +284,34 @@ function render$w(svgNode, data, visualOptions, mapping, originalData, styles) {
 
   // draw background
   d3__namespace.select(svgNode).append('rect').attr('width', width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
-  const svg = d3__namespace.select(svgNode).append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')').attr('id', 'visualization');
-  svg.append('g').selectAll('rect').data(network.nodes).join('rect').attr('x', d => d.x0).attr('y', d => d.y0).attr('height', d => d.y1 - d.y0).attr('width', d => d.x1 - d.x0).attr('fill', 'black').append('title').text(d => `${d.name}: ${d.value}`);
+  const svg = d3__namespace.select(svgNode).append('g').attr('transform', 'translate(' + margin.left + ',' + (margin.top + titleRoom) + ')').attr('id', 'visualization');
+  svg.append('g').selectAll('rect').data(network.nodes).join('rect').attr('x', d => d.x0).attr('y', d => d.y0).attr('height', d => d.y1 - d.y0).attr('width', d => d.x1 - d.x0).attr('fill', d => colorNodes ? colorScale(d.sourceLinks.length ? d.id : d.targetLinks.length ? d.targetLinks[0].source.id : d.id) : 'black').append('title').text(d => `${d.name}: ${d.value}`);
   const link = svg.append('g').attr('fill', 'none').attr('stroke-opacity', linksOpacity).selectAll('g').data(network.links).join('g').style('mix-blend-mode', linksBlendMode);
   link.append('path').attr('d', d3Sankey__namespace.sankeyLinkHorizontal()).attr('stroke', d => colorScale(d.source.id)).attr('stroke-width', d => Math.max(1, d.width));
   link.append('title').text(d => `${d.source.name} → ${d.target.name}: ${d.value}`);
-  const nodesLabels = svg.append('g').selectAll('text').data(network.nodes).join('text').attr('x', d => d.x0 < width / 2 ? d.x1 + 4 : d.x0 - 4).attr('y', d => d.y0 + (d.y1 - d.y0) / 2).attr('text-anchor', d => d.x0 < width / 2 ? 'start' : 'end');
-  nodesLabels.append('tspan').attr('alignment-baseline', 'middle').attr('x', d => d.x0 < width / 2 ? d.x1 + 4 : d.x0 - 4).text(d => d.name).styles(styles.labelPrimary);
+  const nodesLabels = svg.append('g').attr('id', 'labels').selectAll('text').data(showLabels ? network.nodes : []).join('text').attr('class', 'ig-label').attr('x', d => d.x0 < chartWidth / 2 ? d.x1 + 4 : d.x0 - 4).attr('y', d => d.y0 + (d.y1 - d.y0) / 2).attr('text-anchor', d => d.x0 < chartWidth / 2 ? 'start' : 'end');
+  nodesLabels.append('tspan').attr('alignment-baseline', 'middle').attr('x', d => d.x0 < chartWidth / 2 ? d.x1 + 4 : d.x0 - 4).text(d => d.name).styles(styles.labelPrimary);
   if (showValues) {
-    nodesLabels.append('tspan').attr('alignment-baseline', 'middle').attr('x', d => d.x0 < width / 2 ? d.x1 + 4 : d.x0 - 4).attr('dy', parseFloat(styles.labelPrimary.fontSize) + 2).text(d => d.value).styles(styles.labelSecondary);
+    nodesLabels.append('tspan').attr('alignment-baseline', 'middle').attr('x', d => d.x0 < chartWidth / 2 ? d.x1 + 4 : d.x0 - 4).attr('dy', parseFloat(styles.labelPrimary.fontSize) + 2).text(d => formatValue$5(d.value)).styles(styles.labelSecondary);
     nodesLabels.attr('transform', `translate(0,${-parseFloat(styles.labelSecondary.fontSize) / 2})`);
+  }
+  if (showLabels && showLabelsOutline) {
+    // NOTE: Adobe Illustrator does not support paint-order attr
+    nodesLabels.styles(styles.labelOutline);
+  }
+  if (showLabels && autoHideLabels) {
+    rawgraphsCore.labelsOcclusion(nodesLabels, d => d.value);
   }
 
   // add steps titles
   const firstNodes = d3__namespace.groups(network.nodes, d => d.step).map(d => d[1][0]);
-  svg.append('g').selectAll('text').data(firstNodes).join('text').attr('x', d => d.x0 + nodesWidth / 2).attr('y', d => d.y0 - 4).attr('text-anchor', 'middle').text(d => d.step).styles(styles.axisLabel);
+
+  // all in one row above the plot; the first and the last are aligned inwards so they are not cut
+  const leftmost = d3__namespace.min(firstNodes, d => d.x0);
+  const rightmost = d3__namespace.max(firstNodes, d => d.x1);
+  const isFirst = d => d.x0 === leftmost;
+  const isLast = d => d.x1 === rightmost;
+  svg.append('g').selectAll('text').data(firstNodes).join('text').attr('x', d => isFirst(d) ? d.x0 : isLast(d) ? d.x1 : d.x0 + nodesWidth / 2).attr('y', -6).text(d => d.step).styles(styles.axisLabel).style('text-anchor', d => isFirst(d) ? 'start' : isLast(d) ? 'end' : 'middle');
 }
 
 const visualOptions$w = {
@@ -387,6 +408,36 @@ const visualOptions$w = {
     label: 'Show nodes values',
     default: false,
     group: 'Labels'
+  },
+  showLabels: {
+    type: 'boolean',
+    label: 'Show node names',
+    default: true,
+    group: 'Labels'
+  },
+  autoHideLabels: {
+    type: 'boolean',
+    label: 'Auto hide labels',
+    default: true,
+    group: 'Labels',
+    disabled: {
+      showLabels: false
+    }
+  },
+  showLabelsOutline: {
+    type: 'boolean',
+    label: 'Show outline',
+    default: true,
+    group: 'Labels',
+    disabled: {
+      showLabels: false
+    }
+  },
+  colorNodes: {
+    type: 'boolean',
+    label: 'Colour the nodes like their flows',
+    default: false,
+    group: 'chart'
   }
 };
 
@@ -451,12 +502,7 @@ const mapData$v = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
-/*
-Credits:
-Inspired by https://observablehq.com/@d3/arc-diagram
-*/
-
-function render$v(svgNode, data, visualOptions, mapping, originalData) {
+function render$v(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
     // artboard
     width,
@@ -472,7 +518,8 @@ function render$v(svgNode, data, visualOptions, mapping, originalData) {
     nodeSize,
     orderNodesBy,
     linkOpacity,
-    sameSide
+    sameSide,
+    showLabels
   } = visualOptions;
   const margin = {
     top: marginTop,
@@ -481,7 +528,20 @@ function render$v(svgNode, data, visualOptions, mapping, originalData) {
     left: marginLeft
   };
   const chartWidth = width - margin.left - margin.right;
-  const chartHeight = height - margin.top - margin.bottom;
+
+  // the names hang below the nodes, turned: the plot leaves them the room
+  let labelRoom = 0;
+  if (showLabels) {
+    try {
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.font = `${parseFloat(styles.labelPrimary.fontSize) || 10}px Arial, sans-serif`;
+      labelRoom = (d3__namespace.max(data.flatMap(e => [e.source, e.target]), n => ctx.measureText(String(n)).width) || 0) + 12;
+    } catch (e) {
+      labelRoom = 70;
+    }
+    labelRoom = Math.min(labelRoom, (height - margin.top - margin.bottom) * 0.4);
+  }
+  const chartHeight = height - margin.top - margin.bottom - labelRoom;
 
   // create a graph data file from the incoming data
   let graph = graphFromEdgesTable(data);
@@ -501,6 +561,7 @@ function render$v(svgNode, data, visualOptions, mapping, originalData) {
   // 'Name', 'Links count (degree)', 'Total value'
   graph.nodes.sort((a, b) => {
     switch (orderNodesBy) {
+      case 'Size':
       case 'Total value':
         return d3__namespace.descending(a.totalValue, b.totalValue);
       case 'Links count (degree)':
@@ -549,12 +610,12 @@ function render$v(svgNode, data, visualOptions, mapping, originalData) {
   // draw nodes
   const nodes = svg.append('g').attr('id', 'nodes').selectAll('g').data(graph.nodes).enter().append('g');
   // add circles
-  nodes.append('circle').attr('cx', d => d.x).attr('cy', d => d.y).attr('r', d => sizeScale(d[nodeSize]));
+  nodes.append('circle').attr('cx', d => d.x).attr('cy', d => d.y).attr('r', d => sizeScale(d[nodeSize])).attr('fill', '#4e79a7'); // a colour of its own, so the style can repaint the nodes
   // add labels
-  nodes.append('text')
+  nodes.filter(() => showLabels).append('text').attr('class', 'ig-label')
   // .attr('x', (d) => d.x)
   // .attr('y', (d) => d.y + sizeScale(d[nodeSize]))
-  .text(d => d.id).attr('transform', d => `translate(${d.x},${d.y + sizeScale(d[nodeSize]) + 5}) rotate(-90)`).attr('alignment-baseline', 'middle').attr('font-family', 'Helvetica, Arial, sans-serif').attr('font-size', 12).attr('text-anchor', 'end');
+  .text(d => d.id).attr('transform', d => `translate(${d.x},${d.y + sizeScale(d[nodeSize]) + 5}) rotate(-90)`).attr('alignment-baseline', 'middle').attr('font-family', 'Arial, sans-serif').attr('text-anchor', 'end').styles(styles.labelPrimary);
 }
 
 /*
@@ -694,6 +755,12 @@ const visualOptions$v = {
     }],
     default: 'totalValue'
   },
+  showLabels: {
+    type: 'boolean',
+    label: 'Show node names',
+    default: true,
+    group: 'labels'
+  },
   orderNodesBy: {
     type: 'text',
     label: 'Sort nodes by',
@@ -797,7 +864,7 @@ const mapData$u = function (data, mapping, dataTypes, dimensions) {
 };
 
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
-const formatValue$3 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
+const formatValue$4 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // width of a text in the axis font, to know before drawing whether labels collide
 function textWidth$6(text) {
@@ -951,7 +1018,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     const seriesDomain = [Math.min(0, seriesMin), Math.max(0, seriesMax)];
 
     // values written at the end of horizontal bars need room on the right
-    const valueRoom = showValues && horizontalBars ? (d3__namespace.max(d.data[1], b => textWidth$6(formatValue$3(b.size))) || 0) + 8 : 0;
+    const valueRoom = showValues && horizontalBars ? (d3__namespace.max(d.data[1], b => textWidth$6(formatValue$4(b.size))) || 0) + 8 : 0;
     const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : seriesDomain).nice().range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0]);
     selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('class', 'ig-bar-mark').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => {
       return horizontalBars ? sizeScale(Math.min(0, d.size)) : barScale(d.bars);
@@ -965,7 +1032,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // the value at the free end of each bar (past the end for negative values)
     if (showValues) {
-      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d => d.data[1]).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontalBars ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontalBars ? barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontalBars ? '0.35em' : null).attr('text-anchor', horizontalBars ? d => d.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$3(b.size));
+      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d => d.data[1]).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontalBars ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontalBars ? barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontalBars ? '0.35em' : null).attr('text-anchor', horizontalBars ? d => d.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$4(b.size));
     }
     if (horizontalBars) {
       selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + seriesHeight + ')').call(d3__namespace.axisBottom(sizeScale)).call(g => g.append('text').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('x', seriesWidth / 2).attr('y', tickBlock + 12).attr('fill', 'black').attr('font-weight', 'bold').attr('text-anchor', 'middle').attr('display', showTitles ? null : 'none').text(valueTitle));
@@ -1223,7 +1290,7 @@ const mapData$t = function (data, mapping, dataTypes, dimensions) {
 };
 
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
-const formatValue$2 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
+const formatValue$3 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // width of a text in the axis font, to know before drawing whether labels collide
 function textWidth$5(text) {
@@ -1371,7 +1438,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     );
 
     // values written at the end of horizontal bars need room on the right
-    const valueRoom = showValues && horizontal ? (d3__namespace.max(d.data[1], b => textWidth$5(formatValue$2(b.size))) || 0) + 8 : 0;
+    const valueRoom = showValues && horizontal ? (d3__namespace.max(d.data[1], b => textWidth$5(formatValue$3(b.size))) || 0) + 8 : 0;
     const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : localDomain).nice().range(horizontal ? [0, serieWidth - valueRoom] : [serieHeight, 0]);
 
     // check if padding is too high and leave no space for bars
@@ -1385,7 +1452,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     // the value at the free end of each bar (past the end for negative values); a vertical bar
     // narrower than its number has none
     if (showValues) {
-      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d.data[1].filter(b => horizontal || barScale.bandwidth() >= textWidth$5(formatValue$2(b.size)) + 2)).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontal ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontal ? setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontal ? '0.35em' : null).attr('text-anchor', horizontal ? b => b.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$2(b.size));
+      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d.data[1].filter(b => horizontal || barScale.bandwidth() >= textWidth$5(formatValue$3(b.size)) + 2)).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontal ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontal ? setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontal ? '0.35em' : null).attr('text-anchor', horizontal ? b => b.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$3(b.size));
     }
     if (horizontal) {
       selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + serieHeight + ')').call(d3__namespace.axisBottom(sizeScale).ticks(Math.max(2, Math.floor(serieWidth / (tickWidth + 24)))));
@@ -1647,7 +1714,7 @@ const mapData$s = function (data, mapping, dataTypes, dimensions) {
 };
 
 // a part's value as written on it: whole numbers as they are, others with up to 2 decimals
-const formatValue$1 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
+const formatValue$2 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // text colour that reads on a fill: dark on light colours, white on dark ones
 function readableOn$5(color) {
@@ -1854,7 +1921,7 @@ function render$s(svgNode, data, visualOptions, mapping, originalData, styles) {
       rects.each(function (e) {
         const value = e[1] - e[0];
         if (!(value > 0)) return;
-        const label = showPercent ? d3__namespace.format('.1~f')(value) + '%' : formatValue$1(value);
+        const label = showPercent ? d3__namespace.format('.1~f')(value) + '%' : formatValue$2(value);
         const textLength = textWidth$4(label);
         const along = Math.abs(hi(e) - lo(e)); // size of the part along the value axis
         const across = stacksScale.bandwidth();
@@ -8509,7 +8576,7 @@ const mapData$b = function (data, mapping, dataTypes, dimensions) {
 };
 
 // a number as written on an arc: whole numbers as they are, others with up to 2 decimals
-const formatValue = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
+const formatValue$1 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // text colour that reads on a fill: dark on light colours, white on dark ones
 function readableOn$3(color) {
@@ -8666,7 +8733,7 @@ function render$b(svgNode, data, visualOptions, mapping, originalData, styles) {
       let pieLabels = pie.append('g').attr('id', 'labels').selectAll('g').data(angles.filter(e => total > 0 && e.value / total >= 0.03)).join('g').attr('transform', e => {
         return `translate(${arc.startAngle(e.startAngle).endAngle(e.endAngle).centroid(e)})`;
       });
-      pieLabels.append('text').attr('class', 'ig-onfill').attr('data-seg', e => `pie${seriesIndex}-${e.index}`).text(e => arcValuesAs === 'percent' ? d3__namespace.format('.1~%')(e.value / total) : formatValue(e.data)).attr('text-anchor', 'middle').attr('dy', '0.35em').styles(styles.labelSecondary).style('fill', e => readableOn$3(colorScale(arcsSize[e.index].name)));
+      pieLabels.append('text').attr('class', 'ig-onfill').attr('data-seg', e => `pie${seriesIndex}-${e.index}`).text(e => arcValuesAs === 'percent' ? d3__namespace.format('.1~%')(e.value / total) : formatValue$1(e.data)).attr('text-anchor', 'middle').attr('dy', '0.35em').styles(styles.labelSecondary).style('fill', e => readableOn$3(colorScale(arcsSize[e.index].name)));
     }
     if (showSeriesLabels) {
       selection.append('text').text(d => d.series ? d.series : '').attr('y', margin.top + titleRoom + seriesHeight / 2 - radius - 4).attr('x', margin.left + seriesWidth / 2).styles(styles.seriesLabel).style('text-anchor', 'middle').style('dominant-baseline', 'auto');
@@ -9313,6 +9380,8 @@ Credits:
 Inspired by https://observablehq.com/@d3/sankey-diagram
 */
 
+// a node's value as written on it: whole numbers as they are, others with up to 2 decimals
+const formatValue = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 function render$9(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
     width,
@@ -9332,6 +9401,10 @@ function render$9(svgNode, data, visualOptions, mapping, originalData, styles) {
     iterations,
     //labels
     showValues,
+    showLabels,
+    autoHideLabels,
+    showLabelsOutline,
+    colorNodes,
     // color scale
     colorScale
   } = visualOptions;
@@ -9368,14 +9441,21 @@ function render$9(svgNode, data, visualOptions, mapping, originalData, styles) {
   // add background
   d3__namespace.select(svgNode).append('rect').attr('width', width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
   const svg = d3__namespace.select(svgNode).append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')').attr('id', 'viz');
-  svg.append('g').selectAll('rect').data(network.nodes).join('rect').attr('x', d => d.x0).attr('y', d => d.y0).attr('height', d => d.y1 - d.y0).attr('width', d => d.x1 - d.x0).attr('fill', 'black').append('title').text(d => `${d.id}: ${d.value}`);
+  svg.append('g').selectAll('rect').data(network.nodes).join('rect').attr('x', d => d.x0).attr('y', d => d.y0).attr('height', d => d.y1 - d.y0).attr('width', d => d.x1 - d.x0).attr('fill', d => colorNodes ? colorScale(d.sourceLinks.length ? d.id : d.targetLinks.length ? d.targetLinks[0].source.id : d.id) : 'black').append('title').text(d => `${d.id}: ${d.value}`);
   const link = svg.append('g').attr('class', 'links').attr('fill', 'none').attr('stroke-opacity', linksOpacity).selectAll('path').data(network.links).enter().append('path').attr('d', d => d.path).style('stroke-width', link => Math.max(1, link.width)).style('mix-blend-mode', linksBlendMode).attr('stroke', d => colorScale(d.source.id));
   link.append('title').text(d => `${d.source.id} → ${d.target.id}: ${d.value}`);
-  const nodesLabels = svg.append('g').selectAll('text').data(network.nodes).join('text').attr('x', d => d.x0 < width / 2 ? d.x1 + 4 : d.x0 - 4).attr('y', d => d.y0 + (d.y1 - d.y0) / 2).attr('text-anchor', d => d.x0 < width / 2 ? 'start' : 'end');
+  const nodesLabels = svg.append('g').attr('id', 'labels').selectAll('text').data(showLabels ? network.nodes : []).join('text').attr('class', 'ig-label').attr('x', d => d.x0 < chartWidth / 2 ? d.x1 + 4 : d.x0 - 4).attr('y', d => d.y0 + (d.y1 - d.y0) / 2).attr('text-anchor', d => d.x0 < chartWidth / 2 ? 'start' : 'end');
   nodesLabels.append('tspan').attr('alignment-baseline', 'middle').text(d => d.id).styles(styles.labelPrimary);
   if (showValues) {
-    nodesLabels.append('tspan').attr('alignment-baseline', 'middle').attr('x', d => d.x0 < width / 2 ? d.x1 + 4 : d.x0 - 4).attr('dy', parseFloat(styles.labelPrimary.fontSize) + 2).text(d => d.value).styles(styles.labelSecondary);
+    nodesLabels.append('tspan').attr('alignment-baseline', 'middle').attr('x', d => d.x0 < chartWidth / 2 ? d.x1 + 4 : d.x0 - 4).attr('dy', parseFloat(styles.labelPrimary.fontSize) + 2).text(d => formatValue(d.value)).styles(styles.labelSecondary);
     nodesLabels.attr('transform', `translate(0,${-parseFloat(styles.labelSecondary.fontSize) / 2})`);
+  }
+  if (showLabels && showLabelsOutline) {
+    // NOTE: Adobe Illustrator does not support paint-order attr
+    nodesLabels.styles(styles.labelOutline);
+  }
+  if (showLabels && autoHideLabels) {
+    rawgraphsCore.labelsOcclusion(nodesLabels, d => d.value);
   }
 }
 
@@ -9468,6 +9548,36 @@ const visualOptions$9 = {
     label: 'Show nodes values',
     default: false,
     group: 'Labels'
+  },
+  showLabels: {
+    type: 'boolean',
+    label: 'Show node names',
+    default: true,
+    group: 'Labels'
+  },
+  autoHideLabels: {
+    type: 'boolean',
+    label: 'Auto hide labels',
+    default: true,
+    group: 'Labels',
+    disabled: {
+      showLabels: false
+    }
+  },
+  showLabelsOutline: {
+    type: 'boolean',
+    label: 'Show outline',
+    default: true,
+    group: 'Labels',
+    disabled: {
+      showLabels: false
+    }
+  },
+  colorNodes: {
+    type: 'boolean',
+    label: 'Colour the nodes like their flows',
+    default: false,
+    group: 'chart'
   }
 };
 
@@ -13309,8 +13419,29 @@ function render(svgNode, data, visualOptions, mapping, originalData, styles) {
   } = matrixFromData(data);
   const innerWidth = width - marginLeft - marginRight;
   const innerHeight = height - marginTop - marginBottom;
-  const diameter = Math.min(innerWidth, innerHeight);
-  const radius = diameter / 2;
+
+  // the names stand outside the ring: the ring leaves them the room (the widest one at the sides)
+  const fontSize = parseFloat(styles.labelPrimary.fontSize) || 10;
+  const formatValue = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
+  const labelText = (name, value) => showValues ? `${name} (${formatValue(value)})` : name;
+  let labelWidth = 0;
+  if (showChordGroupLabels) {
+    try {
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.font = `${fontSize}px Arial, sans-serif`;
+      const totals = {};
+      data.forEach(e => {
+        totals[e.source] = (totals[e.source] || 0) + e.value;
+        totals[e.target] = (totals[e.target] || 0) + e.value;
+      });
+      labelWidth = d3__namespace.max(Object.entries(totals), ([n, v]) => ctx.measureText(labelText(n, v)).width) || 0;
+    } catch (e) {
+      labelWidth = 80;
+    }
+  }
+  // the names run along the radius, so the ring leaves room for the widest one all around
+  const nameRoom = labelWidth ? Math.min(labelWidth + 14, Math.min(innerWidth, innerHeight) * 0.2) : 0;
+  const radius = Math.max(20, Math.min(innerWidth, innerHeight) / 2 - nameRoom);
   const translationX = innerWidth / 2 + marginLeft;
   const translationY = innerHeight / 2 + marginTop;
   d3__namespace.select(svgNode).append('rect').attr('width', width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
@@ -13380,7 +13511,7 @@ function render(svgNode, data, visualOptions, mapping, originalData, styles) {
       name: names[d.index],
       angle: (d.startAngle + d.endAngle) / 2
     }));
-    svg.append('g').selectAll('g').data(labelsData).join('g').attr('id', d => d.name).attr('transform', d => `rotate(${d.angle * 180 / Math.PI - 90}) translate(${radius},0)`).append('text').attr('x', 8).attr('dy', '0.35em').attr('transform', d => d.angle > Math.PI ? 'rotate(180) translate(-16)' : null).attr('text-anchor', d => d.angle > Math.PI ? 'end' : null).styles(styles.labelPrimary).text((d, i) => showValues ? `${d.name} (${d.value})` : d.name);
+    svg.append('g').selectAll('g').data(labelsData).join('g').attr('id', d => d.name).attr('transform', d => `rotate(${d.angle * 180 / Math.PI - 90}) translate(${radius},0)`).append('text').attr('x', 8).attr('dy', '0.35em').attr('transform', d => d.angle > Math.PI ? 'rotate(180) translate(-16)' : null).attr('text-anchor', d => d.angle > Math.PI ? 'end' : null).styles(styles.labelPrimary).attr('class', 'ig-label').text((d, i) => labelText(d.name, d.value));
   }
 }
 

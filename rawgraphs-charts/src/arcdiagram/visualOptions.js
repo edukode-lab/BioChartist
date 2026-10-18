@@ -74,6 +74,13 @@ export const visualOptions = {
     default: 'totalValue',
   },
 
+  showLabels: {
+    type: 'boolean',
+    label: 'Show node names',
+    default: true,
+    group: 'labels',
+  },
+
   orderNodesBy: {
     type: 'text',
     label: 'Sort nodes by',

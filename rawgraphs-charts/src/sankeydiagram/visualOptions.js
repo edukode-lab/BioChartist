@@ -100,4 +100,38 @@ export const visualOptions = {
     default: false,
     group: 'Labels',
   },
+
+  showLabels: {
+    type: 'boolean',
+    label: 'Show node names',
+    default: true,
+    group: 'Labels',
+  },
+
+  autoHideLabels: {
+    type: 'boolean',
+    label: 'Auto hide labels',
+    default: true,
+    group: 'Labels',
+    disabled: {
+      showLabels: false,
+    },
+  },
+
+  showLabelsOutline: {
+    type: 'boolean',
+    label: 'Show outline',
+    default: true,
+    group: 'Labels',
+    disabled: {
+      showLabels: false,
+    },
+  },
+
+  colorNodes: {
+    type: 'boolean',
+    label: 'Colour the nodes like their flows',
+    default: false,
+    group: 'chart',
+  },
 }

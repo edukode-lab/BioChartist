@@ -34,7 +34,7 @@ se oculta (o se atenúa si depende de otro interruptor), no se deja visible. Dum
 ## Orden previsto
 
 Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas ✔ → multiconjunto (Grouped bars) ✔ →
-Beeswarm ✔ → Pastel ✔ → jerarquías ✔ (Treemap, Sunburst, Circle packing, dendrogramas, Voronoi) → resto (jerarquías, flujos, tiempo, calendario…).
+Beeswarm ✔ → Pastel ✔ → jerarquías ✔ (Treemap, Sunburst, Circle packing, dendrogramas, Voronoi) → flujos ✔ (Sankey, Aluvial, Chord, Arc) → resto (jerarquías, flujos, tiempo, calendario…).
 
 ## Hecho
 
@@ -305,6 +305,24 @@ etiquetas amontonadas. Cambios (`rawgraphs-charts/src/<gráfico>`):
   la derecha el ancho del nombre más largo y el circular reserva hasta el 45 % del radio para los nombres.
 Pendiente menor: el circular sigue superponiendo los nombres de los niveles interiores cerca del centro; la variable se llama «X Axis»
 en el panel izquierdo del beeswarm (anterior). Dendrogramas: las etiquetas de jerarquía no se recortan.
+
+### Flujos: Sankey, Aluvial, Chord, Arc ✔
+Sankey, Aluvial y Chord no tenían leyenda ni forma de quitar los nombres; los nombres se pisaban, salían cortados por los bordes y los
+valores con ruido de coma flotante («95.42000000000002», «13.578873000000002»). Cambios (`rawgraphs-charts/src/<gráfico>`):
+- Sankey y Aluvial: nuevas opciones «Show node names», «Auto hide labels» (por defecto activada; `labelsOcclusion` con prioridad por
+  valor), «Show outline» (contorno claro para leer sobre los flujos, activada) y «Colour the nodes like their flows» (apagada: nodos
+  negros como antes; los nodos finales toman el color del flujo que más entra). Valores con 2 decimales como máximo. Los nombres se
+  colocaban según el ancho de la página y no el del trazado.
+- Aluvial: los títulos de los pasos van en una fila fija sobre el trazado (antes cada uno sobre su primer nodo: «ender», «Bias-Moti»
+  cortados); el primero se alinea hacia dentro y el último hacia dentro. El orden de `d3.groups` no es el de las columnas, así que se
+  decide por posición.
+- Chord: el anillo reserva sitio para el nombre más largo en todo el contorno (los nombres van a lo largo del radio) y los valores salen
+  con 2 decimales.
+- Arc: «Show node names» nuevo; los nombres usan la fuente y el estilo de la figura (antes Helvetica 12 fijo) y el trazado reserva
+  sitio para ellos (giran hacia abajo); los nodos tienen color propio (`#4e79a7`) para que paleta y temas los repinten (antes negro
+  sin color); la ordenación «Size» no hacía nada (el código esperaba «Total value») y ahora ordena por valor total; faltaba el
+  parámetro `styles` en `render`.
+Pendiente menor: sin leyenda en Sankey/Aluvial/Chord (los nombres hacen su papel); el orden por «Links count» es ascendente.
 
 ### Violín (`rawgraphs.violinplot`) ✔
 Antes: títulos de eje en negro y negrita dentro del gráfico («weather» pisaba el eje); las puntas de los violines salían

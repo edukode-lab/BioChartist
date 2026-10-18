@@ -37,6 +37,8 @@ export const OPTION_LABELS_ES = {
   'Name the circles by their last level': 'Nombrar cada círculo con su último nivel',
   'Name the cells by their last level': 'Nombrar cada celda con su último nivel',
   'Name the leaves by their last level': 'Nombrar cada hoja con su último nivel',
+  'Show node names': 'Mostrar los nombres de los nodos',
+  'Colour the nodes like their flows': 'Nodos del color de sus flujos',
   'Show values on the bars': 'Mostrar el valor en cada barra',
   'Labels in the colour of their line': 'Etiquetas del color de su línea',
   'Dashed whiskers': 'Bigotes discontinuos',

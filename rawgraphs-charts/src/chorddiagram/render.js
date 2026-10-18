@@ -57,8 +57,28 @@ export function render(
   const innerWidth = width - marginLeft - marginRight
   const innerHeight = height - marginTop - marginBottom
 
-  const diameter = Math.min(innerWidth, innerHeight)
-  const radius = diameter / 2
+  // the names stand outside the ring: the ring leaves them the room (the widest one at the sides)
+  const fontSize = parseFloat(styles.labelPrimary.fontSize) || 10
+  const formatValue = (v) => (Number.isInteger(v) ? d3.format(',')(v) : d3.format(',.2~f')(v))
+  const labelText = (name, value) => (showValues ? `${name} (${formatValue(value)})` : name)
+  let labelWidth = 0
+  if (showChordGroupLabels) {
+    try {
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.font = `${fontSize}px Arial, sans-serif`
+      const totals = {}
+      data.forEach((e) => {
+        totals[e.source] = (totals[e.source] || 0) + e.value
+        totals[e.target] = (totals[e.target] || 0) + e.value
+      })
+      labelWidth = d3.max(Object.entries(totals), ([n, v]) => ctx.measureText(labelText(n, v)).width) || 0
+    } catch (e) {
+      labelWidth = 80
+    }
+  }
+  // the names run along the radius, so the ring leaves room for the widest one all around
+  const nameRoom = labelWidth ? Math.min(labelWidth + 14, Math.min(innerWidth, innerHeight) * 0.2) : 0
+  const radius = Math.max(20, Math.min(innerWidth, innerHeight) / 2 - nameRoom)
 
   const translationX = innerWidth / 2 + marginLeft
   const translationY = innerHeight / 2 + marginTop
@@ -206,6 +226,7 @@ export function render(
       )
       .attr('text-anchor', (d) => (d.angle > Math.PI ? 'end' : null))
       .styles(styles.labelPrimary)
-      .text((d, i) => (showValues ? `${d.name} (${d.value})` : d.name))
+      .attr('class', 'ig-label')
+      .text((d, i) => labelText(d.name, d.value))
   }
 }
