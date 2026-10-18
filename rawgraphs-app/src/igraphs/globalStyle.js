@@ -21,25 +21,44 @@ export const FONT_OPTIONS = [
 
 // names shown to the user are in i18n: palette.<id> and preset.<id>.
 // group: how the panel lists them (safe = distinguishable with colour blindness)
-export const PALETTE_GROUPS = ['safe', 'journals', 'modern', 'general', 'sequential']
+export const PALETTE_GROUPS = ['safe', 'journals', 'pastel', 'modern', 'general', 'sequential']
 export const PALETTES = [
   { id: '', colors: [] },
   { id: 'okabe', group: 'safe', colors: ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'] },
-  // Paul Tol "bright", designed to stay distinct with colour blindness
+  // Paul Tol's schemes, designed to stay distinct with colour blindness
   { id: 'tolBright', group: 'safe', colors: ['#4477AA', '#EE6677', '#228833', '#CCBB44', '#66CCEE', '#AA3377', '#BBBBBB'] },
+  { id: 'tolMuted', group: 'safe', colors: ['#332288', '#88CCEE', '#44AA99', '#117733', '#999933', '#DDCC77', '#CC6677', '#882255', '#AA4499', '#DDDDDD'] },
+  { id: 'tolLight', group: 'safe', colors: ['#77AADD', '#EE8866', '#EEDD88', '#FFAABB', '#99DDFF', '#44BB99', '#BBCC33', '#AAAA00', '#DDDDDD'] },
+  // the colours of each journal's figures (as collected by the ggsci package)
   { id: 'npg', group: 'journals', colors: ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F', '#8491B4', '#91D1C2', '#DC0000', '#7E6148', '#B09C85'] },
-  // vivid, screen-first palettes (the Tableau-like themes use them)
-  { id: 'vivid', group: 'modern', colors: ['#6366F1', '#F43F5E', '#10B981', '#F59E0B', '#06B6D4', '#8B5CF6', '#EC4899', '#84CC16'] },
-  { id: 'neon', group: 'modern', colors: ['#22D3EE', '#A78BFA', '#F472B6', '#34D399', '#FBBF24', '#FB7185', '#60A5FA', '#A3E635'] },
-  { id: 'sunset', group: 'modern', colors: ['#FF6B6B', '#FFA94D', '#FFD43B', '#845EF7', '#F06595', '#5C7CFA', '#FF8787', '#E599F7'] },
-  { id: 'pastel', group: 'modern', colors: ['#A5B4FC', '#FDA4AF', '#86EFAC', '#FDE68A', '#7DD3FC', '#C4B5FD', '#F9A8D4', '#BEF264'] },
-  { id: 'ocean', group: 'modern', colors: ['#03396C', '#0A7E8C', '#2BB3C0', '#7FD6C2', '#F4D35E', '#EE964B', '#F95738', '#6C757D'] },
-  { id: 'earth', group: 'modern', colors: ['#B5651D', '#6B8E23', '#C2A878', '#8C4A2F', '#4F6D7A', '#D9A441', '#7A9E7E', '#A44A3F'] },
+  { id: 'aaas', group: 'journals', colors: ['#3B4992', '#EE0000', '#008B45', '#631879', '#008280', '#BB0021', '#5F559B', '#A20056', '#808180', '#1B1919'] },
+  { id: 'nejm', group: 'journals', colors: ['#BC3C29', '#0072B5', '#E18727', '#20854E', '#7876B1', '#6F99AD', '#FFDC91', '#EE4C97'] },
+  { id: 'lancet', group: 'journals', colors: ['#00468B', '#ED0000', '#42B540', '#0099B4', '#925E9F', '#FDAF91', '#AD002A', '#ADB6B6', '#1B1919'] },
+  { id: 'jama', group: 'journals', colors: ['#374E55', '#DF8F44', '#00A1D5', '#B24745', '#79AF97', '#6A6599', '#80796B'] },
+  { id: 'jco', group: 'journals', colors: ['#0073C2', '#EFC000', '#868686', '#CD534C', '#7AA6DC', '#003C67', '#8F7700', '#3B3B3B', '#A73030', '#4A6990'] },
+  // soft tones, still strong enough to be seen on white
+  { id: 'pastel', group: 'pastel', colors: ['#A5B4FC', '#FDA4AF', '#86EFAC', '#FDE68A', '#7DD3FC', '#C4B5FD', '#F9A8D4', '#BEF264', '#FCA5A5', '#99F6E4', '#DDD6FE', '#FED7AA'] },
+  { id: 'macaron', group: 'pastel', colors: ['#F4A7B9', '#A7D8DE', '#F9D89C', '#B5A8E0', '#9ED9B4', '#F7B79B', '#A3C4F3', '#E8B4E0', '#C9E4A6', '#F2C6A0', '#9FD3E0', '#D7B9F0'] },
+  { id: 'spring', group: 'pastel', colors: ['#7FC8A9', '#F6A6B2', '#F9D56E', '#90B8F8', '#C3A6E3', '#F5B17B', '#8FD6D9', '#E89BC4', '#B5D99C', '#F7C59F', '#A0A8E8', '#E3D08A'] },
+  { id: 'nordic', group: 'pastel', colors: ['#88C0D0', '#D08770', '#A3BE8C', '#B48EAD', '#EBCB8B', '#81A1C1', '#BF616A', '#8FBCBB', '#5E81AC', '#D8A48F', '#9AB0A8', '#C9A9C2'] },
+  { id: 'dusk', group: 'pastel', colors: ['#9D8AC7', '#E7A0B0', '#7FB3C9', '#F0B98D', '#93C5A8', '#C99BC6', '#E5C07B', '#8EA4D2', '#D69C9C', '#A8C686', '#B9A3D9', '#7CC2BC'] },
+  { id: 'candy', group: 'pastel', colors: ['#FF9AA2', '#FFB7B2', '#FFDAC1', '#B5EAD7', '#C7CEEA', '#F3B0C3', '#A2D2FF', '#CDB4DB', '#FFC8DD', '#BDE0FE', '#E2F0CB', '#FDE2A7'] },
+  { id: 'set3', group: 'pastel', colors: ['#8DD3C7', '#FFFFB3', '#BEBADA', '#FB8072', '#80B1D3', '#FDB462', '#B3DE69', '#FCCDE5', '#D9D9D9', '#BC80BD', '#CCEBC5', '#FFED6F'] },
+  { id: 'pastel1', group: 'pastel', colors: ['#FBB4AE', '#B3CDE3', '#CCEBC5', '#DECBE4', '#FED9A6', '#FFFFCC', '#E5D8BD', '#FDDAEC', '#F2F2F2'] },
+  // vivid, screen-first palettes (the modern themes use them)
+  { id: 'vivid', group: 'modern', colors: ['#6366F1', '#F43F5E', '#10B981', '#F59E0B', '#06B6D4', '#8B5CF6', '#EC4899', '#84CC16', '#0EA5E9', '#F97316', '#14B8A6', '#A855F7'] },
+  { id: 'neon', group: 'modern', colors: ['#22D3EE', '#A78BFA', '#F472B6', '#34D399', '#FBBF24', '#FB7185', '#60A5FA', '#A3E635', '#C084FC', '#2DD4BF', '#FB923C', '#E879F9'] },
+  { id: 'sunset', group: 'modern', colors: ['#FF6B6B', '#FFA94D', '#FFD43B', '#845EF7', '#F06595', '#5C7CFA', '#FF8787', '#E599F7', '#20C997', '#FF922B', '#BE4BDB', '#339AF0'] },
+  { id: 'ocean', group: 'modern', colors: ['#03396C', '#0A7E8C', '#2BB3C0', '#7FD6C2', '#F4D35E', '#EE964B', '#F95738', '#6C757D', '#1D6996', '#38A6A5', '#94D2BD', '#CA6702'] },
+  { id: 'earth', group: 'modern', colors: ['#B5651D', '#6B8E23', '#C2A878', '#8C4A2F', '#4F6D7A', '#D9A441', '#7A9E7E', '#A44A3F', '#5E6B3A', '#C98B5B', '#3E5641', '#9C6644'] },
   // the first category stands out, the rest stay grey
   { id: 'focus', group: 'modern', colors: ['#E4572E', '#AEB6C2', '#C3C9D3', '#D5DAE1', '#B8BFCB', '#CBD1DA', '#DDE1E7', '#A3ABB8'] },
   { id: 'categorical', group: 'general', colors: [...schemeCategory10] },
   { id: 'tableau', group: 'general', colors: ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'] },
   { id: 'tableau20', group: 'general', colors: ['#4e79a7', '#a0cbe8', '#f28e2b', '#ffbe7d', '#59a14f', '#8cd17d', '#b6992d', '#f1ce63', '#499894', '#86bcb6', '#e15759', '#ff9d9a', '#79706e', '#bab0ac', '#d37295', '#fabfd2', '#b07aa1', '#d4a6c8', '#9d7660', '#d7b5a6'] },
+  { id: 'paired', group: 'general', colors: ['#A6CEE3', '#1F78B4', '#B2DF8A', '#33A02C', '#FB9A99', '#E31A1C', '#FDBF6F', '#FF7F00', '#CAB2D6', '#6A3D9A', '#FFFF99', '#B15928'] },
+  // Kelly's 20 colours of maximum contrast, for many categories
+  { id: 'kelly', group: 'general', colors: ['#F3C300', '#875692', '#F38400', '#A1CAF1', '#BE0032', '#C2B280', '#848482', '#008856', '#E68FAC', '#0067A5', '#F99379', '#604E97', '#F6A600', '#B3446C', '#DCD300', '#882D17', '#8DB600', '#654522', '#E25822', '#2B3D26'] },
   { id: 'dark2', group: 'general', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02', '#a6761d', '#666666'] },
   { id: 'set2', group: 'general', colors: ['#66c2a5', '#fc8d62', '#8da0cb', '#e78ac3', '#a6d854', '#ffd92f', '#e5c494', '#b3b3b3'] },
   { id: 'blues', group: 'sequential', colors: ['#08306b', '#2171b5', '#6baed6', '#c6dbef', '#deebf7'] },
@@ -73,18 +92,23 @@ export const DEFAULT_STYLE = {
   showDataLabels: true, // false hides the names written on the data (the chart's #labels layer)
   background: '', // figure background colour; '' = the chart's own (a dark theme sets it)
   barRadius: 0, // px; rounds the corners of bars and boxes
+  barCorners: 'all', // all | end: bars round only their free end (boxes always round all corners)
   panelLabel: '', // "A", "B"… for multi-panel figures
   panelLabelSize: 28,
   axisWidth: 0, // px; 0 = as the chart draws it
   axisColor: '',
   axisFontScale: 100, // % size of tick labels
   axisGrid: 'none', // none | y (horizontal lines) | x (vertical lines) | both
+  axisLines: 'all', // which axis lines are drawn: all | x (horizontal ones) | y (vertical ones) | none
+  axisTicks: true, // the small marks at each value
+  axisTextColor: '', // colour of the values on the axes; '' = the text colour
   gridColor: '#e3e6eb',
   gridDash: 'solid', // solid | dashed | dotted
   decimalMark: 'point', // point | comma
   decimals: 'auto', // auto | 0 | 1 | 2 | 3
   shapeStroke: 0, // px outline around data shapes
   shapeStrokeColor: '#ffffff',
+  shapeStrokeMatch: false, // the outline takes each shape's own colour
   patterns: false, // hatch patterns per category, for black-and-white print
   legendPosition: 'right', // right | bottom | top | inside (see legendPlace.js)
   title: '',
@@ -122,7 +146,8 @@ function readSize(svg) {
   return { w, h }
 }
 
-const SHAPES = 'path, rect, circle, ellipse, polygon, polyline, line'
+// texts a chart paints in their series' colour (class ig-colored) follow the palette too
+const SHAPES = 'path, rect, circle, ellipse, polygon, polyline, line, text.ig-colored'
 const MAX_CATEGORIES = 20
 
 function toHex(r, g, b) {
@@ -290,6 +315,9 @@ function recolor(svg, s, pal, colorInfo) {
   const fills = s.patterns ? patternFills(svg, target, index) : null
   found.forEach(([el, prop, key]) => {
     if (target.has(key)) el.style[prop] = target.get(key)
+    // a coloured label only changes colour: no opacity, outline or pattern; the
+    // measurements drawn over a bar or box (.ig-points) keep their own look so they stay visible
+    if (el.nodeName === 'text' || (el.closest && el.closest('.ig-points'))) return
     // lines and ribbons have no fill: the opacity acts on their stroke, on top of the chart's own
     if (prop === 'stroke' && opacity < 100 && getComputedStyle(el).fill === 'none') {
       const own = parseFloat(el.getAttribute('stroke-opacity'))
@@ -299,25 +327,112 @@ function recolor(svg, s, pal, colorInfo) {
     if (fills && fills.has(key)) el.style.fill = fills.get(key)
     if (opacity < 100) el.style.fillOpacity = String(opacity / 100)
     if (stroke) {
-      el.style.stroke = s.shapeStrokeColor || '#ffffff'
+      el.style.stroke = s.shapeStrokeMatch ? target.get(key) || key : s.shapeStrokeColor || '#ffffff'
       el.style.strokeWidth = String(stroke)
     }
   })
   return { ...result, status: extended ? 'extended' : 'ok' }
 }
 
-/** Rounds the corners of the coloured rectangles (bars, boxes, legend swatches). */
-function roundMarks(svg, radius) {
+const box = (r) => {
+  const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((k) => parseFloat(r.getAttribute(k)) || 0)
+  return { x, y, w, h, x2: x + w, y2: y + h }
+}
+const edgeKey = (...v) => v.map((n) => Math.round(n * 2) / 2).join('|')
+
+// for each side bars may grow from: where a bar starts, where it ends, and its position across
+const SIDES = [
+  ['bottom', (b) => b.y2, (b) => b.y, (b) => b.x, (b) => b.h],
+  ['top', (b) => b.y, (b) => b.y2, (b) => b.x, (b) => b.h],
+  ['left', (b) => b.x, (b) => b.x2, (b) => b.y, (b) => b.w],
+  ['right', (b) => b.x2, (b) => b.x, (b) => b.y, (b) => b.w],
+]
+
+/**
+ * The side bars grow from: most data rectangles (60 %) start on a common
+ * baseline or on the end of the segment below them (stacked bars). Boxes
+ * share no edge; the cells of a grid all have the same length.
+ * @returns {'bottom'|'top'|'left'|'right'|null}
+ */
+export function barBaseline(boxes) {
+  if (boxes.length < 2) return null
+  let best = null
+  SIDES.forEach(([side, start, end, across, length]) => {
+    const counts = new Map()
+    boxes.forEach((b) => {
+      const k = Math.round(start(b) * 2) / 2
+      counts.set(k, (counts.get(k) || 0) + 1)
+    })
+    let base = null
+    let n = 0
+    counts.forEach((c, k) => {
+      if (c > n) [base, n] = [k, c]
+    })
+    if (n < 2) return
+    const lengths = boxes.map(length)
+    if (Math.max(...lengths) - Math.min(...lengths) < 0.5) return
+    const ends = new Set(boxes.map((b) => edgeKey(across(b), end(b))))
+    const fit = boxes.filter((b) => Math.round(start(b) * 2) / 2 === base || ends.has(edgeKey(across(b), start(b)))).length
+    if (fit >= boxes.length * 0.6 && (!best || fit > best.fit)) best = { side, fit }
+  })
+  return best && best.side
+}
+
+/** Path of a rectangle with only the side `free` rounded. */
+export function roundedEndPath({ x, y, w, h }, free, radius) {
+  const k = Math.max(0, Math.min(radius, free === 'top' || free === 'bottom' ? Math.min(w / 2, h) : Math.min(h / 2, w)))
+  const a = (ex, ey) => `A${k},${k} 0 0 1 ${ex},${ey}`
+  if (free === 'top') return `M${x},${y + h}V${y + k}${a(x + k, y)}H${x + w - k}${a(x + w, y + k)}V${y + h}Z`
+  if (free === 'bottom') return `M${x + w},${y}V${y + h - k}${a(x + w - k, y + h)}H${x + k}${a(x, y + h - k)}V${y}Z`
+  if (free === 'right') return `M${x},${y}H${x + w - k}${a(x + w, y + k)}V${y + h - k}${a(x + w - k, y + h)}H${x}Z`
+  return `M${x + w},${y + h}H${x + k}${a(x, y + h - k)}V${y + k}${a(x + k, y)}H${x + w}Z`
+}
+
+const OPPOSITE = { bottom: 'top', top: 'bottom', left: 'right', right: 'left' }
+
+/**
+ * Rounds the corners of the coloured rectangles (bars, boxes, legend swatches).
+ * corners 'end': bars standing on a common baseline round only their free end
+ * (a segment with another one stacked on it stays square); boxes and the
+ * legend keep all four corners rounded.
+ */
+function roundMarks(svg, radius, corners = 'all') {
   if (radius <= 0) return
   const { w, h } = readSize(svg)
+  const data = []
   svg.querySelectorAll('rect').forEach((r) => {
     // a rectangle as big as the figure is its background
     if (r.parentNode === svg && parseFloat(r.getAttribute('width')) >= w * 0.95 && parseFloat(r.getAttribute('height')) >= h * 0.95) return
     const c = parseRgb(getComputedStyle(r).fill)
-    if (c && !isNeutral(...c)) {
-      r.setAttribute('rx', String(radius))
-      r.setAttribute('ry', String(radius))
-    }
+    if (c && !isNeutral(...c)) data.push(r)
+  })
+  const bars = corners === 'end' ? data.filter((r) => !r.closest('#legend')) : []
+  const boxes = bars.map(box)
+  const base = barBaseline(boxes)
+  if (base) {
+    const free = OPPOSITE[base]
+    // where each bar starts: a bar whose free end touches another bar's start is stacked under it
+    const start = (b) => (base === 'bottom' ? edgeKey(b.x, b.y2) : base === 'right' ? edgeKey(b.x2, b.y) : edgeKey(b.x, b.y))
+    const end = (b) => (free === 'top' ? edgeKey(b.x, b.y) : free === 'bottom' ? edgeKey(b.x, b.y2) : free === 'right' ? edgeKey(b.x2, b.y) : edgeKey(b.x, b.y))
+    const starts = new Set(boxes.map(start))
+    bars.forEach((r, i) => {
+      const b = boxes[i]
+      // another segment stacked on this one: it stays square
+      if (b.w <= 0 || b.h <= 0 || starts.has(end(b))) return
+      const p = document.createElementNS(NS, 'path')
+      Array.from(r.attributes).forEach((a) => {
+        if (!['x', 'y', 'width', 'height', 'rx', 'ry'].includes(a.name)) p.setAttribute(a.name, a.value)
+      })
+      p.setAttribute('d', roundedEndPath(b, free, radius))
+      p.classList.add('ig-bar')
+      r.replaceWith(p)
+    })
+  }
+  const asBars = new Set(base ? bars : [])
+  data.forEach((r) => {
+    if (!r.isConnected || asBars.has(r)) return
+    r.setAttribute('rx', String(radius))
+    r.setAttribute('ry', String(radius))
   })
 }
 
@@ -359,7 +474,8 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   texts.forEach((t, i) => {
     if (s.fontFamily) t.style.fontFamily = s.fontFamily
     if (s.fontScale !== 100) t.style.fontSize = `${(sizes[i] * s.fontScale) / 100}px`
-    if (s.textColor) t.style.fill = s.textColor
+    // labels painted in their series' colour keep it
+    if (s.textColor && !t.classList.contains('ig-colored')) t.style.fill = s.textColor
     // names shown in the figure only: the data and the colours keep the original
     if (!t.childElementCount) {
       const key = t.textContent.trim()
@@ -375,7 +491,18 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   applyAxesStyle(svg, s)
   // bigger text or another font can make names overlap that did not before
   if (s.fontScale !== 100 || s.axisFontScale !== 100 || s.fontFamily) hideOverlappingTexts(svg)
-  roundMarks(svg, Number(s.barRadius) || 0)
+  roundMarks(svg, Number(s.barRadius) || 0, s.barCorners)
+  // the median is drawn in the background colour across the box; on a translucent box
+  // it would vanish, so it takes the box's colour
+  if (Number(s.fillOpacity) < 60) {
+    svg.querySelectorAll('line.ig-median').forEach((l) => {
+      const box = l.parentNode.querySelector('rect')
+      const c = box && (box.style.fill || box.getAttribute('fill'))
+      if (!c || c.startsWith('url')) return
+      l.style.stroke = c
+      l.style.strokeWidth = '2.5'
+    })
+  }
   placeLegend(svg, s.legendPosition, options)
 
   // 2. header / footer blocks

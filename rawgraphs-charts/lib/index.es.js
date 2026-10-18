@@ -769,6 +769,9 @@ const mapData$u = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
+// a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
+const formatValue = v => Number.isInteger(v) ? d3.format(',')(v) : d3.format(',.2~f')(v);
+
 // width of a text in the axis font, to know before drawing whether labels collide
 function textWidth$1(text) {
   try {
@@ -800,6 +803,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     showSeriesLabels,
     repeatAxesLabels,
     showGrid,
+    showValues,
     // color options
     colorScale,
     // legend
@@ -917,7 +921,10 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     // bars start at zero, or their lengths would not be proportional to the values
     const [seriesMin, seriesMax] = d3.extent(d.data[1], d => d.size);
     const seriesDomain = [Math.min(0, seriesMin), Math.max(0, seriesMax)];
-    const sizeScale = d3.scaleLinear().domain(useSameScale ? sizeDomain : seriesDomain).nice().range(horizontalBars ? [0, seriesWidth] : [seriesHeight, 0]);
+
+    // values written at the end of horizontal bars need room on the right
+    const valueRoom = showValues && horizontalBars ? (d3.max(d.data[1], b => textWidth$1(formatValue(b.size))) || 0) + 8 : 0;
+    const sizeScale = d3.scaleLinear().domain(useSameScale ? sizeDomain : seriesDomain).nice().range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0]);
     selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => {
       return horizontalBars ? sizeScale(Math.min(0, d.size)) : barScale(d.bars);
     }).attr('y', d => {
@@ -927,6 +934,11 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     }).attr('width', d => {
       return horizontalBars ? Math.abs(sizeScale(d.size) - sizeScale(0)) : barScale.bandwidth();
     }).attr('fill', d => colorScale(d.color));
+
+    // the value at the free end of each bar (past the end for negative values)
+    if (showValues) {
+      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d => d.data[1]).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontalBars ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontalBars ? barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontalBars ? '0.35em' : null).attr('text-anchor', horizontalBars ? d => d.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue(b.size));
+    }
     if (horizontalBars) {
       selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + seriesHeight + ')').call(d3.axisBottom(sizeScale)).call(g => g.append('text').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('x', seriesWidth / 2).attr('y', tickBlock + 12).attr('fill', 'black').attr('font-weight', 'bold').attr('text-anchor', 'middle').attr('display', showTitles ? null : 'none').text(valueTitle));
       selection.append('g').attr('id', 'yAxis').attr('transform', 'translate(' + sizeScale(0) + ',0)').call(d3.axisLeft(barScale).tickSizeOuter(0)).call(g => g.append('text').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('x', 0).attr('y', -8).attr('fill', 'black').attr('font-weight', 'bold').attr('text-anchor', 'start').attr('display', showTitles ? null : 'none').text(mapping['bars'].value));
@@ -1066,6 +1078,12 @@ const visualOptions$u = {
     label: 'Repeat axis labels for each series',
     default: false,
     group: 'series'
+  },
+  showValues: {
+    type: 'boolean',
+    label: 'Show values on the bars',
+    default: false,
+    group: 'labels'
   },
   showGrid: {
     type: 'boolean',
@@ -2457,7 +2475,9 @@ function render$q(svgNode, data, visualOptions, mapping, originalData, styles) {
     // color
     colorScale,
     // labels
-    showValues
+    showValues,
+    whiskersDashed,
+    pointsColored
   } = visualOptions;
 
   // Margin convention
@@ -2526,7 +2546,7 @@ function render$q(svgNode, data, visualOptions, mapping, originalData, styles) {
   const boxplots = svg.append('g').attr('id', 'boxplots').attr('clip-path', yManual ? `url(#${clipId})` : null).selectAll('g').data(nestedData).join('g');
 
   // add the line between quartiles
-  boxplots.append('line').attr('x1', d => xScale(d[1].group)).attr('x2', d => xScale(d[1].group)).attr('y1', d => yScale(d[1].range[1])).attr('y2', d => yScale(d[1].range[0])).attr('stroke', d => colorScale(d[1].color)).attr('stroke-dasharray', 4);
+  boxplots.append('line').attr('x1', d => xScale(d[1].group)).attr('x2', d => xScale(d[1].group)).attr('y1', d => yScale(d[1].range[1])).attr('y2', d => yScale(d[1].range[0])).attr('stroke', d => colorScale(d[1].color)).attr('stroke-dasharray', whiskersDashed ? 4 : null);
 
   // add lines at top and bottom
   boxplots.append('line').attr('x1', d => xScale(d[1].group) - barsWidth / 2).attr('x2', d => xScale(d[1].group) + barsWidth / 2).attr('y1', d => yScale(d[1].range[1])).attr('y2', d => yScale(d[1].range[1])).attr('stroke', d => colorScale(d[1].color));
@@ -2536,14 +2556,14 @@ function render$q(svgNode, data, visualOptions, mapping, originalData, styles) {
   boxplots.append('rect').attr('x', d => xScale(d[1].group) - barsWidth / 2).attr('y', d => yScale(d[1].quartiles[2])).attr('width', barsWidth).attr('height', d => yScale(d[1].quartiles[0]) - yScale(d[1].quartiles[2])).attr('fill', d => colorScale(d[1].color));
 
   //add the half line
-  boxplots.append('line').attr('x1', d => xScale(d[1].group) - barsWidth / 2).attr('y1', d => yScale(d[1].quartiles[1])).attr('x2', d => xScale(d[1].group) + barsWidth / 2).attr('y2', d => yScale(d[1].quartiles[1])).attr('stroke', background);
+  boxplots.append('line').attr('x1', d => xScale(d[1].group) - barsWidth / 2).attr('y1', d => yScale(d[1].quartiles[1])).attr('x2', d => xScale(d[1].group) + barsWidth / 2).attr('y2', d => yScale(d[1].quartiles[1])).attr('class', 'ig-median').attr('stroke', background);
   boxplots.selectAll('circle').data(d => d[1].outliers).join('circle').attr('r', dotsDiameter / 2).attr('cx', d => xScale(d.group)).attr('cy', d => yScale(d.value)).attr('fill', background).attr('stroke', d => colorScale(d.color));
 
   // iGraphs: every measurement, spread sideways so equal values stay visible
   if (showPoints) {
     const spread = barsWidth * Math.max(0, Math.min(1, pointsJitter || 0));
     const random = d3.randomLcg(42);
-    boxplots.append('g').attr('class', 'ig-points').selectAll('circle').data(d => yScale.base ? d[1].values.filter(v => v.value > 0) : d[1].values).join('circle').attr('r', Math.max(dotsDiameter, 1) / 2 + 0.5).attr('cx', d => xScale(d.group) + (random() - 0.5) * spread).attr('cy', d => yScale(d.value)).attr('fill', '#333333').attr('fill-opacity', 0.6).attr('stroke', '#ffffff').attr('stroke-width', 0.5);
+    boxplots.append('g').attr('class', 'ig-points').selectAll('circle').data(d => yScale.base ? d[1].values.filter(v => v.value > 0) : d[1].values).join('circle').attr('r', Math.max(dotsDiameter, 1) / 2 + (pointsColored ? 1 : 0.5)).attr('cx', d => xScale(d.group) + (random() - 0.5) * spread).attr('cy', d => yScale(d.value)).attr('fill', d => pointsColored ? colorScale(d.color) : '#333333').attr('fill-opacity', pointsColored ? 0.9 : 0.6).attr('stroke', '#ffffff').attr('stroke-width', pointsColored ? 1 : 0.5);
   }
   if (showValues && !showPoints) {
     const valuesLabels = svg.append('g').attr('id', 'boxplots').selectAll('g').data(nestedData).join('g');
@@ -2625,6 +2645,12 @@ const visualOptions$q = {
     default: 20,
     group: 'chart'
   },
+  whiskersDashed: {
+    type: 'boolean',
+    label: 'Dashed whiskers',
+    default: false,
+    group: 'chart'
+  },
   iqrMultiplier: {
     type: 'number',
     label: 'Whisker length (× IQR)',
@@ -2663,6 +2689,15 @@ const visualOptions$q = {
     }
   },
   // iGraphs: Y axis range and scale
+  pointsColored: {
+    type: 'boolean',
+    label: 'Points in the colour of their group',
+    default: false,
+    group: 'chart',
+    disabled: {
+      showPoints: false
+    }
+  },
   yLog: {
     type: 'boolean',
     label: 'Logarithmic Y scale',
@@ -6991,6 +7026,7 @@ function render$e(svgNode, data, visualOptions, mapping, originalData, styles) {
     // labels options
     showLabels,
     labelsPosition,
+    labelsInSeriesColor,
     hideOverlappingLabels: hideOverlaps = true,
     // color options
     colorScale,
@@ -7150,7 +7186,7 @@ function render$e(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // add lines labels
     if (showLabels) {
-      let labels = groups.append('text').attr('font-family', 'sans-serif').attr('font-size', 10).attr('class', 'labels').attr('data-priority', d => d3.max(d[1], e => e.y)) // the app hides overlaps again if the text grows
+      let labels = groups.append('text').attr('font-family', 'sans-serif').attr('font-size', 10).attr('class', labelsInSeriesColor ? 'labels ig-colored' : 'labels').attr('fill', d => labelsInSeriesColor ? colorScale(d[1][0].color) : null).attr('font-weight', labelsInSeriesColor ? 600 : null).attr('data-priority', d => d3.max(d[1], e => e.y)) // the app hides overlaps again if the text grows
       .text(d => d[0]);
       if (labelsPosition == 'side') {
         labels.attr('x', d => xScale(d[1].slice(-1)[0].x)) // get last x
@@ -7409,6 +7445,15 @@ const visualOptions$e = {
     label: 'Labels position',
     options: ['inline', 'side'],
     default: 'inline',
+    group: 'labels',
+    disabled: {
+      showLabels: false
+    }
+  },
+  labelsInSeriesColor: {
+    type: 'boolean',
+    label: 'Labels in the colour of their line',
+    default: false,
     group: 'labels',
     disabled: {
       showLabels: false
@@ -11396,6 +11441,7 @@ function render$3(svgNode, data, visualOptions, mapping, originalData, styles) {
     errorWidth,
     showPoints,
     pointsJitter,
+    pointsColored,
     showNote,
     sigTest,
     sigLabel,
@@ -11499,7 +11545,7 @@ function render$3(svgNode, data, visualOptions, mapping, originalData, styles) {
   if (showPoints) {
     const spread = xScale.bandwidth() * Math.max(0, Math.min(1, pointsJitter || 0));
     const random = d3.randomLcg(42);
-    marks.append('g').attr('class', 'ig-points').selectAll('circle').data(g => g.rows.filter(d => Number.isFinite(d.value))).join('circle').attr('r', 2.5).attr('cx', d => xScale(d.group) + xScale.bandwidth() / 2 + (random() - 0.5) * spread).attr('cy', d => yScale(d.value)).attr('fill', bars ? '#333333' : d => colorScale(d.color)).attr('fill-opacity', 0.6).attr('stroke', '#ffffff').attr('stroke-width', 0.5);
+    marks.append('g').attr('class', 'ig-points').selectAll('circle').data(g => g.rows.filter(d => Number.isFinite(d.value))).join('circle').attr('r', pointsColored ? 3.5 : 2.5).attr('cx', d => xScale(d.group) + xScale.bandwidth() / 2 + (random() - 0.5) * spread).attr('cy', d => yScale(d.value)).attr('fill', bars && !pointsColored ? '#333333' : d => colorScale(d.color)).attr('fill-opacity', pointsColored ? 0.9 : 0.6).attr('stroke', '#ffffff').attr('stroke-width', pointsColored ? 1 : 0.5);
   }
 
   // error bars: a vertical line with a cap at each end
@@ -11673,6 +11719,15 @@ const visualOptions$3 = {
     step: 0.1,
     min: 0,
     max: 1,
+    group: 'chart',
+    disabled: {
+      showPoints: false
+    }
+  },
+  pointsColored: {
+    type: 'boolean',
+    label: 'Points in the colour of their group',
+    default: false,
     group: 'chart',
     disabled: {
       showPoints: false

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyGlobalStyle, DEFAULT_STYLE, extendPalette, PALETTES, paletteColors } from './globalStyle'
+import { applyGlobalStyle, barBaseline, DEFAULT_STYLE, extendPalette, PALETTES, paletteColors, roundedEndPath } from './globalStyle'
 
 const NS = 'http://www.w3.org/2000/svg'
 
@@ -235,5 +235,72 @@ describe('shapes and numbers', () => {
     svg.querySelector('text').textContent = '35.375'
     applyGlobalStyle(container, { ...DEFAULT_STYLE, decimalMark: 'comma' })
     expect(svg.querySelector('g text').textContent).toBe('35,375')
+  })
+})
+
+describe('bars with a rounded end', () => {
+  // three bars on a common baseline at y = 200, the last one with a segment stacked on it
+  function bars() {
+    const { container, svg } = chart([])
+    ;[
+      [10, 100, 100, 'rgb(200, 30, 30)'],
+      [40, 50, 150, 'rgb(30, 30, 200)'],
+      [70, 120, 80, 'rgb(30, 160, 60)'],
+      [70, 60, 60, 'rgb(200, 150, 30)'],
+    ].forEach(([x, y, h, c]) => {
+      const r = document.createElementNS(NS, 'rect')
+      Object.entries({ x, y, width: 20, height: h, style: `fill: ${c}` }).forEach(([k, v]) => r.setAttribute(k, v))
+      svg.appendChild(r)
+    })
+    return { container, svg }
+  }
+  it('finds the side the bars grow from', () => {
+    const b = (x, y, w, h) => ({ x, y, w, h, x2: x + w, y2: y + h })
+    expect(barBaseline([b(0, 10, 5, 90), b(10, 40, 5, 60), b(20, 70, 5, 30)])).toBe('bottom')
+    expect(barBaseline([b(0, 0, 50, 5), b(0, 10, 80, 5), b(0, 20, 20, 5)])).toBe('left')
+    // boxes of a box plot share no edge
+    expect(barBaseline([b(0, 10, 5, 50), b(10, 30, 5, 20), b(20, 5, 5, 70)])).toBeNull()
+    // stacked bars: only the lowest segments touch the baseline, the rest sit on another segment
+    const stack = [b(0, 80, 5, 20), b(0, 50, 5, 30), b(0, 10, 5, 40), b(10, 90, 5, 10), b(10, 60, 5, 30), b(10, 45, 5, 15)]
+    expect(barBaseline(stack)).toBe('bottom')
+    // the cells of a heatmap all have the same size
+    const grid = [0, 10, 20].flatMap((x) => [0, 10, 20].map((y) => b(x, y, 10, 10)))
+    expect(barBaseline(grid)).toBeNull()
+  })
+  it('rounds only the free end; a segment with another stacked on it stays square', () => {
+    const { container, svg } = bars()
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 6, barCorners: 'end' })
+    const paths = svg.querySelectorAll('path.ig-bar')
+    expect(paths).toHaveLength(3)
+    expect(paths[0].getAttribute('d')).toBe(roundedEndPath({ x: 10, y: 100, w: 20, h: 100 }, 'top', 6))
+    const square = svg.querySelector('rect[y="120"]')
+    expect(square).not.toBeNull()
+    expect(square.getAttribute('rx')).toBeNull()
+  })
+  it('rounds all four corners by default', () => {
+    const { container, svg } = bars()
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 6 })
+    expect(svg.querySelectorAll('path.ig-bar')).toHaveLength(0)
+    svg.querySelectorAll('rect[style]').forEach((r) => expect(r.getAttribute('rx')).toBe('6'))
+  })
+})
+
+describe('outline in the colour of each shape', () => {
+  it('uses the colour the palette gives each shape', () => {
+    const { container, svg } = chart([rgb(1), rgb(2)])
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe', shapeStroke: 1.5, shapeStrokeMatch: true })
+    Array.from(svg.querySelectorAll('rect[data-i]')).forEach((r, i) => expect(toRgb(r.style.stroke)).toBe(toRgb(okabe[i])))
+  })
+  it('recolours labels painted in their series colour, without opacity or outline', () => {
+    const { container, svg } = chart([rgb(1)])
+    const t = document.createElementNS(NS, 'text')
+    t.setAttribute('class', 'ig-colored')
+    t.setAttribute('style', `fill: ${rgb(1)}`)
+    t.textContent = 'Serie'
+    svg.appendChild(t)
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe', fillOpacity: 40, shapeStroke: 2 })
+    expect(toRgb(t.style.fill)).toBe(toRgb(okabe[0]))
+    expect(t.style.fillOpacity).toBe('')
+    expect(t.style.stroke).toBe('')
   })
 })

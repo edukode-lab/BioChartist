@@ -34,6 +34,13 @@ export const visualOptions = {
     group: 'chart',
   },
 
+  whiskersDashed: {
+    type: 'boolean',
+    label: 'Dashed whiskers',
+    default: false,
+    group: 'chart',
+  },
+
   iqrMultiplier: {
     type: 'number',
     label: 'Whisker length (× IQR)',
@@ -77,6 +84,16 @@ export const visualOptions = {
   },
 
   // iGraphs: Y axis range and scale
+  pointsColored: {
+    type: 'boolean',
+    label: 'Points in the colour of their group',
+    default: false,
+    group: 'chart',
+    disabled: {
+      showPoints: false,
+    },
+  },
+
   yLog: {
     type: 'boolean',
     label: 'Logarithmic Y scale',

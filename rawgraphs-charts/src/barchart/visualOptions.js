@@ -120,6 +120,13 @@ export const visualOptions = {
     group: 'series',
   },
 
+  showValues: {
+    type: 'boolean',
+    label: 'Show values on the bars',
+    default: false,
+    group: 'labels',
+  },
+
   showGrid: {
     type: 'boolean',
     label: 'Show series grid',

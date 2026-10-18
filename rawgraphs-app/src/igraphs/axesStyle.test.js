@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyAxesStyle, findAxes, formatNumberText } from './axesStyle'
+import { applyAxesStyle, findAxes, formatNumberText, straightDomain } from './axesStyle'
 
 const NS = 'http://www.w3.org/2000/svg'
 
@@ -100,5 +100,48 @@ describe('formatNumberText', () => {
     expect(formatNumberText('Control', 'comma')).toBeNull()
     expect(formatNumberText('1.2.3', 'comma')).toBeNull()
     expect(formatNumberText('35.375', 'point', 'auto')).toBeNull()
+  })
+})
+
+describe('axis lines and tick marks', () => {
+  const base = { axisWidth: 0, axisColor: '', axisGrid: 'none', gridColor: '#e3e6eb', gridDash: 'solid', axisFontScale: 100 }
+  const domains = (svg) => {
+    const [y, x] = svg.querySelectorAll('.domain')
+    return { y, x }
+  }
+  it('keeps only the base line', () => {
+    const svg = chartWithAxes()
+    applyAxesStyle(svg, { ...base, axisLines: 'x' })
+    const { y, x } = domains(svg)
+    expect(y.getAttribute('display')).toBe('none')
+    expect(x.getAttribute('display')).toBeNull()
+  })
+  it('hides every axis line, or only the horizontal ones', () => {
+    let svg = chartWithAxes()
+    applyAxesStyle(svg, { ...base, axisLines: 'none' })
+    expect([...svg.querySelectorAll('.domain')].every((d) => d.getAttribute('display') === 'none')).toBe(true)
+    svg = chartWithAxes()
+    applyAxesStyle(svg, { ...base, axisLines: 'y' })
+    expect(domains(svg).x.getAttribute('display')).toBe('none')
+    expect(domains(svg).y.getAttribute('display')).toBeNull()
+  })
+  it('hides tick marks and the small marks at the ends of the axis line, not the values', () => {
+    const svg = chartWithAxes()
+    applyAxesStyle(svg, { ...base, axisTicks: false })
+    svg.querySelectorAll('.tick line').forEach((l) => expect(l.getAttribute('display')).toBe('none'))
+    expect(domains(svg).y.getAttribute('d')).toBe('M0.5,300.5V0.5')
+    expect(domains(svg).x.getAttribute('d')).toBe('M0.5,0.5H400.5')
+    expect(svg.querySelectorAll('.tick text')[0].getAttribute('display')).toBeNull()
+  })
+  it('colours the values on the axes', () => {
+    const svg = chartWithAxes()
+    applyAxesStyle(svg, { ...base, axisTextColor: '#6b7280' })
+    svg.querySelectorAll('.tick text').forEach((t) => expect(t.style.fill).toMatch(/#6b7280|rgb\(107, 114, 128\)/))
+  })
+})
+
+describe('straightDomain', () => {
+  it('leaves an axis line without end marks as it is', () => {
+    expect(straightDomain('M0.5,391.5V0.5', true)).toBe('M0.5,391.5V0.5')
   })
 })

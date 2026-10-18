@@ -34,6 +34,7 @@ export function render(
     errorWidth,
     showPoints,
     pointsJitter,
+    pointsColored,
     showNote,
     sigTest,
     sigLabel,
@@ -217,13 +218,13 @@ export function render(
       .selectAll('circle')
       .data((g) => g.rows.filter((d) => Number.isFinite(d.value)))
       .join('circle')
-      .attr('r', 2.5)
+      .attr('r', pointsColored ? 3.5 : 2.5)
       .attr('cx', (d) => xScale(d.group) + xScale.bandwidth() / 2 + (random() - 0.5) * spread)
       .attr('cy', (d) => yScale(d.value))
-      .attr('fill', bars ? '#333333' : (d) => colorScale(d.color))
-      .attr('fill-opacity', 0.6)
+      .attr('fill', bars && !pointsColored ? '#333333' : (d) => colorScale(d.color))
+      .attr('fill-opacity', pointsColored ? 0.9 : 0.6)
       .attr('stroke', '#ffffff')
-      .attr('stroke-width', 0.5)
+      .attr('stroke-width', pointsColored ? 1 : 0.5)
   }
 
   // error bars: a vertical line with a cap at each end

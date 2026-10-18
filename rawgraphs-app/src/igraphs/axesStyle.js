@@ -63,6 +63,19 @@ export function findAxes(svg) {
   return axes
 }
 
+/**
+ * The axis line without the small end marks d3 adds at both ends
+ * ("M-6,300H0.5V0.5H-6" → "M0.5,300V0.5"), for axes drawn without tick marks.
+ */
+export function straightDomain(d, vertical) {
+  const { xs, ys } = pathPoints(d)
+  if (xs.length < 2) return d
+  // with end marks the line itself runs from the 2nd to the 3rd point
+  const i = xs.length >= 4 ? 1 : 0
+  const j = xs.length >= 4 ? 2 : xs.length - 1
+  return vertical ? `M${xs[i]},${ys[i]}V${ys[j]}` : `M${xs[i]},${ys[i]}H${xs[j]}`
+}
+
 const DASH = { solid: null, dashed: '5 4', dotted: '1 3' }
 
 /** Gridlines behind the data, from each axis across to the end of its partner axis. */
@@ -113,11 +126,24 @@ export function applyAxesStyle(svg, s) {
   const width = Number(s.axisWidth) || 0
   const color = s.axisColor || ''
   const scale = Number(s.axisFontScale) || 100
+  const lineMode = s.axisLines || 'all'
+  const ticksOn = s.axisTicks !== false
   axes.forEach((a) => {
     const lines = [a.domain, ...a.ticks.map((t) => t.querySelector('line'))].filter(Boolean)
     lines.forEach((l) => {
       if (width) l.style.strokeWidth = String(width)
       if (color) l.style.stroke = color
+    })
+    if (a.domain) {
+      const hide = lineMode === 'none' || (lineMode === 'x' && a.vertical) || (lineMode === 'y' && !a.vertical)
+      if (hide) a.domain.setAttribute('display', 'none')
+      else if (!ticksOn) a.domain.setAttribute('d', straightDomain(a.domain.getAttribute('d'), a.vertical))
+    }
+    a.ticks.forEach((t) => {
+      const line = t.querySelector('line:not(.ig-grid)')
+      if (line && !ticksOn) line.setAttribute('display', 'none')
+      const text = t.querySelector('text')
+      if (text && s.axisTextColor) text.style.fill = s.axisTextColor
     })
     if (scale !== 100) {
       a.ticks.forEach((t) => {

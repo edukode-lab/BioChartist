@@ -225,6 +225,16 @@ export const visualOptions = {
     },
   },
 
+  labelsInSeriesColor: {
+    type: 'boolean',
+    label: 'Labels in the colour of their line',
+    default: false,
+    group: 'labels',
+    disabled: {
+      showLabels: false,
+    },
+  },
+
   hideOverlappingLabels: {
     type: 'boolean',
     label: 'Hide labels that overlap',

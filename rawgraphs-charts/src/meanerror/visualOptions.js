@@ -130,6 +130,16 @@ export const visualOptions = {
     },
   },
 
+  pointsColored: {
+    type: 'boolean',
+    label: 'Points in the colour of their group',
+    default: false,
+    group: 'chart',
+    disabled: {
+      showPoints: false,
+    },
+  },
+
   // iGraphs: significance marks over the groups compared
   sigTest: {
     type: 'text',

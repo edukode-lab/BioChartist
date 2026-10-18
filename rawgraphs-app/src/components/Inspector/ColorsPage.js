@@ -11,7 +11,7 @@ import { useT } from '../../igraphs/i18n'
 
 const CATS_SHOWN = 12
 
-const stripColors = (p) => (p.interpolate ? paletteColors(p, 7) : p.colors.slice(0, 10))
+const stripColors = (p) => (p.interpolate ? paletteColors(p, 7) : p.colors.slice(0, 12))
 
 function Strip({ colors }) {
   return (
@@ -34,7 +34,7 @@ function PaletteList({ style, setStyle, defaultColors }) {
   const [all, setAll] = useState(false)
   const selected = PALETTES.find((p) => p.id === style.palette) || PALETTES[0]
   // collapsed: the most useful groups, plus the one holding the current palette
-  const groups = all ? PALETTE_GROUPS : PALETTE_GROUPS.filter((g) => g === 'safe' || g === 'journals' || g === selected.group)
+  const groups = all ? PALETTE_GROUPS : PALETTE_GROUPS.filter((g) => g === 'safe' || g === 'journals' || g === 'pastel' || g === selected.group)
   const choose = (id) => setStyle((prev) => ({ ...prev, palette: id, customColors: null }))
   const row = (p, colors) => (
     <button

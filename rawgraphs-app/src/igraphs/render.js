@@ -117,12 +117,13 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style, 
     const svg = node.querySelector('svg')
     const hasRects =
       !!svg &&
+      (!!svg.querySelector('path.ig-bar') ||
       Array.from(svg.querySelectorAll('rect')).some((r) => {
         if (r.closest('#legend') || r.id === 'background' || r.getAttribute('fill') === 'none') return false
         const vb = svg.viewBox && svg.viewBox.baseVal
         const w = parseFloat(svg.getAttribute('width')) || (vb && vb.width) || 0
         return !(w && parseFloat(r.getAttribute('width')) >= w * 0.95)
-      })
+      }))
     // shapes filled with a data colour (lines and ribbons only have a stroke): outline and patterns act on these
     const hasFills =
       !!svg &&

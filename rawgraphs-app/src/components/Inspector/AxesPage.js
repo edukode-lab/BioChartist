@@ -13,6 +13,7 @@ export function AxesSection({ style, setStyle, hasAxes }) {
   const set = setter(setStyle)
   const grid = ['none', 'y', 'x', 'both'].map((v) => ({ value: v, label: t('axes.grid.' + v) }))
   const dash = ['solid', 'dashed', 'dotted'].map((v) => ({ value: v, label: t('axes.dash.' + v) }))
+  const shown = ['all', 'x', 'y', 'none'].map((v) => ({ value: v, label: t('axes.show.' + v), title: t('axes.show.' + v + '.d') }))
   const marks = [
     { value: 'point', label: '1.5', title: t('axes.point') },
     { value: 'comma', label: '1,5', title: t('axes.comma') },
@@ -24,6 +25,8 @@ export function AxesSection({ style, setStyle, hasAxes }) {
       {hasAxes !== false && (
         <>
           <Section title={t('axes.lines')}>
+            <SegmentedField label={t('axes.show')} value={style.axisLines} onChange={set('axisLines')} options={shown} />
+            <ToggleField label={t('axes.ticks')} value={style.axisTicks !== false} onChange={set('axisTicks')} />
             <SliderField
               label={t('axes.width')}
               value={style.axisWidth}
@@ -42,6 +45,14 @@ export function AxesSection({ style, setStyle, hasAxes }) {
               clearLabel={t('style.clear')}
             />
             <SliderField label={t('axes.fontScale')} value={style.axisFontScale} onChange={set('axisFontScale')} min={50} max={200} step={5} unit="%" />
+            <ColorField
+              label={t('axes.textColor')}
+              value={style.axisTextColor}
+              onChange={set('axisTextColor')}
+              allowEmpty
+              emptyLabel={t('style.auto')}
+              clearLabel={t('style.clear')}
+            />
           </Section>
           <Section title={t('axes.gridTitle')}>
             <SegmentedField label={t('axes.grid')} value={style.axisGrid} onChange={set('axisGrid')} options={grid} />
@@ -78,6 +89,14 @@ export function ShapesSection({ style, setStyle, hasRects, hasFills }) {
           unit={style.barRadius ? ' px' : t('shapes.radiusNone')}
         />
       )}
+      {hasRects !== false && Number(style.barRadius) > 0 && (
+        <SegmentedField
+          label={t('shapes.corners')}
+          value={style.barCorners}
+          onChange={set('barCorners')}
+          options={['all', 'end'].map((v) => ({ value: v, label: t('shapes.corners.' + v) }))}
+        />
+      )}
       {hasFills !== false && (
         <>
           <SliderField
@@ -89,7 +108,12 @@ export function ShapesSection({ style, setStyle, hasRects, hasFills }) {
             step={0.5}
             unit={style.shapeStroke ? ' px' : ` · ${t('shapes.noStroke')}`}
           />
-          {Number(style.shapeStroke) > 0 && <ColorField label={t('shapes.strokeColor')} value={style.shapeStrokeColor} onChange={set('shapeStrokeColor')} />}
+          {Number(style.shapeStroke) > 0 && (
+            <ToggleField label={t('shapes.strokeMatch')} value={!!style.shapeStrokeMatch} onChange={set('shapeStrokeMatch')} />
+          )}
+          {Number(style.shapeStroke) > 0 && !style.shapeStrokeMatch && (
+            <ColorField label={t('shapes.strokeColor')} value={style.shapeStrokeColor} onChange={set('shapeStrokeColor')} />
+          )}
           <ToggleField label={t('shapes.patterns')} value={style.patterns} onChange={set('patterns')} />
           <p className={S.note}>{t('shapes.patternsHelp')}</p>
         </>

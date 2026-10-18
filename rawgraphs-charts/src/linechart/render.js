@@ -56,6 +56,7 @@ export function render(
     // labels options
     showLabels,
     labelsPosition,
+    labelsInSeriesColor,
     hideOverlappingLabels: hideOverlaps = true,
     // color options
     colorScale,
@@ -318,7 +319,9 @@ export function render(
         .append('text')
         .attr('font-family', 'sans-serif')
         .attr('font-size', 10)
-        .attr('class', 'labels')
+        .attr('class', labelsInSeriesColor ? 'labels ig-colored' : 'labels')
+        .attr('fill', (d) => (labelsInSeriesColor ? colorScale(d[1][0].color) : null))
+        .attr('font-weight', labelsInSeriesColor ? 600 : null)
         .attr('data-priority', (d) => d3.max(d[1], (e) => e.y)) // the app hides overlaps again if the text grows
         .text((d) => d[0])
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import S from './ui.module.scss'
 import { useT } from '../igraphs/i18n'
+import { withEmbeddedFonts } from '../igraphs/embedFonts'
 
 function download(url, name) {
   const a = document.createElement('a')
@@ -25,8 +26,8 @@ function svgSize(svg) {
   }
 }
 
-function exportSvg(svg, format, scale, name) {
-  const source = new XMLSerializer().serializeToString(svg)
+async function exportSvg(svg, format, scale, name) {
+  const source = new XMLSerializer().serializeToString(await withEmbeddedFonts(svg))
   const svgUrl = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }))
   if (format === 'svg') {
     download(svgUrl, `${name}.svg`)

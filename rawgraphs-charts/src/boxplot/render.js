@@ -45,6 +45,8 @@ export function render(
     colorScale,
     // labels
     showValues,
+    whiskersDashed,
+    pointsColored,
   } = visualOptions
 
   // Margin convention
@@ -175,7 +177,7 @@ export function render(
     .attr('y1', (d) => yScale(d[1].range[1]))
     .attr('y2', (d) => yScale(d[1].range[0]))
     .attr('stroke', (d) => colorScale(d[1].color))
-    .attr('stroke-dasharray', 4)
+    .attr('stroke-dasharray', whiskersDashed ? 4 : null)
 
   // add lines at top and bottom
   boxplots
@@ -213,6 +215,7 @@ export function render(
     .attr('y1', (d) => yScale(d[1].quartiles[1]))
     .attr('x2', (d) => xScale(d[1].group) + barsWidth / 2)
     .attr('y2', (d) => yScale(d[1].quartiles[1]))
+    .attr('class', 'ig-median')
     .attr('stroke', background)
 
   boxplots
@@ -235,13 +238,13 @@ export function render(
       .selectAll('circle')
       .data((d) => (yScale.base ? d[1].values.filter((v) => v.value > 0) : d[1].values))
       .join('circle')
-      .attr('r', Math.max(dotsDiameter, 1) / 2 + 0.5)
+      .attr('r', Math.max(dotsDiameter, 1) / 2 + (pointsColored ? 1 : 0.5))
       .attr('cx', (d) => xScale(d.group) + (random() - 0.5) * spread)
       .attr('cy', (d) => yScale(d.value))
-      .attr('fill', '#333333')
-      .attr('fill-opacity', 0.6)
+      .attr('fill', (d) => (pointsColored ? colorScale(d.color) : '#333333'))
+      .attr('fill-opacity', pointsColored ? 0.9 : 0.6)
       .attr('stroke', '#ffffff')
-      .attr('stroke-width', 0.5)
+      .attr('stroke-width', pointsColored ? 1 : 0.5)
   }
 
   if (showValues && !showPoints) {

@@ -3,6 +3,10 @@ import { legend, dateFormats } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
 
+// a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
+const formatValue = (v) =>
+  Number.isInteger(v) ? d3.format(',')(v) : d3.format(',.2~f')(v)
+
 // width of a text in the axis font, to know before drawing whether labels collide
 function textWidth(text) {
   try {
@@ -42,6 +46,7 @@ export function render(
     showSeriesLabels,
     repeatAxesLabels,
     showGrid,
+    showValues,
     // color options
     colorScale,
     // legend
@@ -221,11 +226,17 @@ export function render(
     const [seriesMin, seriesMax] = d3.extent(d.data[1], (d) => d.size)
     const seriesDomain = [Math.min(0, seriesMin), Math.max(0, seriesMax)]
 
+    // values written at the end of horizontal bars need room on the right
+    const valueRoom =
+      showValues && horizontalBars
+        ? (d3.max(d.data[1], (b) => textWidth(formatValue(b.size))) || 0) + 8
+        : 0
+
     const sizeScale = d3
       .scaleLinear()
       .domain(useSameScale ? sizeDomain : seriesDomain)
       .nice()
-      .range(horizontalBars ? [0, seriesWidth] : [seriesHeight, 0])
+      .range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0])
 
     const bars = selection
       .append('g')
@@ -255,6 +266,34 @@ export function render(
           : barScale.bandwidth()
       })
       .attr('fill', (d) => colorScale(d.color))
+
+    // the value at the free end of each bar (past the end for negative values)
+    if (showValues) {
+      selection
+        .append('g')
+        .attr('class', 'ig-values')
+        .selectAll('text')
+        .data((d) => d.data[1])
+        .join('text')
+        .attr('class', 'ig-label')
+        .attr('font-family', 'Arial, sans-serif')
+        .attr('font-size', 10)
+        .attr('font-weight', 600)
+        .attr('fill', '#1b1f27')
+        .attr('x', (b) =>
+          horizontalBars
+            ? sizeScale(b.size) + (b.size < 0 ? -5 : 5)
+            : barScale(b.bars) + barScale.bandwidth() / 2
+        )
+        .attr('y', (b) =>
+          horizontalBars
+            ? barScale(b.bars) + barScale.bandwidth() / 2
+            : sizeScale(b.size) + (b.size < 0 ? 12 : -5)
+        )
+        .attr('dy', horizontalBars ? '0.35em' : null)
+        .attr('text-anchor', horizontalBars ? (d) => (d.size < 0 ? 'end' : 'start') : 'middle')
+        .text((b) => formatValue(b.size))
+    }
 
     if (horizontalBars) {
       const xAxis = selection

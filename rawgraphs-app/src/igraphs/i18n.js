@@ -190,7 +190,7 @@ const es = {
   'style.paletteTooMany': 'La paleta tiene {colors} colores y el gráfico {n} categorías: se generaron tonos más claros y oscuros para que ninguno se repita.',
   'colors.continuousHelp': 'Este gráfico colorea con un degradado según los valores: elige el esquema de color más abajo, en «Escala de color».',
   'style.paletteContinuous': 'Los colores de este gráfico son un degradado de números, y la paleta solo cambia colores de categorías. Ajusta el degradado en «Ajustes del gráfico».',
-  'preset.publication': 'Artículo científico',
+  'preset.publication': 'Artículo clásico (serif)',
   'preset.presentation': 'Presentación',
   'preset.print': 'Blanco y negro',
 }
@@ -381,7 +381,7 @@ const en = {
   'style.paletteTooMany': 'The palette has {colors} colours and the chart {n} categories: lighter and darker shades were generated so none repeats.',
   'colors.continuousHelp': 'This chart colours with a gradient over the values: pick the colour scheme below, under “Color scale”.',
   'style.paletteContinuous': 'This chart colours a range of numbers (a gradient), and the palette only changes category colours. Adjust the gradient in “Chart settings”.',
-  'preset.publication': 'Scientific paper',
+  'preset.publication': 'Classic paper (serif)',
   'preset.presentation': 'Presentation',
   'preset.print': 'Black and white',
 }
