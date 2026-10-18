@@ -322,87 +322,56 @@ $navy: #0f2233;
   }
 }
 
-// examples tab
-.examples {
+// templates tab: the RAWGraphs datasets as a grid of cards, "chart icon · dataset · chart, source"
+.moreSamples {
+  margin: 14px 0 10px;
+  color: var(--ig-accent);
+  font-size: var(--ig-fs-sm);
+}
+.sampleList {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 460px;
+  overflow-y: auto;
 
-  @media (max-width: 700px) {
-    grid-template-columns: 1fr;
+  li {
+    display: flex;
   }
 }
-.example {
+.sampleItem {
+  flex: 1;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
   border: 1px solid var(--ig-border);
   border-radius: 12px;
   background: var(--ig-surface);
+  color: var(--ig-text);
+  font-size: var(--ig-fs-sm);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s, transform 0.15s;
+  transition: border-color 0.15s;
 
-  b {
-    display: block;
-    font-size: var(--ig-fs-sm);
+  img {
+    width: 28px;
+    height: 28px;
+  }
+  span:nth-of-type(1) {
+    display: flex;
+    flex-direction: column;
   }
   small {
     color: var(--ig-text-3);
   }
   &:hover {
     border-color: var(--ig-accent);
-    transform: translateY(-1px);
-  }
-}
-.exampleEmoji {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--ig-surface-2);
-  font-size: 18px;
-}
-.moreSamples {
-  margin-top: 14px;
-  font-size: var(--ig-fs-sm);
-
-  summary {
-    cursor: pointer;
     color: var(--ig-accent);
-  }
-}
-
-// RAWGraphs datasets: two columns of "chart icon · dataset · chart, source"
-.sampleList {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  column-gap: var(--ig-space-4);
-  max-height: 420px;
-  overflow-y: auto;
-}
-
-.sampleItem {
-  justify-content: flex-start;
-
-  img {
-    width: 28px;
-    height: 28px;
-    flex: none;
-  }
-
-  > span:nth-of-type(1) {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  small {
-    color: var(--ig-text-3);
   }
 }
 

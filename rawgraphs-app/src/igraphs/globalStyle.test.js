@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { color as d3color } from 'd3'
-import { applyGlobalStyle, barBaseline, darken, DEFAULT_STYLE, extendPalette, fadeColor, PALETTES, paletteColors, roundedEndPath } from './globalStyle'
+import { applyGlobalStyle, barBaseline, darken, DEFAULT_STYLE, extendPalette, fadeColor, PALETTES, paletteColors, roundedEndPath, STYLE_PRESETS, strokeFor } from './globalStyle'
 
 const NS = 'http://www.w3.org/2000/svg'
 
@@ -423,5 +423,40 @@ describe('numbers written on the parts of a bar', () => {
     const { container, text } = part('rgb(49, 46, 129)')
     applyGlobalStyle(container, { ...DEFAULT_STYLE, fillOpacity: 20 })
     expect(d3color(text.style.fill).formatHex()).toBe('#1b1f27')
+  })
+})
+
+describe('outline default per chart', () => {
+  it('bubbles get 0.5 px unless the style sets a width, other charts none', () => {
+    expect(strokeFor(DEFAULT_STYLE, 'rawgraphs.bubblechart')).toBe(0.5)
+    expect(strokeFor({ shapeStroke: 1.5 }, 'rawgraphs.bubblechart')).toBe(1.5)
+    expect(strokeFor({ shapeStroke: 0 }, 'rawgraphs.bubblechart')).toBe(0)
+    expect(strokeFor(DEFAULT_STYLE, 'rawgraphs.barchart')).toBe(0)
+    STYLE_PRESETS.filter((p) => !p.style.shapeStroke).forEach((p) => expect(strokeFor({ ...DEFAULT_STYLE, ...p.style }, 'rawgraphs.bubblechart')).toBe(0.5))
+  })
+})
+
+describe('dark backgrounds', () => {
+  it('flows are blended with screen, black bars take the text colour, white halos the background', () => {
+    const container = document.createElement('div')
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('width', 300)
+    svg.setAttribute('height', 200)
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+    g.style.mixBlendMode = 'multiply'
+    const bar = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+    bar.setAttribute('fill', 'black')
+    bar.setAttribute('width', 5)
+    bar.setAttribute('height', 50)
+    const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text')
+    txt.setAttribute('stroke', '#ffffff')
+    txt.textContent = 'node'
+    svg.append(g, bar, txt)
+    container.appendChild(svg)
+    document.body.appendChild(container)
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, background: '#0f172a', textColor: '#e2e8f0' })
+    expect(g.style.mixBlendMode).toBe('screen')
+    expect(d3color(bar.style.fill).formatHex()).toBe('#e2e8f0')
+    expect(d3color(txt.style.stroke).formatHex()).toBe('#0f172a')
   })
 })

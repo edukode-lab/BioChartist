@@ -28,18 +28,6 @@ const isProject = (text) => {
   }
 }
 
-// lab examples built from the chart templates
-const EXAMPLES = [
-  ['rawgraphs.boxplot', '🌱'],
-  ['igraphs.meanerror', '📏'],
-  ['rawgraphs.linechart', '🧫'],
-  ['rawgraphs.barchart', '🐦'],
-  ['rawgraphs.bubblechart', '🌾'],
-  ['rawgraphs.treemap', '🌿'],
-  ['rawgraphs.sankeydiagram', '🧬'],
-  ['rawgraphs.matrixplot', '🗺'],
-  ['rawgraphs.ganttchart', '📅'],
-]
 const HERO_CHARTS = [
   ['rawgraphs.barchart', { left: '4%', top: 34, rotate: -8 }],
   ['rawgraphs.boxplot', { left: '2%', top: 190, rotate: 6 }],
@@ -53,7 +41,7 @@ const isTyping = (el) => {
   return tag === 'input' || tag === 'textarea' || tag === 'select' || (el && el.isContentEditable)
 }
 
-export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onExample, onSample, picked, setPicked, loadError }) {
+export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSample, picked, setPicked, loadError }) {
   const t = useT()
   const lang = useLang()
   const [tab, setTab] = useState('file')
@@ -260,38 +248,24 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
               <p className={S.small} style={{ marginTop: 0 }}>
                 {t('home.samplesLead')}
               </p>
-              <div className={S.examples}>
-                {EXAMPLES.filter(([id]) => byId[id] && hasTemplate(id)).map(([id, emoji]) => (
-                  <button key={id} type="button" className={S.example} onClick={() => onExample(byId[id])}>
-                    <span className={S.exampleEmoji}>{emoji}</span>
-                    <span>
-                      <b>{t('ex.' + id.split('.').pop())}</b>
-                      <small>{chartInfo(byId[id], lang).name}</small>
-                    </span>
-                    <span aria-hidden="true">›</span>
-                  </button>
+              <p className={S.moreSamples}>{t('home.moreSamples', { n: samples.length })}</p>
+              <ul className={S.sampleList}>
+                {samples.map((s) => (
+                  <li key={s.url + s.chartId}>
+                    <button type="button" className={S.sampleItem} onClick={() => loadRawSample(s)}>
+                      <img src={byId[s.chartId].metadata.icon} alt="" />
+                      <span>
+                        <b>{sampleName(s, lang)}</b>
+                        <small>
+                          {chartInfo(byId[s.chartId], lang).name}
+                          {s.source ? ` · ${s.source}` : ''}
+                        </small>
+                      </span>
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  </li>
                 ))}
-              </div>
-              <details className={S.moreSamples}>
-                <summary>{t('home.moreSamples', { n: samples.length })}</summary>
-                <ul className={`${S.list} ${S.sampleList}`}>
-                  {samples.map((s) => (
-                    <li key={s.url}>
-                      <button type="button" className={`${S.listItem} ${S.sampleItem}`} onClick={() => loadRawSample(s)}>
-                        <img src={byId[s.chartId].metadata.icon} alt="" />
-                        <span>
-                          <b>{sampleName(s, lang)}</b>
-                          <small>
-                            {chartInfo(byId[s.chartId], lang).name}
-                            {s.source ? ` · ${s.source}` : ''}
-                          </small>
-                        </span>
-                        <span aria-hidden="true">›</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
+              </ul>
             </>
           )}
         </div>

@@ -14,7 +14,7 @@ const STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6]
 const nextStep = (scale, dir) =>
   dir > 0 ? STEPS.find((z) => z > scale * 1.01) || STEPS[STEPS.length - 1] : [...STEPS].reverse().find((z) => z < scale / 1.01) || STEPS[0]
 
-const EDITOR_ICON = (
+export const EDITOR_ICON = (
   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
     <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
   </svg>

@@ -190,6 +190,40 @@
   background: var(--ig-surface);
 }
 
+.tableEditorBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+// the table in its own window
+.tableWin {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ig-surface);
+  color: var(--ig-text);
+  font-family: var(--ig-font);
+}
+.tableWinHead {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--ig-space-3);
+  padding: 10px var(--ig-space-4);
+  border-bottom: 1px solid var(--ig-border);
+  font-size: var(--ig-fs-sm);
+}
+.tableAway {
+  display: flex;
+  align-items: center;
+  gap: var(--ig-space-3);
+  padding: var(--ig-space-3) var(--ig-space-4);
+  color: var(--ig-text-3);
+  font-size: var(--ig-fs-sm);
+}
+
 .editorPlaceholder {
   margin: auto;
   padding: var(--ig-space-5);

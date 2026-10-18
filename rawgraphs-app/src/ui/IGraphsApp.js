@@ -12,7 +12,7 @@ import { getExcelSession, setExcelSession, subscribeExcelSession } from '../igra
 import { chartInfo } from '../igraphs/chartGuide'
 import { diagnoseFit } from '../igraphs/fit'
 import { analyzeStructure, matrixToListCsv } from '../igraphs/structure'
-import { templateCsv, templateTable } from '../igraphs/templates'
+import { templateCsv } from '../igraphs/templates'
 import { sampleName } from '../igraphs/samples'
 import { analyzeTable } from '../igraphs/clean'
 import {
@@ -34,9 +34,11 @@ import ColumnsPane from './ColumnsPane'
 import MappingPanel from './MappingPanel'
 import FitNotice from './FitNotice'
 import DataGridEditor from './DataGridEditor'
-import { Canvas } from './Canvas'
+import { Canvas, EDITOR_ICON } from './Canvas'
 import { InspectorPane } from './Inspector'
 import FigureEditor from './FigureEditor'
+import TableEditor from './TableEditor'
+import { TableInWindow, useTableWindow } from './TableWindow'
 import TemplateDialog from './TemplateDialog'
 import FormatDialog from './FormatDialog'
 import CategoryDialog from './CategoryDialog'
@@ -73,6 +75,12 @@ export default function IGraphsApp() {
   // chart chosen on the home screen before loading data
   const [picked, setPicked] = useState(null)
   const t = useCallback((k, v) => translate(lang, k, v), [lang])
+  // the data table can fill the screen (table editor) or live in its own window
+  const [tableEditorOpen, setTableEditorOpen] = useState(false)
+  const closeTableEditor = useCallback(() => setTableEditorOpen(false), [])
+  const onWindowBlocked = useCallback(() => window.alert(translate(lang, 'editor.previewBlocked')), [lang])
+  const tableWin = useTableWindow(translate(lang, 'tableEditor.windowTitle'), onWindowBlocked)
+  const closeTableWindow = tableWin.closeWindow
   // the data loader reports known problems as codes, to be shown in the UI language
   const PARSE_MESSAGES = { JSON_NOT_TABLE: 'data.jsonNotTable', PARSE_EMPTY: 'data.parseEmpty', PARSE_FAILED: 'data.parseFailed' }
   // ...or as a technical message, introduced as such
@@ -298,9 +306,11 @@ export default function IGraphsApp() {
     setDialog(null)
     setGalleryOpen(false)
     setEditorOpen(false)
+    setTableEditorOpen(false)
+    closeTableWindow()
     setPicked(null)
     clearHistory()
-  }, [loader])
+  }, [loader, closeTableWindow])
 
   const saveProject = () => {
     const project = serializeProject({
@@ -488,6 +498,9 @@ export default function IGraphsApp() {
       onToggle={toggle}
     >
       <SourceBar dataLoader={dataLoader} onReset={reset} summary="" />
+      <button type="button" className={S.btnSm} disabled={tableWin.open} onClick={() => setTableEditorOpen(true)} title={t('tableEditor.openHint')}>
+        {EDITOR_ICON} {t('tableEditor.open')}
+      </button>
       <button
         type="button"
         className={S.btnSm}
@@ -541,24 +554,42 @@ export default function IGraphsApp() {
     </>
   )
 
-  const table = data && userData && (
+  const grid = data && userData && (
+    <DataGridEditor
+      rows={userData}
+      types={data.dataTypes}
+      errors={data.errors}
+      selectedCol={selectedCol}
+      onSelectCol={setSelectedCol}
+      onDragCol={setDragCol}
+      onEditCells={ops.editCells}
+      onDeleteRows={ops.deleteRows}
+      onAddRow={ops.addRow}
+    />
+  )
+  const tableWithNotices = grid && (
     <div className={S.tablePane}>
       {dataNotices}
-      <DataGridEditor
-        rows={userData}
-        types={data.dataTypes}
-        errors={data.errors}
-        selectedCol={selectedCol}
-        onSelectCol={setSelectedCol}
-        onDragCol={setDragCol}
-        onEditCells={ops.editCells}
-        onDeleteRows={ops.deleteRows}
-        onAddRow={ops.addRow}
-      />
+      {grid}
     </div>
+  )
+  const dataSummary = data ? t('data.summary', { rows: userData ? userData.length : 0, cols: Object.keys(data.dataTypes).length }) : ''
+  const sessionFile = (getExcelSession() || {}).fileName
+  // one grid at a time: in the studio's pane, full screen, or in its window
+  const showTableEditor = tableEditorOpen && !!grid && !tableWin.open
+  const table = tableWin.open ? (
+    <TableInWindow onBack={tableWin.closeWindow} onFocus={tableWin.openWindow} />
+  ) : showTableEditor ? (
+    <p className={S.editorPlaceholder}>{t('tableEditor.isOpen')}</p>
+  ) : (
+    tableWithNotices
   )
 
   const hasData = !!data
+  // the data is gone (new start): nothing left to show in the window
+  useEffect(() => {
+    if (!data) closeTableWindow()
+  }, [data, closeTableWindow])
   return (
     <LangContext.Provider value={lang}>
       <div className={S.app}>
@@ -597,7 +628,6 @@ export default function IGraphsApp() {
                 dataLoader={dataLoader}
                 onOpenProject={openProject}
                 onTemplate={(chartId) => setDialog({ kind: 'template', chartId })}
-                onExample={(exChart) => loadTemplate(exChart, templateTable(exChart.metadata.id, lang))}
                 onSample={loadExampleDataset}
                 picked={picked}
                 setPicked={setPicked}
@@ -630,6 +660,39 @@ export default function IGraphsApp() {
               />
             }
           />
+        )}
+        {showTableEditor && (
+          <TableEditor
+            fileName={sessionFile}
+            summary={dataSummary}
+            table={tableWithNotices}
+            dialogOpen={!!dialog}
+            onClose={closeTableEditor}
+            onWindow={() => {
+              setTableEditorOpen(false)
+              tableWin.openWindow()
+            }}
+          >
+            <button
+              type="button"
+              className={S.btn}
+              onClick={() => setDialog({ kind: 'format', suggestion: fit && fit.reshape, initialKind: formatIssues.length ? 'clean' : null })}
+            >
+              ⇄ {t('reshape.button')}
+            </button>
+          </TableEditor>
+        )}
+        {tableWin.portal(
+          <div className={S.tableWin}>
+            <header className={S.tableWinHead}>
+              <b>{t('tableEditor.title')}</b>
+              <span className={S.muted}>
+                {sessionFile ? sessionFile + ' · ' : ''}
+                {dataSummary}
+              </span>
+            </header>
+            <div className={S.tablePane}>{grid}</div>
+          </div>
         )}
         {dialog && dialog.kind === 'export' && (
           <ExportDialog

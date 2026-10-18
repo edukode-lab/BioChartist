@@ -5,6 +5,7 @@ import React from 'react'
 import S from './Inspector.module.scss'
 import { ColorField, Section, SegmentedField, SliderField, ToggleField } from './controls'
 import { useT } from '../../igraphs/i18n'
+import { strokeFor } from '../../igraphs/globalStyle'
 
 const setter = (setStyle) => (key) => (value) => setStyle((prev) => ({ ...prev, [key]: value }))
 
@@ -76,8 +77,9 @@ export function AxesSection({ style, setStyle, hasAxes }) {
   )
 }
 
-export function ShapesSection({ style, setStyle, hasRects, hasFills }) {
+export function ShapesSection({ style, setStyle, hasRects, hasFills, chartId }) {
   const t = useT()
+  const stroke = strokeFor(style, chartId)
   const set = setter(setStyle)
   return (
     <Section title={t('shapes.title')}>
@@ -103,20 +105,20 @@ export function ShapesSection({ style, setStyle, hasRects, hasFills }) {
         <>
           <SliderField
             label={t('shapes.stroke')}
-            value={style.shapeStroke}
+            value={stroke}
             onChange={set('shapeStroke')}
             min={0}
             max={4}
             step={0.5}
-            unit={style.shapeStroke ? ' px' : ` · ${t('shapes.noStroke')}`}
+            unit={stroke ? ' px' : ` · ${t('shapes.noStroke')}`}
           />
-          {Number(style.shapeStroke) > 0 && (
+          {stroke > 0 && (
             <ToggleField label={t('shapes.strokeMatch')} value={!!style.shapeStrokeMatch} onChange={set('shapeStrokeMatch')} />
           )}
-          {Number(style.shapeStroke) > 0 && style.shapeStrokeMatch && (
+          {stroke > 0 && style.shapeStrokeMatch && (
             <SliderField label={t('shapes.strokeDarken')} value={style.shapeStrokeDarken} onChange={set('shapeStrokeDarken')} min={0} max={60} step={5} unit="%" />
           )}
-          {Number(style.shapeStroke) > 0 && !style.shapeStrokeMatch && (
+          {stroke > 0 && !style.shapeStrokeMatch && (
             <ColorField label={t('shapes.strokeColor')} value={style.shapeStrokeColor} onChange={set('shapeStrokeColor')} />
           )}
           <ToggleField label={t('shapes.patterns')} value={style.patterns} onChange={set('patterns')} />

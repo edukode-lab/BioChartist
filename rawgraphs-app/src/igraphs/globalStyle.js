@@ -111,7 +111,7 @@ export const DEFAULT_STYLE = {
   gridDash: 'solid', // solid | dashed | dotted
   decimalMark: 'point', // point | comma
   decimals: 'auto', // auto | 0 | 1 | 2 | 3
-  shapeStroke: 0, // px outline around data shapes
+  shapeStroke: null, // px outline around data shapes; null = the chart's own default (see CHART_STROKE), 0 = none
   shapeStrokeColor: '#ffffff',
   shapeStrokeMatch: false, // the outline takes each shape's own colour
   shapeStrokeDarken: 0, // % darker than the shape's colour, for outlines that stand out from a soft fill
@@ -452,6 +452,27 @@ function contrastOnFill(svg, background) {
   })
 }
 
+// On a dark background what a chart draws for a light one disappears: flows blended with "multiply"
+// turn black, and black node bars vanish. Flows are blended with "screen" instead, and black bars
+// take the text colour, and the white halo behind labels takes the background colour.
+function adaptToDark(svg, background, ink) {
+  const c = d3color(background)
+  if (!c || (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255 >= 0.4) return
+  svg.querySelectorAll('[style*="mix-blend-mode"]').forEach((n) => {
+    if (n.style.mixBlendMode === 'multiply') n.style.mixBlendMode = 'screen'
+  })
+  svg.querySelectorAll('rect').forEach((r) => {
+    if (r.id === 'background') return
+    const f = d3color(r.getAttribute('fill') || '')
+    if (f && f.r + f.g + f.b === 0 && !r.style.fill) r.style.fill = ink
+  })
+  // the white halo behind labels would smear light text: it takes the background colour
+  svg.querySelectorAll('text, tspan').forEach((t) => {
+    const st = d3color(t.getAttribute('stroke') || t.style.stroke || '')
+    if (st && st.r + st.g + st.b >= 740) t.style.stroke = c.formatHex()
+  })
+}
+
 function roundMarks(svg, radius, corners = 'all') {
   if (radius <= 0) return
   const { w, h } = readSize(svg)
@@ -517,6 +538,15 @@ export function fadeColor(hex, mode = 'light') {
  * @param {object} colorInfo   the chart's categories and their colours (see render.js)
  * @returns {{palette: object|null}} what happened to the palette, if one was chosen
  */
+// charts whose shapes get a thin outline unless the style says otherwise
+const CHART_STROKE = { 'rawgraphs.bubblechart': 0.5 }
+
+/** The outline width (px) a chart is drawn with: the style's own, else the chart's default. */
+export const strokeFor = (style, chartId) => {
+  const v = style && style.shapeStroke
+  return v === null || v === undefined || v === '' ? CHART_STROKE[chartId] || 0 : Number(v) || 0
+}
+
 export function applyGlobalStyle(container, style, options = {}, colorInfo = null) {
   const s0 = style || {}
   const background = s0.background || options.background || '#FFFFFF'
@@ -562,6 +592,7 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
     const bg = svg.querySelector('#background')
     contrastOnFill(svg, s.background || (bg && bg.getAttribute('fill')) || '#ffffff')
   }
+  adaptToDark(svg, s.background || (svg.querySelector('#background') || { getAttribute: () => '' }).getAttribute('fill') || '#ffffff', s.textColor || '#e2e8f0')
   // box plots: whiskers follow the outline width and the median is a little thicker; the median is
   // drawn in the background colour across the box, so on a translucent box it takes the box's colour
   const line = Number(s.shapeStroke) || 0

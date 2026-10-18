@@ -101,7 +101,6 @@ export const STYLE_PRESETS = [
     group: 'academic',
     style: { ...JOURNAL_AXES, palette: 'nejm', fontFamily: ARIAL, axisLines: 'x', axisGrid: 'y', gridColor: '#e6e6e6', textColor: '#222222', axisColor: '#555555', padding: 10, titleSize: 17 },
   },
-  { id: 'thesis', group: 'academic', style: { ...JOURNAL_AXES, palette: 'okabe', fontFamily: ARIAL, padding: 10, titleSize: 18 } },
   { id: 'publication', group: 'academic', style: { ...JOURNAL_AXES, fontFamily: TIMES, palette: 'okabe', padding: 10 } },
 
   // ── presentation and print

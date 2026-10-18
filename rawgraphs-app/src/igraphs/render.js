@@ -4,7 +4,7 @@ import {
   getOptionsConfig,
   getDefaultOptionsValues,
 } from '@rawgraphs/rawgraphs-core'
-import { applyGlobalStyle, hasContinuousScale, isNeutral, parseRgb } from './globalStyle'
+import { applyGlobalStyle, hasContinuousScale, isNeutral, parseRgb, strokeFor } from './globalStyle'
 import { translate } from './i18n'
 
 export function defaultVisualOptions(chart, mapping) {
@@ -111,7 +111,7 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style, 
     const rawViz = viz.renderToDOM(node, mappedData)
     translateNotes(node, lang)
     const colors = colorCategories(viz, mappedData, mapping)
-    const styled = style ? applyGlobalStyle(node, style, options, colors) : { palette: null }
+    const styled = style ? applyGlobalStyle(node, { ...style, shapeStroke: strokeFor(style, chart.metadata.id) || null }, options, colors) : { palette: null }
     const hasAxes = !!node.querySelector('.domain, .tick')
     // rectangles that are data (not the background, the frame or the legend): rounding applies to them
     const svg = node.querySelector('svg')
