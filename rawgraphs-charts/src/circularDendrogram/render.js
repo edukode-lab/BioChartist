@@ -7,6 +7,17 @@ Credits:
 Inspired by https://observablehq.com/@d3/radial-dendrogram
 */
 
+// width of a text in the label font, to leave room for the names of the leaves
+function textWidth(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '10px Arial, sans-serif'
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * 5.5
+  }
+}
+
 export function render(
   svgNode,
   data,
@@ -41,6 +52,7 @@ export function render(
     hierarchyStyle,
     labelStyles,
     showLabelsOutline,
+    showLeafNames,
   } = visualOptions
 
   const margin = {
@@ -57,7 +69,21 @@ export function render(
     }
   })
 
-  const chartWidth = width - margin.left - margin.right
+  // without a Label variable, each leaf is named by its last level
+  const hasLabel = !!(mapping.label && mapping.label.value && mapping.label.value.length)
+  const lastLevel = mapping.hierarchy.value[mapping.hierarchy.value.length - 1]
+  const leafNames = (d) =>
+    hasLabel
+      ? Array.isArray(d.label)
+        ? d.label
+        : [d.label]
+      : showLeafNames
+      ? [d.hierarchy.get(lastLevel)]
+      : []
+  // the names of the leaves sit beyond the last level: the plot leaves them the room
+  const namesRoom =
+    (d3.max(data, (d) => d3.max(leafNames(d), (n) => textWidth(n))) || 0) + maxDiameter / 2 + 10
+  const chartWidth = width - margin.left - Math.max(margin.right, 0)
   const chartHeight = height - margin.top - margin.bottom
 
   const radius = d3.min([chartWidth, chartHeight]) / 2
@@ -125,7 +151,7 @@ export function render(
   // compute the layout
   const tree = (nest) => {
     return layouts[layout] // compute according to the options
-      .size([2 * Math.PI, radius - 100])
+      .size([2 * Math.PI, radius - Math.min(radius * 0.45, Math.max(60, namesRoom))])
       .separation((a, b) => sizeScale(a.value) + sizeScale(b.value) + padding)(
       hierarchy
     )
@@ -238,11 +264,11 @@ export function render(
       // else pass the mapped labels
       else {
         const xpos = sizeScale(d.value) + 5
-        return d.data[1].label.map((e, i) => ({
+        return leafNames(d.data[1]).map((e, i) => ({
           string: e,
           x: d.x < Math.PI === !d.children ? xpos : -xpos,
           align: d.x < Math.PI === !d.children ? 'start' : 'end',
-          style: styles[labelStyles[i]],
+          style: styles[labelStyles[i]] || styles.labelPrimary,
         }))
       }
     })

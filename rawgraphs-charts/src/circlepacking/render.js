@@ -7,6 +7,14 @@ Credits:
 Inspired by https://observablehq.com/@d3/circle-packing
 */
 
+// text colour that reads on a fill: dark on light colours, white on dark ones
+function readableOn(color) {
+  const c = d3.rgb(color)
+  if (Number.isNaN(c.r)) return '#1b1f27'
+  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255
+  return lum > 0.6 ? '#1b1f27' : '#ffffff'
+}
+
 export function render(
   svgNode,
   data,
@@ -81,6 +89,7 @@ export function render(
       .padding(showHierarchyLabels ? padding + 4 : padding)(hierarchy)
 
   const root = pack(nest)
+  root.leaves().forEach((d, i) => (d.segId = 'cp' + i))
 
   const circle = d3
     .arc()
@@ -120,6 +129,7 @@ export function render(
     .attr('d', (d) => circle(d.r))
     .attr('fill', (d) => (d.children ? 'none' : colorScale(d.data[1].color)))
     .attr('stroke', (d) => (d.children ? '#ccc' : 'none'))
+    .attr('data-seg', (d) => d.segId || null)
 
   const leaves = node.filter((d) => !d.children)
 
@@ -154,16 +164,22 @@ export function render(
 
   const labelsLayer = svg.append('g').attr('id', 'labels')
 
+  // without a Label variable, each circle is named by its last level
+  const hasLabel = !!(mapping.label && mapping.label.value && mapping.label.value.length)
+
   labelsLayer
     .selectAll('g')
-    .data(mapping.label.value ? root.leaves() : [])
+    .data(hasLabel || showLeafNames ? root.leaves() : [])
     .join('g')
     .attr('transform', (d) => `translate(${d.x + 1},${d.y + 1})`)
     .append('text')
+    .attr('class', 'ig-label ig-onfill') // ig-onfill: the text colour follows the circle's fill
+    .attr('data-seg', (d) => d.segId)
     .attr('text-anchor', 'middle')
     .attr('dominant-baseline', 'text-before-edge')
     .selectAll('tspan')
     .data((d, i, a) => {
+      if (!hasLabel) return [d.data[0]]
       return Array.isArray(d.data[1].label)
         ? d.data[1].label
         : [d.data[1].label]
@@ -173,7 +189,7 @@ export function render(
     .attr('y', 0)
     .attr('dy', (d, i) => i * 12)
     .text((d, i) => {
-      if (d && mapping.label.dataType[i].type === 'date') {
+      if (d && hasLabel && mapping.label.dataType[i].type === 'date') {
         return d3.timeFormat(dateFormats[mapping.label.dataType[i].dateFormat])(
           d
         )
@@ -181,7 +197,13 @@ export function render(
         return d
       }
     })
-    .styles((d, i) => styles[labelStyles[i]])
+    .styles((d, i) => styles[labelStyles[i]] || styles.labelPrimary)
+
+  // the name takes the colour that reads on its circle
+  labelsLayer.selectAll('text.ig-onfill').each(function (d) {
+    const ink = readableOn(colorScale(d.data[1].color))
+    d3.select(this).style('fill', ink).selectAll('tspan').style('fill', ink)
+  })
 
   labelsLayer.selectAll('text').call((sel) => {
     return sel.attr('transform', function (d) {

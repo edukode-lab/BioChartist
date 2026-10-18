@@ -90,6 +90,8 @@ export function optionNeeds(id, def = {}, chart) {
   return [...out]
 }
 
+const NEEDS_ABSENT = { showLeafNames: 'label' } // option -> variable that replaces it
+
 const isMapped = (mapping, dim) => {
   const m = mapping && mapping[dim]
   return !!(m && Array.isArray(m.value) ? m.value.length : m && m.value)
@@ -100,6 +102,8 @@ export function optionApplies(id, def, chart, mapping) {
   const hidden = chart && chart.metadata && HIDDEN[chart.metadata.id]
   if (hidden && hidden.has(id)) return false
   if (!mapping) return true
+  // an option for when a variable is NOT chosen (names taken from the last level instead of a Label)
+  if (NEEDS_ABSENT[id] && isMapped(mapping, NEEDS_ABSENT[id])) return false
   return optionNeeds(id, def, chart).every((dim) => isMapped(mapping, dim))
 }
 

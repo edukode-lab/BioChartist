@@ -34,7 +34,7 @@ se oculta (o se atenúa si depende de otro interruptor), no se deja visible. Dum
 ## Orden previsto
 
 Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas ✔ → multiconjunto (Grouped bars) ✔ →
-Beeswarm ✔ → Pastel ✔ → resto (jerarquías, flujos, tiempo, calendario…).
+Beeswarm ✔ → Pastel ✔ → jerarquías ✔ (Treemap, Sunburst, Circle packing, dendrogramas, Voronoi) → resto (jerarquías, flujos, tiempo, calendario…).
 
 ## Hecho
 
@@ -287,6 +287,24 @@ Ejemplo: localidad × aves/plantas/herpetos. Cambios (`rawgraphs-charts/src/piec
 - App (`ui/Inspector.js`): una sección cuyas opciones están todas ocultas por depender de un interruptor (p. ej. «Donut thickness» sin
   «Draw as donuts») ya no deja el encabezado «Options of this chart» vacío (`has()` mira las opciones activadas).
 Pendiente menor: título de la leyenda «Arcs colors» y «Area» fijos (sin traducir).
+
+### Jerarquías: Treemap, Sunburst, Circle packing, dendrograma lineal y circular, Treemap Voronoi ✔
+Las seis salían sin ningún nombre cuando no hay variable «Label» (los ejemplos no la traen), con negro sobre rellenos oscuros y con
+etiquetas amontonadas. Cambios (`rawgraphs-charts/src/<gráfico>`):
+- Nombres de las hojas: sin variable Label, cada hoja se nombra con su último nivel de la jerarquía. Nueva opción («Name the
+  rectangles / circles / cells / leaves by their last level», en Texto → Etiquetas del gráfico) que se oculta si ya hay Label
+  (`NEEDS_ABSENT` en `inspectorCategories.js`: opción que solo vale cuando falta una variable).
+- Contraste: el texto sobre cada rectángulo/círculo/celda/arco (`ig-onfill`, `data-seg`) pasa a blanco u oscuro según el relleno final
+  (`contrastOnFill`, ahora también para `circle`, `polygon` y los `tspan`).
+- Sunburst y Circle packing: «Auto hide labels» activado por defecto (en Sunburst la prioridad usaba `d.size`, que no existe: ahora
+  `d.value`). Voronoi: opción «Auto hide labels» nueva (activada).
+- Voronoi: forma por defecto un polígono de 60 lados (círculo) en vez de un triángulo; las etiquetas se centran con su propia altura
+  (usaban la del primer texto) y se importó `dateFormats` (faltaba y rompía con etiquetas de fecha).
+- Treemap: se oculta la etiqueta «Root» sin nombre, y el contorno de etiquetas solo afecta a este gráfico (usaba `d3.selectAll` global).
+- Dendrogramas: la fuente de las etiquetas de las hojas era la del navegador (serif grande) cuando no hay Label; el lineal reserva a
+  la derecha el ancho del nombre más largo y el circular reserva hasta el 45 % del radio para los nombres.
+Pendiente menor: el circular sigue superponiendo los nombres de los niveles interiores cerca del centro; la variable se llama «X Axis»
+en el panel izquierdo del beeswarm (anterior). Dendrogramas: las etiquetas de jerarquía no se recortan.
 
 ### Violín (`rawgraphs.violinplot`) ✔
 Antes: títulos de eje en negro y negrita dentro del gráfico («weather» pisaba el eje); las puntas de los violines salían

@@ -1,12 +1,20 @@
 import * as d3 from 'd3'
 import * as d3VoronoiTreemap from 'd3-voronoi-treemap'
-import { legend } from '@rawgraphs/rawgraphs-core'
+import { legend, dateFormats, labelsOcclusion } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 
 /*
 Credits:
 Inspired by https://observablehq.com/@d3/treemap
 */
+
+// text colour that reads on a fill: dark on light colours, white on dark ones
+function readableOn(color) {
+  const c = d3.rgb(color)
+  if (Number.isNaN(c.r)) return '#1b1f27'
+  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255
+  return lum > 0.6 ? '#1b1f27' : '#ffffff'
+}
 
 export function render(
   svgNode,
@@ -40,6 +48,8 @@ export function render(
     isRegular,
     // labels
     showLabelsOutline,
+    showLeafNames,
+    autoHideLabels,
     //showHierarchyLabels,
     labelStyles,
   } = visualOptions
@@ -159,24 +169,32 @@ export function render(
     // d.polygon is the computed Voronoï cell encoding the relative weight of underlying original data
     .attr('d', (d) => d3.line()(d.polygon) + 'z')
     .attr('fill', (d) => (d.height > 0 ? 'none' : colorScale(d.data[1].color)))
+    .attr('data-seg', (d, i) => 'vt' + i)
     .attr('stroke', background)
     .attr('stroke-width', (d) => (d.height + 1) * padding)
     .attr('id', (d) => d.data[0])
 
+  // without a Label variable, each cell is named by its last level
+  const hasLabel = !!(mapping.label && mapping.label.value && mapping.label.value.length)
+
   // draw labels
+  allNodes.forEach((d, i) => (d.segId = 'vt' + i))
   let labels = svg
     .append('g')
     .attr('id', 'labels')
     .selectAll('text')
-    .data(allNodes.filter((d) => d.height === 0))
+    .data(allNodes.filter((d) => d.height === 0 && (hasLabel || showLeafNames)))
     .enter()
     .append('text')
+    .attr('class', 'ig-label ig-onfill') // ig-onfill: the text colour follows the cell's fill
+    .attr('data-seg', (d) => d.segId)
     .attr('text-anchor', 'middle')
     .attr('dominant-baseline', 'text-before-edge')
 
   labels
     .selectAll('tspan')
     .data((d, i, a) => {
+      if (!hasLabel) return [d.data[0]]
       return Array.isArray(d.data[1].label)
         ? d.data[1].label
         : [d.data[1].label]
@@ -185,7 +203,7 @@ export function render(
     .attr('x', 3)
     .attr('y', (d, i) => i * 1.1 + 0.2 + 'em')
     .text((d, i) => {
-      if (d && mapping.label.dataType[i].type === 'date') {
+      if (d && hasLabel && mapping.label.dataType[i].type === 'date') {
         return d3.timeFormat(dateFormats[mapping.label.dataType[i].dateFormat])(
           d
         )
@@ -193,12 +211,18 @@ export function render(
         return d
       }
     })
-    .styles((d, i) => styles[labelStyles[i]])
+    .styles((d, i) => styles[labelStyles[i]] || styles.labelPrimary)
+
+  // the name takes the colour that reads on its cell
+  labels.each(function (d) {
+    const ink = readableOn(colorScale(d.data[1].color))
+    d3.select(this).style('fill', ink).selectAll('tspan').style('fill', ink)
+  })
 
   // align labels to the center of polygon
   labels.call((sel) => {
-    return sel.attr('transform', (d) => {
-      const height = sel.node().getBBox().height
+    return sel.attr('transform', function (d) {
+      const height = this.getBBox().height
       return (
         'translate(' +
         d.polygon.site.x +
@@ -212,6 +236,10 @@ export function render(
   if (showLabelsOutline) {
     // NOTE: Adobe Illustrator does not support paint-order attr
     labels.styles(styles.labelOutline)
+  }
+
+  if (autoHideLabels) {
+    labelsOcclusion(labels, (d) => d.value)
   }
 
   if (showLegend) {

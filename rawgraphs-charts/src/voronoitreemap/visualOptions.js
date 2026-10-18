@@ -75,7 +75,7 @@ export const visualOptions = {
   edges: {
     type: 'number',
     label: 'Polygon edges',
-    default: 3,
+    default: 60,
     min: 3,
     group: 'chart',
     disabled: {
@@ -134,6 +134,20 @@ export const visualOptions = {
     type: 'boolean',
     label: 'Show outline',
     default: false,
+    group: 'labels',
+  },
+
+  showLeafNames: {
+    type: 'boolean',
+    label: 'Name the cells by their last level',
+    default: true,
+    group: 'labels',
+  },
+
+  autoHideLabels: {
+    type: 'boolean',
+    label: 'Auto hide labels',
+    default: true,
     group: 'labels',
   },
 

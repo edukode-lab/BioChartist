@@ -436,7 +436,8 @@ function paintOf(node, prop) {
 // part's final fill: white on a dark one, dark on a light or translucent one.
 function contrastOnFill(svg, background) {
   svg.querySelectorAll('text.ig-onfill').forEach((t) => {
-    const rect = svg.querySelector(`rect[data-seg="${t.getAttribute('data-seg')}"], path[data-seg="${t.getAttribute('data-seg')}"]`)
+    const seg = t.getAttribute('data-seg')
+    const rect = svg.querySelector(`rect[data-seg="${seg}"], path[data-seg="${seg}"], circle[data-seg="${seg}"], polygon[data-seg="${seg}"]`)
     const fill = rect && paintOf(rect, 'fill')
     const c = fill && !fill.startsWith('url') ? d3color(fill) : null
     if (!c) return
@@ -445,7 +446,9 @@ function contrastOnFill(svg, background) {
     const back = d3color(background) || d3color('#ffffff')
     const mix = (x, y) => x * a + y * (1 - a)
     const lum = (0.299 * mix(c.r, back.r) + 0.587 * mix(c.g, back.g) + 0.114 * mix(c.b, back.b)) / 255
-    t.style.fill = lum > 0.6 ? '#1b1f27' : '#ffffff'
+    const ink = lum > 0.6 ? '#1b1f27' : '#ffffff'
+    t.style.fill = ink
+    t.querySelectorAll('tspan').forEach((ts) => (ts.style.fill = ink))
   })
 }
 

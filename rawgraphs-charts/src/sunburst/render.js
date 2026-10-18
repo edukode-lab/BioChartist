@@ -7,6 +7,14 @@ Credits:
 Inspired by https://observablehq.com/@d3/sunburst
 */
 
+// text colour that reads on a fill: dark on light colours, white on dark ones
+function readableOn(color) {
+  const c = d3.rgb(color)
+  if (Number.isNaN(c.r)) return '#1b1f27'
+  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255
+  return lum > 0.6 ? '#1b1f27' : '#ffffff'
+}
+
 export function render(
   svgNode,
   data,
@@ -73,6 +81,15 @@ export function render(
       .size([2 * Math.PI, radius])(hierarchy)
 
   const root = partition(nest)
+  root.descendants().forEach((d, i) => (d.segId = 'sb' + i))
+  // the colour of an arc: its own, or the one all its leaves share (grey when they differ)
+  const fillOf = (d) => {
+    if ('children' in d) {
+      const childrenColors = [...new Set(d.leaves().map((l) => l.data[1].color))]
+      return childrenColors.length == 1 ? colorScale(childrenColors[0]) : '#cccccc'
+    }
+    return colorScale(d.data[1].color)
+  }
 
   const arc = d3
     .arc()
@@ -102,20 +119,8 @@ export function render(
     .selectAll('path')
     .data(root.descendants().filter((d) => d.depth))
     .join('path')
-    .attr('fill', function (d) {
-      if ('children' in d) {
-        // if not leaf, check if leaves has the same value
-        const childrenColors = [
-          ...new Set(d.leaves().map((l) => l.data[1].color)),
-        ]
-        return childrenColors.length == 1
-          ? colorScale(childrenColors[0])
-          : '#cccccc'
-      } else {
-        // otherwise, if it's a leaf use its own color
-        return colorScale(d.data[1].color)
-      }
-    })
+    .attr('fill', fillOf)
+    .attr('data-seg', (d) => d.segId)
     .attr('display', (d) => (d.data[0] != '' ? '' : 'none'))
     .attr('d', arc)
     .append('title')
@@ -129,6 +134,8 @@ export function render(
     .selectAll('text')
     .data(root.descendants())
     .join('text')
+    .attr('class', 'ig-label ig-onfill') // ig-onfill: the text colour follows the arc's fill
+    .attr('data-seg', (d) => d.segId)
     .filter((d) => (showHierarchyLabels ? true : !d.children)) // if showHierarchyLabels is false, hide non-leaf nodes
     .filter((d) => d.data[0] != '')
     .attr('transform', function (d) {
@@ -166,13 +173,19 @@ export function render(
       d.hierarchy ? styles[labelHierarchyStyle] : styles[labelStyles[i]]
     )
 
+  // the name takes the colour that reads on its arc
+  textGroups.each(function (d) {
+    const ink = readableOn(fillOf(d))
+    d3.select(this).style('fill', ink).selectAll('tspan').style('fill', ink)
+  })
+
   if (showLabelsOutline) {
     // NOTE: Adobe Illustrator does not support paint-order attr
     textGroups.selectAll('text').styles(styles.labelOutline)
   }
 
   if (autoHideLabels) {
-    labelsOcclusion(textGroups, (d) => d.size)
+    labelsOcclusion(textGroups, (d) => d.value)
   }
 
   if (showLegend) {
