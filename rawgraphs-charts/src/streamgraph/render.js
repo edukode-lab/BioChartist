@@ -2,12 +2,31 @@ import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
-import { createXAxis, createYAxis } from '../charts-utils'
+import { createXAxis, createYAxis, hideOverlappingLabels } from '../charts-utils'
 
 /*
 Credits:
 Inspired by https://observablehq.com/@d3/streamgraph
 */
+
+// width of a text in the label font, to keep the names of the streams inside the figure
+function textWidth(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '10px Arial, sans-serif'
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * 5.5
+  }
+}
+
+// text colour that reads on a fill: dark on light colours, white on dark ones
+function readableOn(color) {
+  const c = d3.rgb(color)
+  if (Number.isNaN(c.r)) return '#1b1f27'
+  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255
+  return lum > 0.6 ? '#1b1f27' : '#ffffff'
+}
 
 export function render(
   svgNode,
@@ -53,6 +72,7 @@ export function render(
     showLabels,
     labelsType,
     showLabelsOutline,
+    autoHideLabels,
   } = visualOptions
 
   const margin = {
@@ -131,6 +151,12 @@ export function render(
     .attr('fill', background)
     .attr('id', 'background')
 
+  // The titles used to sit over the streams. The plot gives them the room the margins do not have:
+  // the title of the values above the axis, the title of the x axis below the ticks.
+  const extraTop = Math.max(0, (mapping['size'].value ? 18 : 0) + (showSeriesLabels && mapping.series.value ? 14 : 0) - margin.top)
+  const extraBottom = Math.max(0, 15 + (mapping.x.value ? 16 : 0) - margin.bottom)
+  const extraRight = Math.max(0, 14 - margin.right) // the last tick label
+
   // set up grid
   const gridding = d3Gridding
     .gridding()
@@ -166,7 +192,7 @@ export function render(
 
   xScale
     .domain(xDomain)
-    .range([0, griddingData[0].width - margin.right - margin.left])
+    .range([0, griddingData[0].width - margin.right - margin.left - extraRight])
 
   // add grid
   // the frame around each panel only separates panels: a single one needs none
@@ -195,13 +221,14 @@ export function render(
     const selection = d3
       .select(this)
       .append('g')
-      .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+      .attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')')
 
     // compute each serie width and height
-    const serieWidth = d.width - margin.right - margin.left
-    const serieHeight = d.height - margin.top - margin.bottom
+    const serieWidth = d.width - margin.right - margin.left - extraRight
+    const serieHeight = d.height - margin.top - margin.bottom - extraTop - extraBottom
 
     const stackedData = d.data[1]
+    stackedData.forEach((e, i) => (e.segId = `st${serieIndex}-${i}`))
 
     let localDomain = [
       d3.min(stackedData, (d) => d3.min(d, (d) => d[0])),
@@ -219,6 +246,7 @@ export function render(
       .selectAll('path')
       .data(stackedData)
       .join('path')
+      .attr('data-seg', (e) => e.segId)
       .attr('fill', ({ key }) => {
         return colorScale(key)
       })
@@ -247,8 +275,10 @@ export function render(
           xTicksAuto,
           xTicksAmount,
           xTicksOuter,
-          label: null,
-          showLabel: false,
+          label: mapping.x.value,
+          labelOffset: 15 + 12,
+          showLabel: serieIndex == 0 || repeatAxesLabels,
+          axisLabelStyles: styles.axisLabel,
           tickSizeOuter: 0,
         })
       )
@@ -283,18 +313,9 @@ export function render(
     selection
       .append('text')
       .styles(styles.axisLabel)
-      .attr('y', serieHeight - 4)
-      .attr('x', serieWidth)
-      .attr('text-anchor', 'end')
-      .attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none')
-      .text(mapping.x.value)
-
-    selection
-      .append('text')
-      .styles(styles.axisLabel)
-      .attr('x', 4)
+      .attr('x', 0)
+      .attr('y', -6)
       .attr('text-anchor', 'start')
-      .attr('dominant-baseline', 'hanging')
       .attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none')
       .text(mapping['size'].value)
 
@@ -317,14 +338,17 @@ export function render(
               .y((d) => sizeScale((d[0] + d[1]) / 2))
           )
 
-        selection
+        const labels = selection
           .append('g')
           .attr('id', 'labels')
           .selectAll('text')
           .data(stackedData.filter((d) => d3.sum(d, (e) => e[1] - e[0]) > 0))
           .join('text')
           .attr('dy', '0.5ex')
-          .attr('class', 'label')
+          .attr('class', 'label ig-label ig-onfill')
+          .attr('data-seg', (d) => d.segId)
+          .attr('data-priority', (d) => d3.max(d, (e) => e[1] - e[0]))
+          .style('fill', (d) => readableOn(colorScale(d.key)))
           .append('textPath')
           .attr('xlink:xlink:href', (d, i) => '#path-' + serieIndex + '-' + i)
           .attr('startOffset', (d) => {
@@ -341,9 +365,13 @@ export function render(
           )
           .text((d) => d.key)
           .styles(styles.labelPrimary)
+          .style('fill', (d) => readableOn(colorScale(d.key)))
 
         if (showLabelsOutline) {
-          labels.styles(styles.labelOutline)
+          labels
+            .styles(styles.labelOutline)
+            // the outline is the opposite of the name's colour, so a white name does not melt into it
+            .style('stroke', (d) => (readableOn(colorScale(d.key)) === '#ffffff' ? '#1b1f27' : '#ffffff'))
         }
       }
       // if it is on point, find the maximum point
@@ -354,6 +382,9 @@ export function render(
           .selectAll('text')
           .data(stackedData.filter((d) => d3.sum(d, (e) => e[1] - e[0]) > 0))
           .join('text')
+          .attr('class', 'ig-label ig-onfill')
+          .attr('data-seg', (d) => d.segId)
+          .attr('data-priority', (d) => d3.max(d, (e) => e[1] - e[0]))
           .attr('x', (d) => {
             // find max value index
             const maxIndex = d3.maxIndex(d, (e) => e[1] - e[0])
@@ -362,23 +393,38 @@ export function render(
             return xScale(d.maxElement.data[0])
           })
           .attr('y', (d) => sizeScale((d.maxElement[0] + d.maxElement[1]) / 2))
-          .attr('text-anchor', (d) =>
-            xScale(d.maxElement.data[0]) > serieWidth - 10
-              ? 'end'
-              : xScale(d.maxElement.data[0]) < 10
-              ? 'start'
-              : 'middle'
-          )
+          .attr('text-anchor', (d) => {
+            // a name at either end of the plot stays inside the figure
+            const x = xScale(d.maxElement.data[0])
+            const half = textWidth(d.key) / 2
+            if (x + half > serieWidth + margin.right + extraRight) return 'end'
+            if (x - half < -margin.left) return 'start'
+            return 'middle'
+          })
           .attr('alignment-baseline', 'middle')
           .text((d) => d.key)
           .styles(styles.labelPrimary)
+          .style('fill', (d) => readableOn(colorScale(d.key)))
 
         if (showLabelsOutline) {
-          labels.styles(styles.labelOutline)
+          labels
+            .styles(styles.labelOutline)
+            // the outline is the opposite of the name's colour, so a white name does not melt into it
+            .style('stroke', (d) => (readableOn(colorScale(d.key)) === '#ffffff' ? '#1b1f27' : '#ffffff'))
         }
       }
     }
   })
+
+  // names that would be written over each other: the thickest streams keep theirs
+  if (showLabels && autoHideLabels) {
+    hideOverlappingLabels(
+      svgNode.querySelectorAll('#labels text'),
+      (node) => +node.getAttribute('data-priority'),
+      2,
+      svgNode.querySelectorAll('.tick text')
+    )
+  }
 
   // add legend
   if (showLegend) {

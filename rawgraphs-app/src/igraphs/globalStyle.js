@@ -448,7 +448,7 @@ function contrastOnFill(svg, background) {
     const lum = (0.299 * mix(c.r, back.r) + 0.587 * mix(c.g, back.g) + 0.114 * mix(c.b, back.b)) / 255
     const ink = lum > 0.6 ? '#1b1f27' : '#ffffff'
     t.style.fill = ink
-    t.querySelectorAll('tspan').forEach((ts) => (ts.style.fill = ink))
+    t.querySelectorAll('tspan, textPath').forEach((ts) => (ts.style.fill = ink))
   })
 }
 

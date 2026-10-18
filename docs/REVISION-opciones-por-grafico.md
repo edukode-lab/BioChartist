@@ -34,7 +34,7 @@ se oculta (o se atenúa si depende de otro interruptor), no se deja visible. Dum
 ## Orden previsto
 
 Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas ✔ → multiconjunto (Grouped bars) ✔ →
-Beeswarm ✔ → Pastel ✔ → jerarquías ✔ (Treemap, Sunburst, Circle packing, dendrogramas, Voronoi) → flujos ✔ (Sankey, Aluvial, Chord, Arc) → resto (jerarquías, flujos, tiempo, calendario…).
+Beeswarm ✔ → Pastel ✔ → jerarquías ✔ (Treemap, Sunburst, Circle packing, dendrogramas, Voronoi) → flujos ✔ (Sankey, Aluvial, Chord, Arc) → tiempo ✔ (Bump, Streamgraph, Horizon, Gantt; no hay gráfico de calendario) → resto (jerarquías, flujos, tiempo, calendario…).
 
 ## Hecho
 
@@ -323,6 +323,21 @@ valores con ruido de coma flotante («95.42000000000002», «13.578873000000002�
   sin color); la ordenación «Size» no hacía nada (el código esperaba «Total value») y ahora ordena por valor total; faltaba el
   parámetro `styles` en `render`.
 Pendiente menor: sin leyenda en Sankey/Aluvial/Chord (los nombres hacen su papel); el orden por «Links count» es ascendente.
+
+### Tiempo: Bump, Streamgraph, Horizon, Gantt ✔
+No hay gráfico de calendario en esta versión. Cambios (`rawgraphs-charts/src/<gráfico>`):
+- Bump y Streamgraph: los títulos de eje caían sobre las corrientes (el del eje X abajo a la derecha, el de valores arriba a la izquierda): el X
+  va centrado bajo las marcas y el de valores sobre el trazado, con el hueco que falta del margen (`createXAxis` con `labelOffset`).
+- Nombres de las corrientes: «Auto hide labels» nuevo (activado; `hideOverlappingLabels`, gana la corriente más gruesa y las marcas del
+  eje no se tapan), alineación hacia dentro cuando se saldrían del lienzo («Sub-Saharan Afric…»), texto blanco u oscuro según el relleno
+  final (`ig-onfill`; `contrastOnFill` ahora también en `textPath`) y contorno del color opuesto al del texto (con «Show outline» y
+  texto blanco salían manchas blancas). «Sobre la línea» con contorno fallaba (`labels` sin definir).
+- Bump y Stream: «Total value (descending/ascending)» tenían el valor cambiado (la etiqueta decía lo contrario de lo que hacía); se
+  corrigen los valores sin cambiar el comportamiento por defecto.
+- Horizon y Gantt: los nombres de los grupos se cortaban por la izquierda («ns», «he minister»): el trazado cede el hueco que falta
+  del margen izquierdo; el título del eje X va bajo las marcas en lugar de sobre el eje.
+Pendiente menor: el Gantt no tiene nombres por barra (no hay variable de etiqueta); Horizon no tiene leyenda de positivo/negativo;
+en Bump con el tema «Moderno suave» un nombre a la derecha puede rebasar el borde.
 
 ### Violín (`rawgraphs.violinplot`) ✔
 Antes: títulos de eje en negro y negrita dentro del gráfico («weather» pisaba el eje); las puntas de los violines salían

@@ -3,6 +3,17 @@ import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import { createXAxis, createYAxis } from '../charts-utils'
 
+// width of a text in the axis font, to leave room for the names of the groups
+function textWidth(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '10px Arial, sans-serif'
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * 5.5
+  }
+}
+
 export function render(
   node,
   data,
@@ -53,8 +64,13 @@ export function render(
   // nest data
   let nestedData = d3.groups(data, (d) => d.group)
 
-  const chartWidth = width - margin.left - margin.right
-  const chartHeight = height - margin.top - margin.bottom
+  // the names of the groups stand on the left and the title of the x axis goes below the ticks:
+  // the plot gives them the room the margins do not have
+  const widestName = d3.max(nestedData, (d) => textWidth(d[0])) || 0
+  const extraLeft = Math.max(0, widestName + 14 - margin.left)
+  const extraBottom = Math.max(0, 15 + (mapping.x.value ? 16 : 0) - margin.bottom)
+  const chartWidth = width - margin.left - extraLeft - margin.right
+  const chartHeight = height - margin.top - margin.bottom - extraBottom
 
   const groupsDomain = nestedData.map((d) => d[0])
 
@@ -116,7 +132,7 @@ export function render(
     .append('g')
     .attr(
       'transform',
-      (d) => 'translate(' + margin.left + ',' + margin.top + ')'
+      (d) => 'translate(' + (margin.left + extraLeft) + ',' + margin.top + ')'
     )
 
   let horizons = viz
@@ -196,6 +212,7 @@ export function render(
     xTicksAmount,
     xTicksOuter,
     label: mapping['x'].value,
+    labelOffset: 15 + 12,
     showLabel: true,
     axisLabelStyles: styles.axisLabel,
     tickSizeOuter: 0,

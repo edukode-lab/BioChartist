@@ -867,7 +867,7 @@ const mapData$u = function (data, mapping, dataTypes, dimensions) {
 const formatValue$4 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // width of a text in the axis font, to know before drawing whether labels collide
-function textWidth$6(text) {
+function textWidth$a(text) {
   try {
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = '10px Arial, sans-serif';
@@ -985,7 +985,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     // make a local selection for each serie
     // horizontal bars: the names of the bars sit on the left; the plot gives them the room
     // the left margin does not have
-    const widest = d3__namespace.max(barsDomain, b => textWidth$6(b)) || 0;
+    const widest = d3__namespace.max(barsDomain, b => textWidth$a(b)) || 0;
     const extraLeft = horizontalBars ? Math.max(0, widest + 14 - margin.left) : 0;
     const selection = d3__namespace.select(this).append('g').attr('transform', 'translate(' + (margin.left + extraLeft) + ',' + margin.top + ')');
 
@@ -1018,7 +1018,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     const seriesDomain = [Math.min(0, seriesMin), Math.max(0, seriesMax)];
 
     // values written at the end of horizontal bars need room on the right
-    const valueRoom = showValues && horizontalBars ? (d3__namespace.max(d.data[1], b => textWidth$6(formatValue$4(b.size))) || 0) + 8 : 0;
+    const valueRoom = showValues && horizontalBars ? (d3__namespace.max(d.data[1], b => textWidth$a(formatValue$4(b.size))) || 0) + 8 : 0;
     const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : seriesDomain).nice().range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0]);
     selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('class', 'ig-bar-mark').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => {
       return horizontalBars ? sizeScale(Math.min(0, d.size)) : barScale(d.bars);
@@ -1293,7 +1293,7 @@ const mapData$t = function (data, mapping, dataTypes, dimensions) {
 const formatValue$3 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // width of a text in the axis font, to know before drawing whether labels collide
-function textWidth$5(text) {
+function textWidth$9(text) {
   try {
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = '10px Arial, sans-serif';
@@ -1405,14 +1405,14 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
   series.each(function (d, serieIndex) {
     // Horizontal bars: the names of the sets sit on the left. Vertical bars: the value labels do.
     // The plot gives them the room the left margin does not have.
-    const widest = d3__namespace.max(setsDomain, b => textWidth$5(b)) || 0;
+    const widest = d3__namespace.max(setsDomain, b => textWidth$9(b)) || 0;
 
     // bars start at zero, or their lengths would not be proportional to the values
     const [localMin, localMax] = d3__namespace.extent(d.data[1], e => e.size);
     const localDomain = [Math.min(0, localMin), Math.max(0, localMax)];
     const niceScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : localDomain).nice();
     const tickFormat = niceScale.tickFormat(10);
-    const tickWidth = d3__namespace.max(niceScale.ticks(10), t => textWidth$5(tickFormat(t))) || 0;
+    const tickWidth = d3__namespace.max(niceScale.ticks(10), t => textWidth$9(tickFormat(t))) || 0;
     const extraLeft = Math.max(0, (horizontal ? widest : tickWidth) + 14 - margin.left);
 
     // make a local selection for each serie
@@ -1438,7 +1438,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     );
 
     // values written at the end of horizontal bars need room on the right
-    const valueRoom = showValues && horizontal ? (d3__namespace.max(d.data[1], b => textWidth$5(formatValue$3(b.size))) || 0) + 8 : 0;
+    const valueRoom = showValues && horizontal ? (d3__namespace.max(d.data[1], b => textWidth$9(formatValue$3(b.size))) || 0) + 8 : 0;
     const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : localDomain).nice().range(horizontal ? [0, serieWidth - valueRoom] : [serieHeight, 0]);
 
     // check if padding is too high and leave no space for bars
@@ -1452,7 +1452,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     // the value at the free end of each bar (past the end for negative values); a vertical bar
     // narrower than its number has none
     if (showValues) {
-      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d.data[1].filter(b => horizontal || barScale.bandwidth() >= textWidth$5(formatValue$3(b.size)) + 2)).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontal ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontal ? setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontal ? '0.35em' : null).attr('text-anchor', horizontal ? b => b.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$3(b.size));
+      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d.data[1].filter(b => horizontal || barScale.bandwidth() >= textWidth$9(formatValue$3(b.size)) + 2)).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontal ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontal ? setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontal ? '0.35em' : null).attr('text-anchor', horizontal ? b => b.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$3(b.size));
     }
     if (horizontal) {
       selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + serieHeight + ')').call(d3__namespace.axisBottom(sizeScale).ticks(Math.max(2, Math.floor(serieWidth / (tickWidth + 24)))));
@@ -1717,7 +1717,7 @@ const mapData$s = function (data, mapping, dataTypes, dimensions) {
 const formatValue$2 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // text colour that reads on a fill: dark on light colours, white on dark ones
-function readableOn$5(color) {
+function readableOn$7(color) {
   const c = d3__namespace.rgb(color);
   if (Number.isNaN(c.r)) return '#1b1f27';
   const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
@@ -1725,7 +1725,7 @@ function readableOn$5(color) {
 }
 
 // width of a text in the axis font, to know before drawing whether labels collide
-function textWidth$4(text) {
+function textWidth$8(text) {
   try {
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = '10px Arial, sans-serif';
@@ -1847,12 +1847,12 @@ function render$s(svgNode, data, visualOptions, mapping, originalData, styles) {
   series.each(function (d, serieIndex) {
     // Horizontal bars: the names of the stacks sit on the left and the plot gives them the room
     // the left margin does not have
-    const widest = d3__namespace.max(stacksDomain, b => textWidth$4(b)) || 0;
+    const widest = d3__namespace.max(stacksDomain, b => textWidth$8(b)) || 0;
     // The value domain of this panel: vertical bars need the room for their longest tick label
     const localDomain = showPercent ? [0, 100] : [0, d3__namespace.max(d3__namespace.rollups(d.data[1], v => d3__namespace.sum(v, d => d.size), d => d.stacks).map(d => d[1]))];
     const niceScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : localDomain).nice();
     const tickFormat = niceScale.tickFormat(10);
-    const tickWidth = d3__namespace.max(niceScale.ticks(10), t => textWidth$4(showPercent ? t + '%' : tickFormat(t))) || 0;
+    const tickWidth = d3__namespace.max(niceScale.ticks(10), t => textWidth$8(showPercent ? t + '%' : tickFormat(t))) || 0;
     const extraLeft = horizontal ? Math.max(0, widest + 14 - margin.left) : Math.max(0, tickWidth + 14 - margin.left);
 
     // make a local selection for each serie
@@ -1922,12 +1922,12 @@ function render$s(svgNode, data, visualOptions, mapping, originalData, styles) {
         const value = e[1] - e[0];
         if (!(value > 0)) return;
         const label = showPercent ? d3__namespace.format('.1~f')(value) + '%' : formatValue$2(value);
-        const textLength = textWidth$4(label);
+        const textLength = textWidth$8(label);
         const along = Math.abs(hi(e) - lo(e)); // size of the part along the value axis
         const across = stacksScale.bandwidth();
         const fits = horizontal ? along >= textLength + 6 && across >= 12 : along >= 12 && across >= textLength + 4;
         if (!fits) return;
-        texts.append('text').attr('class', 'ig-label ig-onfill').attr('data-seg', d3__namespace.select(this).attr('data-seg')).attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', readableOn$5(colorScale(e.key))).attr('x', horizontal ? (lo(e) + hi(e)) / 2 : stacksScale(e.data[0]) + across / 2).attr('y', horizontal ? stacksScale(e.data[0]) + across / 2 : (lo(e) + hi(e)) / 2).attr('dy', '0.35em').attr('text-anchor', 'middle').text(label);
+        texts.append('text').attr('class', 'ig-label ig-onfill').attr('data-seg', d3__namespace.select(this).attr('data-seg')).attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', readableOn$7(colorScale(e.key))).attr('x', horizontal ? (lo(e) + hi(e)) / 2 : stacksScale(e.data[0]) + across / 2).attr('y', horizontal ? stacksScale(e.data[0]) + across / 2 : (lo(e) + hi(e)) / 2).attr('dy', '0.35em').attr('text-anchor', 'middle').text(label);
       });
     }
     const valueAxis = axis => showPercent ? axis.tickFormat(v => v + '%') : axis;
@@ -2306,7 +2306,7 @@ const createYAxis = ({
 };
 
 // width of a text in the axis font, to know before drawing whether labels collide
-function textWidth$3(text) {
+function textWidth$7(text) {
   try {
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = '10px Arial, sans-serif';
@@ -2393,12 +2393,12 @@ function render$r(svgNode, data, visualOptions, mapping, originalData, styles) {
 
   // The room the texts need outside the plot: the names of the groups and the tick labels of
   // the value axis, and the titles of both axes. The plot gives them what the margins lack.
-  const widest = d3__namespace.max(grouped, g => textWidth$3(g[0])) || 0;
+  const widest = d3__namespace.max(grouped, g => textWidth$7(g[0])) || 0;
   const groupTitle = mapping.series.value;
   const valueTitle = mapping.xValue.value;
   const probe = newValueScale([0, 100]);
   const tickFormat = probe.tickFormat(10);
-  const tickWidth = d3__namespace.max(probe.ticks(10), t => textWidth$3(tickFormat(t))) || 0;
+  const tickWidth = d3__namespace.max(probe.ticks(10), t => textWidth$7(tickFormat(t))) || 0;
   const extraLeft = Math.max(0, (vertical ? tickWidth : widest) + 14 - margin.left);
   const baseWidth = width - margin.left - margin.right - extraLeft;
   const turnLabels = vertical && widest + 6 > baseWidth / Math.max(1, grouped.length);
@@ -3821,6 +3821,24 @@ const mapData$o = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
+// width of a text in the label font, to keep the names of the streams inside the figure
+function textWidth$6(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '10px Arial, sans-serif';
+    return ctx.measureText(String(text)).width;
+  } catch (e) {
+    return String(text).length * 5.5;
+  }
+}
+
+// text colour that reads on a fill: dark on light colours, white on dark ones
+function readableOn$6(color) {
+  const c = d3__namespace.rgb(color);
+  if (Number.isNaN(c.r)) return '#1b1f27';
+  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
+  return lum > 0.6 ? '#1b1f27' : '#ffffff';
+}
 function render$o(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
     // artboard options
@@ -3859,7 +3877,8 @@ function render$o(svgNode, data, visualOptions, mapping, originalData, styles) {
     // labels
     showLabels,
     labelsType,
-    showLabelsOutline
+    showLabelsOutline,
+    autoHideLabels
   } = visualOptions;
   const margin = {
     top: marginTop,
@@ -3950,6 +3969,12 @@ function render$o(svgNode, data, visualOptions, mapping, originalData, styles) {
   // add background
   d3__namespace.select(svgNode).append('rect').attr('width', showLegend ? width + legendWidth : width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
 
+  // The titles used to sit over the streams. The plot gives them the room the margins do not have:
+  // the title of the values above the axis, the title of the x axis below the ticks.
+  const extraTop = Math.max(0, (mapping['size'].value ? 18 : 0) + (showSeriesLabels && mapping.series.value ? 14 : 0) - margin.top);
+  const extraBottom = Math.max(0, 15 + (mapping.x.value ? 16 : 0) - margin.bottom);
+  const extraRight = Math.max(0, 14 - margin.right); // the last tick label
+
   // set up grid
   const gridding = d3Gridding__namespace.gridding().size([width, height]).mode('grid').padding(0) // no padding, margins will be applied inside
   .cols(columnsNumber);
@@ -3964,7 +3989,7 @@ function render$o(svgNode, data, visualOptions, mapping, originalData, styles) {
   // x scale
   const xDomain = d3__namespace.extent(data, e => e.x);
   const xScale = mapping.x.dataType.type === 'date' ? d3__namespace.scaleTime() : d3__namespace.scaleLinear();
-  xScale.domain(xDomain).range([0, griddingData[0].width - margin.right - margin.left]);
+  xScale.domain(xDomain).range([0, griddingData[0].width - margin.right - margin.left - extraRight]);
 
   // add grid
   // the frame around each panel only separates panels: a single one needs none
@@ -3978,12 +4003,13 @@ function render$o(svgNode, data, visualOptions, mapping, originalData, styles) {
 
   series.each(function (d, serieIndex) {
     // make a local selection for each serie
-    const selection = d3__namespace.select(this).append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')');
+    const selection = d3__namespace.select(this).append('g').attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')');
 
     // compute each serie width and height
-    const serieWidth = d.width - margin.right - margin.left;
-    const serieHeight = d.height - margin.top - margin.bottom;
+    const serieWidth = d.width - margin.right - margin.left - extraRight;
+    const serieHeight = d.height - margin.top - margin.bottom - extraTop - extraBottom;
     const stackedData = d.data[1];
+    stackedData.forEach((e, i) => e.segId = `st${serieIndex}-${i}`);
 
     //add padding to data
     stackedData[0].map((row, rowIndex) => {
@@ -4005,7 +4031,7 @@ function render$o(svgNode, data, visualOptions, mapping, originalData, styles) {
     });
     let localDomain = [d3__namespace.min(stackedData, d => d3__namespace.min(d, d => d[0])), d3__namespace.max(stackedData, d => d3__namespace.max(d, d => d[1]))];
     const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? globalDomain : localDomain).nice().range([serieHeight, 0]);
-    selection.append('g').selectAll('path').data(stackedData).join('path').attr('fill', ({
+    selection.append('g').selectAll('path').data(stackedData).join('path').attr('data-seg', e => e.segId).attr('fill', ({
       key
     }) => {
       return colorScale(key);
@@ -4021,8 +4047,10 @@ function render$o(svgNode, data, visualOptions, mapping, originalData, styles) {
       xTicksAuto,
       xTicksAmount,
       xTicksOuter,
-      label: null,
-      showLabel: false,
+      label: mapping.x.value,
+      labelOffset: 15 + 12,
+      showLabel: serieIndex == 0 || repeatAxesLabels,
+      axisLabelStyles: styles.axisLabel,
       tickSizeOuter: 0
     }));
     if (showYAxis) {
@@ -4041,40 +4069,55 @@ function render$o(svgNode, data, visualOptions, mapping, originalData, styles) {
     }
 
     // add the axes titles
-    selection.append('text').styles(styles.axisLabel).attr('y', serieHeight - 4).attr('x', serieWidth).attr('text-anchor', 'end').attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none').text(mapping.x.value);
-    selection.append('text').styles(styles.axisLabel).attr('x', 4).attr('text-anchor', 'start').attr('dominant-baseline', 'hanging').attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none').text(mapping['size'].value);
+    selection.append('text').styles(styles.axisLabel).attr('x', 0).attr('y', -6).attr('text-anchor', 'start').attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none').text(mapping['size'].value);
     if (showLabels) {
       // if is on path, add paths to defs and then add texts
       if (labelsType == 'On path') {
         let defs = d3__namespace.select(svgNode).append('defs');
         defs.selectAll('path').data(stackedData.filter(d => d3__namespace.sum(d, e => e[1] - e[0]) > 0)).join('path').attr('id', (d, i) => 'path-' + serieIndex + '-' + i).attr('d', d3__namespace.line().curve(d3__namespace[interpolation]).x(d => xScale(d.data[0])).y(d => sizeScale((d[0] + d[1]) / 2) - d.padding));
-        selection.append('g').attr('id', 'labels').selectAll('text').data(stackedData.filter(d => d3__namespace.sum(d, e => e[1] - e[0]) > 0)).join('text').attr('dy', '0.5ex').attr('class', 'label').append('textPath').attr('xlink:xlink:href', (d, i) => '#path-' + serieIndex + '-' + i).attr('startOffset', d => {
+        const labels = selection.append('g').attr('id', 'labels').selectAll('text').data(stackedData.filter(d => d3__namespace.sum(d, e => e[1] - e[0]) > 0)).join('text').attr('dy', '0.5ex').attr('class', 'label ig-label ig-onfill').attr('data-seg', d => d.segId).attr('data-priority', d => d3__namespace.max(d, e => e[1] - e[0])).style('fill', d => readableOn$6(colorScale(d.key))).append('textPath').attr('xlink:xlink:href', (d, i) => '#path-' + serieIndex + '-' + i).attr('startOffset', d => {
           // find max value
           const maxIndex = d3__namespace.maxIndex(d, e => e[1] - e[0]);
           // get x position
           d.offset = Math.round(maxIndex / d.length * 100);
           //clamp offset between 5% and 95%, return it
           return Math.min(95, Math.max(5, d.offset)) + '%';
-        }).attr('alignment-baseline', 'middle').attr('text-anchor', d => d.offset > 90 ? 'end' : d.offset < 10 ? 'start' : 'middle').text(d => d.key).styles(styles.labelPrimary);
+        }).attr('alignment-baseline', 'middle').attr('text-anchor', d => d.offset > 90 ? 'end' : d.offset < 10 ? 'start' : 'middle').text(d => d.key).styles(styles.labelPrimary).style('fill', d => readableOn$6(colorScale(d.key)));
         if (showLabelsOutline) {
-          labels.styles(styles.labelOutline);
+          labels.styles(styles.labelOutline)
+          // the outline is the opposite of the name's colour, so a white name does not melt into it
+          .style('stroke', d => readableOn$6(colorScale(d.key)) === '#ffffff' ? '#1b1f27' : '#ffffff');
         }
       }
       // if it is on point, find the maximum point
       if (labelsType == 'On point') {
-        let labels = selection.append('g').attr('id', 'labels').selectAll('text').data(stackedData.filter(d => d3__namespace.sum(d, e => e[1] - e[0]) > 0)).join('text').attr('x', d => {
+        let labels = selection.append('g').attr('id', 'labels').selectAll('text').data(stackedData.filter(d => d3__namespace.sum(d, e => e[1] - e[0]) > 0)).join('text').attr('class', 'ig-label ig-onfill').attr('data-seg', d => d.segId).attr('data-priority', d => d3__namespace.max(d, e => e[1] - e[0])).attr('x', d => {
           // find max value index
           const maxIndex = d3__namespace.maxIndex(d, e => e[1] - e[0]);
           d.maxElement = d[maxIndex];
           // get x position
           return xScale(d.maxElement.data[0]);
-        }).attr('y', d => sizeScale((d.maxElement[0] + d.maxElement[1]) / 2) - d.maxElement.padding).attr('text-anchor', d => xScale(d.maxElement.data[0]) > serieWidth - 10 ? 'end' : xScale(d.maxElement.data[0]) < 10 ? 'start' : 'middle').attr('alignment-baseline', 'middle').text(d => d.key).styles(styles.labelPrimary);
+        }).attr('y', d => sizeScale((d.maxElement[0] + d.maxElement[1]) / 2) - d.maxElement.padding).attr('text-anchor', d => {
+          // a name at either end of the plot stays inside the figure
+          const x = xScale(d.maxElement.data[0]);
+          const half = textWidth$6(d.key) / 2;
+          if (x + half > serieWidth + margin.right + extraRight) return 'end';
+          if (x - half < -margin.left) return 'start';
+          return 'middle';
+        }).attr('alignment-baseline', 'middle').text(d => d.key).styles(styles.labelPrimary).style('fill', d => readableOn$6(colorScale(d.key)));
         if (showLabelsOutline) {
-          labels.styles(styles.labelOutline);
+          labels.styles(styles.labelOutline)
+          // the outline is the opposite of the name's colour, so a white name does not melt into it
+          .style('stroke', d => readableOn$6(colorScale(d.key)) === '#ffffff' ? '#1b1f27' : '#ffffff');
         }
       }
     }
   });
+
+  // names that would be written over each other: the thickest streams keep theirs
+  if (showLabels && autoHideLabels) {
+    hideOverlappingLabels(svgNode.querySelectorAll('#labels text'), node => +node.getAttribute('data-priority'), 2, svgNode.querySelectorAll('.tick text'));
+  }
 
   // add legend
   if (showLegend) {
@@ -4215,10 +4258,10 @@ const visualOptions$o = {
     group: 'series',
     options: [{
       label: 'Total value (descending)',
-      value: 'totalAscending'
+      value: 'totalDescending'
     }, {
       label: 'Total value (ascending)',
-      value: 'totalDescending'
+      value: 'totalAscending'
     }, {
       label: 'Name',
       value: 'name'
@@ -4322,6 +4365,15 @@ const visualOptions$o = {
     disabled: {
       showLabels: false
     }
+  },
+  autoHideLabels: {
+    type: 'boolean',
+    label: 'Auto hide labels',
+    default: true,
+    group: 'labels',
+    disabled: {
+      showLabels: false
+    }
   }
 };
 
@@ -4422,7 +4474,7 @@ Inspired by https://observablehq.com/@d3/circle-packing
 */
 
 // text colour that reads on a fill: dark on light colours, white on dark ones
-function readableOn$4(color) {
+function readableOn$5(color) {
   const c = d3__namespace.rgb(color);
   if (Number.isNaN(c.r)) return '#1b1f27';
   const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
@@ -4516,7 +4568,7 @@ function render$n(svgNode, data, visualOptions, mapping, originalData, styles) {
 
   // the name takes the colour that reads on its circle
   labelsLayer.selectAll('text.ig-onfill').each(function (d) {
-    const ink = readableOn$4(colorScale(d.data[1].color));
+    const ink = readableOn$5(colorScale(d.data[1].color));
     d3__namespace.select(this).style('fill', ink).selectAll('tspan').style('fill', ink);
   });
   labelsLayer.selectAll('text').call(sel => {
@@ -4782,7 +4834,7 @@ Inspired by https://observablehq.com/@d3/radial-dendrogram
 */
 
 // width of a text in the label font, to leave room for the names of the leaves
-function textWidth$2(text) {
+function textWidth$5(text) {
   try {
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = '10px Arial, sans-serif';
@@ -4839,7 +4891,7 @@ function render$m(svgNode, data, visualOptions, mapping, originalData, styles) {
   const lastLevel = mapping.hierarchy.value[mapping.hierarchy.value.length - 1];
   const leafNames = d => hasLabel ? Array.isArray(d.label) ? d.label : [d.label] : showLeafNames ? [d.hierarchy.get(lastLevel)] : [];
   // the names of the leaves sit beyond the last level: the plot leaves them the room
-  const namesRoom = (d3__namespace.max(data, d => d3__namespace.max(leafNames(d), n => textWidth$2(n))) || 0) + maxDiameter / 2 + 10;
+  const namesRoom = (d3__namespace.max(data, d => d3__namespace.max(leafNames(d), n => textWidth$5(n))) || 0) + maxDiameter / 2 + 10;
   const chartWidth = width - margin.left - Math.max(margin.right, 0);
   const chartHeight = height - margin.top - margin.bottom;
   const radius = d3__namespace.min([chartWidth, chartHeight]) / 2;
@@ -6047,7 +6099,7 @@ const mapData$i = function (data, mapping, dataTypes, dimensions) {
 };
 
 // width of a text in the label font, to leave room for the names of the leaves
-function textWidth$1(text) {
+function textWidth$4(text) {
   try {
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = '10px Arial, sans-serif';
@@ -6100,7 +6152,7 @@ function render$i(svgNode, data, visualOptions, mapping, originalData, styles) {
   const lastLevel = mapping.hierarchy.value[mapping.hierarchy.value.length - 1];
   const leafNames = d => hasLabel ? Array.isArray(d.label) ? d.label : [d.label] : showLeafNames ? [d.hierarchy.get(lastLevel)] : [];
   // the names of the leaves sit beyond the last level: the plot leaves them the room
-  const namesRoom = (d3__namespace.max(data, d => d3__namespace.max(leafNames(d), n => textWidth$1(n))) || 0) + maxDiameter / 2 + 10;
+  const namesRoom = (d3__namespace.max(data, d => d3__namespace.max(leafNames(d), n => textWidth$4(n))) || 0) + maxDiameter / 2 + 10;
   const chartWidth = width - margin.left - Math.max(margin.right, namesRoom);
   const chartHeight = height - margin.top - margin.bottom;
 
@@ -6460,6 +6512,17 @@ const layoutGroups = (data, mapping, sortGroupsBy) => {
   });
   return groups;
 };
+
+// width of a text in the axis font, to leave room for the names of the groups
+function textWidth$3(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '10px Arial, sans-serif';
+    return ctx.measureText(String(text)).width;
+  } catch (e) {
+    return String(text).length * 5.5;
+  }
+}
 function render$h(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
     width,
@@ -6486,9 +6549,15 @@ function render$h(svgNode, data, visualOptions, mapping, originalData, styles) {
     bottom: marginBottom,
     left: marginLeft
   };
-  const chartWidth = width - margin.left - margin.right;
-  const chartHeight = height - margin.top - margin.bottom;
   const groups = layoutGroups(data, mapping, sortGroupsBy);
+
+  // The names of the groups stand on the left (unless they follow the bars) and the title of the
+  // x axis goes below the ticks: the plot gives them the room the margins do not have.
+  const widestName = alignLabels ? 0 : d3__namespace.max(groups, g => textWidth$3(g[0])) || 0;
+  const extraLeft = Math.max(0, widestName + 10 - margin.left);
+  const extraBottom = xAxisPosition === 'top' ? 0 : Math.max(0, 15 + (mapping.startDate.value ? 16 : 0) - margin.bottom);
+  const chartWidth = width - margin.left - extraLeft - margin.right;
+  const chartHeight = height - margin.top - margin.bottom - extraBottom;
 
   // x scale
   const xMin = d3__namespace.min(data, d => d.startDate);
@@ -6509,13 +6578,14 @@ function render$h(svgNode, data, visualOptions, mapping, originalData, styles) {
     xTicksAmount,
     xTicksOuter,
     label: mapping.startDate.value,
+    labelOffset: 15 + 12,
     showLabel: true,
     axisLabelStyles: styles.axisLabel,
     tickSizeOuter: 0,
     position: xAxisPosition
   });
   d3__namespace.select(svgNode).append('rect').attr('width', showLegend ? width + legendWidth : width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
-  const svg = d3__namespace.select(svgNode).append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')').attr('id', 'visualization');
+  const svg = d3__namespace.select(svgNode).append('g').attr('transform', 'translate(' + (margin.left + extraLeft) + ',' + margin.top + ')').attr('id', 'visualization');
   const axisLayer = svg.append('g').attr('id', 'axis');
   axisLayer.append('g').call(xAxis);
   const vizLayer = svg.append('g').attr('id', 'viz');
@@ -7077,6 +7147,16 @@ const mapData$f = function (data, mapping, dataTypes, dimensions) {
   return results.sort((a, b) => d3__namespace.ascending(a.x, b.x));
 };
 
+// width of a text in the axis font, to leave room for the names of the groups
+function textWidth$2(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '10px Arial, sans-serif';
+    return ctx.measureText(String(text)).width;
+  } catch (e) {
+    return String(text).length * 5.5;
+  }
+}
 function render$f(node, data, visualOptions, mapping, originalData, styles) {
   // destructurate visual visualOptions
   const {
@@ -7119,8 +7199,14 @@ function render$f(node, data, visualOptions, mapping, originalData, styles) {
 
   // nest data
   let nestedData = d3__namespace.groups(data, d => d.group);
-  const chartWidth = width - margin.left - margin.right;
-  const chartHeight = height - margin.top - margin.bottom;
+
+  // the names of the groups stand on the left and the title of the x axis goes below the ticks:
+  // the plot gives them the room the margins do not have
+  const widestName = d3__namespace.max(nestedData, d => textWidth$2(d[0])) || 0;
+  const extraLeft = Math.max(0, widestName + 14 - margin.left);
+  const extraBottom = Math.max(0, 15 + (mapping.x.value ? 16 : 0) - margin.bottom);
+  const chartWidth = width - margin.left - extraLeft - margin.right;
+  const chartHeight = height - margin.top - margin.bottom - extraBottom;
   const groupsDomain = nestedData.map(d => d[0]);
   const groupsScale = d3__namespace.scaleBand().range([0, chartHeight]).domain(groupsDomain).paddingOuter(0).paddingInner(padding / (chartWidth / groupsDomain.length));
 
@@ -7144,7 +7230,7 @@ function render$f(node, data, visualOptions, mapping, originalData, styles) {
   svg.append('rect').attr('width', showLegend ? width + legendWidth : width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
 
   // append areas
-  let viz = svg.append('g').attr('transform', d => 'translate(' + margin.left + ',' + margin.top + ')');
+  let viz = svg.append('g').attr('transform', d => 'translate(' + (margin.left + extraLeft) + ',' + margin.top + ')');
   let horizons = viz.attr('id', 'areas').selectAll('g').data(nestedData).join('g').attr('transform', d => 'translate(0,' + groupsScale(d[0]) + ')').attr('id', d => d[0]).attr('clip-path', 'url(#groupClipPath)');
 
   //draw the positive areas
@@ -7186,6 +7272,7 @@ function render$f(node, data, visualOptions, mapping, originalData, styles) {
     xTicksAmount,
     xTicksOuter,
     label: mapping['x'].value,
+    labelOffset: 15 + 12,
     showLabel: true,
     axisLabelStyles: styles.axisLabel,
     tickSizeOuter: 0
@@ -7419,7 +7506,7 @@ const mapData$e = function (data, mapping, dataTypes, dimensions) {
 };
 
 // width of a text in the label font, to leave room for it before drawing
-function textWidth(text, font = '10px sans-serif') {
+function textWidth$1(text, font = '10px sans-serif') {
   try {
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = font;
@@ -7511,7 +7598,7 @@ function render$e(svgNode, data, visualOptions, mapping, originalData, styles) {
   const extraTop = Math.max(0, yTitle + seriesTitle - margin.top);
   const xTitle = mapping['x'].value ? 16 : 0;
   const extraBottom = Math.max(0, 15 + xTitle - margin.bottom);
-  const widestName = showLabels && labelsPosition === 'side' ? d3__namespace.max(data, e => textWidth(e.lines)) || 0 : 0;
+  const widestName = showLabels && labelsPosition === 'side' ? d3__namespace.max(data, e => textWidth$1(e.lines)) || 0 : 0;
   const extraRight = Math.max(0, Math.max(14, widestName + 8) - margin.right);
 
   // add background
@@ -7640,7 +7727,7 @@ function render$e(svgNode, data, visualOptions, mapping, originalData, styles) {
         }).attr('dx', 0).attr('dy', -4).attr('text-anchor', d => {
           // a name at either end of the plot stays inside the figure
           const x = xScale(d3__namespace.greatest(d[1], e => e.y).x);
-          const half = textWidth(d[0]) / 2;
+          const half = textWidth$1(d[0]) / 2;
           if (x + half > serieWidth + margin.right + extraRight) return 'end';
           if (x - half < -margin.left) return 'start';
           return 'middle';
@@ -8579,7 +8666,7 @@ const mapData$b = function (data, mapping, dataTypes, dimensions) {
 const formatValue$1 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // text colour that reads on a fill: dark on light colours, white on dark ones
-function readableOn$3(color) {
+function readableOn$4(color) {
   const c = d3__namespace.rgb(color);
   if (Number.isNaN(c.r)) return '#1b1f27';
   const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
@@ -8733,7 +8820,7 @@ function render$b(svgNode, data, visualOptions, mapping, originalData, styles) {
       let pieLabels = pie.append('g').attr('id', 'labels').selectAll('g').data(angles.filter(e => total > 0 && e.value / total >= 0.03)).join('g').attr('transform', e => {
         return `translate(${arc.startAngle(e.startAngle).endAngle(e.endAngle).centroid(e)})`;
       });
-      pieLabels.append('text').attr('class', 'ig-onfill').attr('data-seg', e => `pie${seriesIndex}-${e.index}`).text(e => arcValuesAs === 'percent' ? d3__namespace.format('.1~%')(e.value / total) : formatValue$1(e.data)).attr('text-anchor', 'middle').attr('dy', '0.35em').styles(styles.labelSecondary).style('fill', e => readableOn$3(colorScale(arcsSize[e.index].name)));
+      pieLabels.append('text').attr('class', 'ig-onfill').attr('data-seg', e => `pie${seriesIndex}-${e.index}`).text(e => arcValuesAs === 'percent' ? d3__namespace.format('.1~%')(e.value / total) : formatValue$1(e.data)).attr('text-anchor', 'middle').attr('dy', '0.35em').styles(styles.labelSecondary).style('fill', e => readableOn$4(colorScale(arcsSize[e.index].name)));
     }
     if (showSeriesLabels) {
       selection.append('text').text(d => d.series ? d.series : '').attr('y', margin.top + titleRoom + seriesHeight / 2 - radius - 4).attr('x', margin.left + seriesWidth / 2).styles(styles.seriesLabel).style('text-anchor', 'middle').style('dominant-baseline', 'auto');
@@ -9958,6 +10045,24 @@ Credits:
 Inspired by https://observablehq.com/@d3/streamgraph
 */
 
+// width of a text in the label font, to keep the names of the streams inside the figure
+function textWidth(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '10px Arial, sans-serif';
+    return ctx.measureText(String(text)).width;
+  } catch (e) {
+    return String(text).length * 5.5;
+  }
+}
+
+// text colour that reads on a fill: dark on light colours, white on dark ones
+function readableOn$3(color) {
+  const c = d3__namespace.rgb(color);
+  if (Number.isNaN(c.r)) return '#1b1f27';
+  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
+  return lum > 0.6 ? '#1b1f27' : '#ffffff';
+}
 function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
     // artboard options
@@ -9994,7 +10099,8 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
     // labels
     showLabels,
     labelsType,
-    showLabelsOutline
+    showLabelsOutline,
+    autoHideLabels
   } = visualOptions;
   const margin = {
     top: marginTop,
@@ -10049,6 +10155,12 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   // add background
   d3__namespace.select(svgNode).append('rect').attr('width', showLegend ? width + legendWidth : width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
 
+  // The titles used to sit over the streams. The plot gives them the room the margins do not have:
+  // the title of the values above the axis, the title of the x axis below the ticks.
+  const extraTop = Math.max(0, (mapping['size'].value ? 18 : 0) + (showSeriesLabels && mapping.series.value ? 14 : 0) - margin.top);
+  const extraBottom = Math.max(0, 15 + (mapping.x.value ? 16 : 0) - margin.bottom);
+  const extraRight = Math.max(0, 14 - margin.right); // the last tick label
+
   // set up grid
   const gridding = d3Gridding__namespace.gridding().size([width, height]).mode('grid').padding(0) // no padding, margins will be applied inside
   .cols(columnsNumber);
@@ -10063,7 +10175,7 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   // x scale
   const xDomain = d3__namespace.extent(data, e => e.x);
   const xScale = mapping.x.dataType.type === 'date' ? d3__namespace.scaleTime() : d3__namespace.scaleLinear();
-  xScale.domain(xDomain).range([0, griddingData[0].width - margin.right - margin.left]);
+  xScale.domain(xDomain).range([0, griddingData[0].width - margin.right - margin.left - extraRight]);
 
   // add grid
   // the frame around each panel only separates panels: a single one needs none
@@ -10077,15 +10189,16 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
 
   series.each(function (d, serieIndex) {
     // make a local selection for each serie
-    const selection = d3__namespace.select(this).append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')');
+    const selection = d3__namespace.select(this).append('g').attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')');
 
     // compute each serie width and height
-    const serieWidth = d.width - margin.right - margin.left;
-    const serieHeight = d.height - margin.top - margin.bottom;
+    const serieWidth = d.width - margin.right - margin.left - extraRight;
+    const serieHeight = d.height - margin.top - margin.bottom - extraTop - extraBottom;
     const stackedData = d.data[1];
+    stackedData.forEach((e, i) => e.segId = `st${serieIndex}-${i}`);
     let localDomain = [d3__namespace.min(stackedData, d => d3__namespace.min(d, d => d[0])), d3__namespace.max(stackedData, d => d3__namespace.max(d, d => d[1]))];
     const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? globalDomain : localDomain).nice().range([serieHeight, 0]);
-    selection.append('g').selectAll('path').data(stackedData).join('path').attr('fill', ({
+    selection.append('g').selectAll('path').data(stackedData).join('path').attr('data-seg', e => e.segId).attr('fill', ({
       key
     }) => {
       return colorScale(key);
@@ -10101,8 +10214,10 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
       xTicksAuto,
       xTicksAmount,
       xTicksOuter,
-      label: null,
-      showLabel: false,
+      label: mapping.x.value,
+      labelOffset: 15 + 12,
+      showLabel: serieIndex == 0 || repeatAxesLabels,
+      axisLabelStyles: styles.axisLabel,
       tickSizeOuter: 0
     }));
     if (showYAxis) {
@@ -10121,40 +10236,55 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
     }
 
     // add the axes titles
-    selection.append('text').styles(styles.axisLabel).attr('y', serieHeight - 4).attr('x', serieWidth).attr('text-anchor', 'end').attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none').text(mapping.x.value);
-    selection.append('text').styles(styles.axisLabel).attr('x', 4).attr('text-anchor', 'start').attr('dominant-baseline', 'hanging').attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none').text(mapping['size'].value);
+    selection.append('text').styles(styles.axisLabel).attr('x', 0).attr('y', -6).attr('text-anchor', 'start').attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none').text(mapping['size'].value);
     if (showLabels) {
       // if is on path, add paths to defs and then add texts
       if (labelsType == 'On path') {
         let defs = d3__namespace.select(svgNode).append('defs');
         defs.selectAll('path').data(stackedData.filter(d => d3__namespace.sum(d, e => e[1] - e[0]) > 0)).join('path').attr('id', (d, i) => 'path-' + serieIndex + '-' + i).attr('d', d3__namespace.line().curve(d3__namespace[interpolation]).x(d => xScale(d.data[0])).y(d => sizeScale((d[0] + d[1]) / 2)));
-        selection.append('g').attr('id', 'labels').selectAll('text').data(stackedData.filter(d => d3__namespace.sum(d, e => e[1] - e[0]) > 0)).join('text').attr('dy', '0.5ex').attr('class', 'label').append('textPath').attr('xlink:xlink:href', (d, i) => '#path-' + serieIndex + '-' + i).attr('startOffset', d => {
+        const labels = selection.append('g').attr('id', 'labels').selectAll('text').data(stackedData.filter(d => d3__namespace.sum(d, e => e[1] - e[0]) > 0)).join('text').attr('dy', '0.5ex').attr('class', 'label ig-label ig-onfill').attr('data-seg', d => d.segId).attr('data-priority', d => d3__namespace.max(d, e => e[1] - e[0])).style('fill', d => readableOn$3(colorScale(d.key))).append('textPath').attr('xlink:xlink:href', (d, i) => '#path-' + serieIndex + '-' + i).attr('startOffset', d => {
           // find max value
           const maxIndex = d3__namespace.maxIndex(d, e => e[1] - e[0]);
           // get x position
           d.offset = Math.round(maxIndex / d.length * 100);
           //clamp offset between 5% and 95%, return it
           return Math.min(95, Math.max(5, d.offset)) + '%';
-        }).attr('alignment-baseline', 'middle').attr('text-anchor', d => d.offset > 90 ? 'end' : d.offset < 10 ? 'start' : 'middle').text(d => d.key).styles(styles.labelPrimary);
+        }).attr('alignment-baseline', 'middle').attr('text-anchor', d => d.offset > 90 ? 'end' : d.offset < 10 ? 'start' : 'middle').text(d => d.key).styles(styles.labelPrimary).style('fill', d => readableOn$3(colorScale(d.key)));
         if (showLabelsOutline) {
-          labels.styles(styles.labelOutline);
+          labels.styles(styles.labelOutline)
+          // the outline is the opposite of the name's colour, so a white name does not melt into it
+          .style('stroke', d => readableOn$3(colorScale(d.key)) === '#ffffff' ? '#1b1f27' : '#ffffff');
         }
       }
       // if it is on point, find the maximum point
       if (labelsType == 'On point') {
-        let labels = selection.append('g').attr('id', 'labels').selectAll('text').data(stackedData.filter(d => d3__namespace.sum(d, e => e[1] - e[0]) > 0)).join('text').attr('x', d => {
+        let labels = selection.append('g').attr('id', 'labels').selectAll('text').data(stackedData.filter(d => d3__namespace.sum(d, e => e[1] - e[0]) > 0)).join('text').attr('class', 'ig-label ig-onfill').attr('data-seg', d => d.segId).attr('data-priority', d => d3__namespace.max(d, e => e[1] - e[0])).attr('x', d => {
           // find max value index
           const maxIndex = d3__namespace.maxIndex(d, e => e[1] - e[0]);
           d.maxElement = d[maxIndex];
           // get x position
           return xScale(d.maxElement.data[0]);
-        }).attr('y', d => sizeScale((d.maxElement[0] + d.maxElement[1]) / 2)).attr('text-anchor', d => xScale(d.maxElement.data[0]) > serieWidth - 10 ? 'end' : xScale(d.maxElement.data[0]) < 10 ? 'start' : 'middle').attr('alignment-baseline', 'middle').text(d => d.key).styles(styles.labelPrimary);
+        }).attr('y', d => sizeScale((d.maxElement[0] + d.maxElement[1]) / 2)).attr('text-anchor', d => {
+          // a name at either end of the plot stays inside the figure
+          const x = xScale(d.maxElement.data[0]);
+          const half = textWidth(d.key) / 2;
+          if (x + half > serieWidth + margin.right + extraRight) return 'end';
+          if (x - half < -margin.left) return 'start';
+          return 'middle';
+        }).attr('alignment-baseline', 'middle').text(d => d.key).styles(styles.labelPrimary).style('fill', d => readableOn$3(colorScale(d.key)));
         if (showLabelsOutline) {
-          labels.styles(styles.labelOutline);
+          labels.styles(styles.labelOutline)
+          // the outline is the opposite of the name's colour, so a white name does not melt into it
+          .style('stroke', d => readableOn$3(colorScale(d.key)) === '#ffffff' ? '#1b1f27' : '#ffffff');
         }
       }
     }
   });
+
+  // names that would be written over each other: the thickest streams keep theirs
+  if (showLabels && autoHideLabels) {
+    hideOverlappingLabels(svgNode.querySelectorAll('#labels text'), node => +node.getAttribute('data-priority'), 2, svgNode.querySelectorAll('.tick text'));
+  }
 
   // add legend
   if (showLegend) {
@@ -10316,10 +10446,10 @@ const visualOptions$7 = {
     group: 'series',
     options: [{
       label: 'Total value (descending)',
-      value: 'totalAscending'
+      value: 'totalDescending'
     }, {
       label: 'Total value (ascending)',
-      value: 'totalDescending'
+      value: 'totalAscending'
     }, {
       label: 'Name',
       value: 'name'
@@ -10420,6 +10550,15 @@ const visualOptions$7 = {
     label: 'Show outline',
     default: false,
     group: 'Labels',
+    disabled: {
+      showLabels: false
+    }
+  },
+  autoHideLabels: {
+    type: 'boolean',
+    label: 'Auto hide labels',
+    default: true,
+    group: 'labels',
     disabled: {
       showLabels: false
     }
