@@ -32,7 +32,7 @@ const BY_ID = {
 
 // how the marks are drawn (size, stroke, opacity), as opposed to layout and sorting
 const MARKS = new Set([
-  'dotsDiameter', 'maxDiameter', 'keepInsideAxes', 'minDiameter', 'diameter', 'barsWidth', 'barsPadding', 'barPadding',
+  'dotsDiameter', 'maxDiameter', 'keepInsideAxes', 'minDiameter', 'diameter', 'barsWidth', 'barPadding',
   'showStroke', 'strokeWidth', 'strokeOpacity', 'fillOpacity', 'linksOpacity', 'linkOpacity',
   'groupOpacity', 'groupStrokeWidth', 'showPoints', 'pointsJitter', 'pointsColored', 'showQuartiles', 'whiskersDashed', 'capWidth', 'errorWidth', 'showDots', 'nodesWidth', 'nodeSize',
   'showHeads', 'headRadius', 'ringWidth', 'arcTichkness', 'rounding', 'innerDiameter', 'chordOpacity',

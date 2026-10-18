@@ -322,6 +322,12 @@ export function render(
         .attr('id', 'yAxis')
         .attr('transform', 'translate(' + sizeScale(0) + ',0)')
         .call(d3.axisLeft(barScale).tickSizeOuter(0))
+        // with negative bars, the names go to the edge of the plot, clear of the bars
+        .call((g) => {
+          if (sizeScale.domain()[0] < 0) {
+            g.selectAll('.tick text').attr('x', -9 - sizeScale(0))
+          }
+        })
         .call((g) =>
           g
             .append('text')
@@ -342,12 +348,16 @@ export function render(
         .attr('transform', 'translate(0,' + sizeScale(0) + ')')
         .call(d3.axisBottom(barScale).tickSizeOuter(0))
         .call((g) => {
+          // with negative bars, the names go to the bottom of the plot, clear of the bars
+          const lift = sizeScale.domain()[0] < 0 ? seriesHeight - sizeScale(0) : 0
           if (turnLabels) {
             g.selectAll('.tick text')
-              .attr('transform', 'rotate(-45)')
+              .attr('transform', `translate(0,${lift}) rotate(-45)`)
               .attr('text-anchor', 'end')
               .attr('dx', '-0.4em')
               .attr('dy', '0.2em')
+          } else if (lift) {
+            g.selectAll('.tick text').attr('transform', `translate(0,${lift})`)
           }
         })
         .call((g) =>

@@ -33,7 +33,7 @@ se oculta (o se atenúa si depende de otro interruptor), no se deja visible. Dum
 
 ## Orden previsto
 
-Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas ✔ → multiconjunto →
+Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas ✔ → multiconjunto (Grouped bars) ✔ →
 Beeswarm → Pastel → resto (jerarquías, flujos, tiempo, calendario…).
 
 ## Hecho
@@ -247,6 +247,17 @@ Problemas y cambios (`rawgraphs-charts/src/barchartstacked`):
 Pendiente menor: el eje de valores no tiene título (no hay variable de valor única; el título lo da la leyenda); la leyenda sale en
 orden alfabético y no en el orden de apilado; título de la leyenda «Colors». Con 30 barras en vertical los valores no caben y se
 ocultan (conviene horizontal).
+
+### Barras agrupadas / multiconjunto, revisión con el panel real (`rawgraphs.barchartmultiset`) ✔
+Mismos cambios que en apiladas (`rawgraphs-charts/src/barchartmultiset`): leyenda activada por defecto (sin ella no se sabía qué columna
+era cada barra), «Bars orientation» (vertical / horizontal), «Show values on the bars» (valor en el extremo de cada barra; en vertical no
+se dibuja si la barra es más estrecha que su número), margen izquierdo según la marca o el nombre más largo, nombres de los conjuntos que
+giran 45° si no caben.
+- Los títulos de eje eran los textos fijos «Sets» y «Value» (no los nombres de las columnas) y caían sobre el trazado: ahora el eje de
+  conjuntos lleva el nombre de la columna (bajo los nombres, o sobre el eje en horizontal) y no hay título de valor.
+- «Padding between bars» estaba en la página Formas y «Padding between sets» en Gráfico: los dos en Gráfico (`barsPadding` fuera de `MARKS`).
+- Con valores negativos los nombres caían encima de las barras (también en Barras): los nombres del eje van ahora al borde inferior (o
+  izquierdo en horizontal) del trazado, fuera de las barras. Cambio en `barchart` y `barchartmultiset`.
 
 ### Violín (`rawgraphs.violinplot`) ✔
 Antes: títulos de eje en negro y negrita dentro del gráfico («weather» pisaba el eje); las puntas de los violines salían

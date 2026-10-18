@@ -30,7 +30,7 @@ export const visualOptions = {
   showLegend: {
     type: 'boolean',
     label: 'Show legend',
-    default: false,
+    default: true,
     group: 'artboard',
   },
 
@@ -46,6 +46,24 @@ export const visualOptions = {
     containerCondition: {
       showLegend: true,
     },
+  },
+
+  barsOrientation: {
+    type: 'text',
+    label: 'Bars orientation',
+    group: 'chart',
+    options: [
+      { label: 'Vertically', value: 'vertical' },
+      { label: 'Horizontally', value: 'horizontal' },
+    ],
+    default: 'vertical',
+  },
+
+  showValues: {
+    type: 'boolean',
+    label: 'Show values on the bars',
+    default: false,
+    group: 'labels',
   },
 
   setsPadding: {

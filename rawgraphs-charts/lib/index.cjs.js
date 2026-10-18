@@ -797,10 +797,10 @@ const mapData$u = function (data, mapping, dataTypes, dimensions) {
 };
 
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
-const formatValue$1 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
+const formatValue$2 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // width of a text in the axis font, to know before drawing whether labels collide
-function textWidth$2(text) {
+function textWidth$3(text) {
   try {
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = '10px Arial, sans-serif';
@@ -918,7 +918,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     // make a local selection for each serie
     // horizontal bars: the names of the bars sit on the left; the plot gives them the room
     // the left margin does not have
-    const widest = d3__namespace.max(barsDomain, b => textWidth$2(b)) || 0;
+    const widest = d3__namespace.max(barsDomain, b => textWidth$3(b)) || 0;
     const extraLeft = horizontalBars ? Math.max(0, widest + 14 - margin.left) : 0;
     const selection = d3__namespace.select(this).append('g').attr('transform', 'translate(' + (margin.left + extraLeft) + ',' + margin.top + ')');
 
@@ -951,7 +951,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     const seriesDomain = [Math.min(0, seriesMin), Math.max(0, seriesMax)];
 
     // values written at the end of horizontal bars need room on the right
-    const valueRoom = showValues && horizontalBars ? (d3__namespace.max(d.data[1], b => textWidth$2(formatValue$1(b.size))) || 0) + 8 : 0;
+    const valueRoom = showValues && horizontalBars ? (d3__namespace.max(d.data[1], b => textWidth$3(formatValue$2(b.size))) || 0) + 8 : 0;
     const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : seriesDomain).nice().range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0]);
     selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('class', 'ig-bar-mark').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => {
       return horizontalBars ? sizeScale(Math.min(0, d.size)) : barScale(d.bars);
@@ -965,15 +965,25 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // the value at the free end of each bar (past the end for negative values)
     if (showValues) {
-      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d => d.data[1]).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontalBars ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontalBars ? barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontalBars ? '0.35em' : null).attr('text-anchor', horizontalBars ? d => d.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$1(b.size));
+      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d => d.data[1]).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontalBars ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontalBars ? barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontalBars ? '0.35em' : null).attr('text-anchor', horizontalBars ? d => d.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$2(b.size));
     }
     if (horizontalBars) {
       selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + seriesHeight + ')').call(d3__namespace.axisBottom(sizeScale)).call(g => g.append('text').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('x', seriesWidth / 2).attr('y', tickBlock + 12).attr('fill', 'black').attr('font-weight', 'bold').attr('text-anchor', 'middle').attr('display', showTitles ? null : 'none').text(valueTitle));
-      selection.append('g').attr('id', 'yAxis').attr('transform', 'translate(' + sizeScale(0) + ',0)').call(d3__namespace.axisLeft(barScale).tickSizeOuter(0)).call(g => g.append('text').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('x', 0).attr('y', -8).attr('fill', 'black').attr('font-weight', 'bold').attr('text-anchor', 'start').attr('display', showTitles ? null : 'none').text(mapping['bars'].value));
+      selection.append('g').attr('id', 'yAxis').attr('transform', 'translate(' + sizeScale(0) + ',0)').call(d3__namespace.axisLeft(barScale).tickSizeOuter(0))
+      // with negative bars, the names go to the edge of the plot, clear of the bars
+      .call(g => {
+        if (sizeScale.domain()[0] < 0) {
+          g.selectAll('.tick text').attr('x', -9 - sizeScale(0));
+        }
+      }).call(g => g.append('text').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('x', 0).attr('y', -8).attr('fill', 'black').attr('font-weight', 'bold').attr('text-anchor', 'start').attr('display', showTitles ? null : 'none').text(mapping['bars'].value));
     } else {
       selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + sizeScale(0) + ')').call(d3__namespace.axisBottom(barScale).tickSizeOuter(0)).call(g => {
+        // with negative bars, the names go to the bottom of the plot, clear of the bars
+        const lift = sizeScale.domain()[0] < 0 ? seriesHeight - sizeScale(0) : 0;
         if (turnLabels) {
-          g.selectAll('.tick text').attr('transform', 'rotate(-45)').attr('text-anchor', 'end').attr('dx', '-0.4em').attr('dy', '0.2em');
+          g.selectAll('.tick text').attr('transform', `translate(0,${lift}) rotate(-45)`).attr('text-anchor', 'end').attr('dx', '-0.4em').attr('dy', '0.2em');
+        } else if (lift) {
+          g.selectAll('.tick text').attr('transform', `translate(0,${lift})`);
         }
       }).call(g => g.append('text').attr('x', seriesWidth / 2).attr('y', seriesHeight - sizeScale(0) + tickBlock + 12).attr('text-anchor', 'middle').attr('display', showTitles ? null : 'none').text(mapping['bars'].value).styles(styles.axisLabel));
       selection.append('g').attr('id', 'yAxis').call(d3__namespace.axisLeft(sizeScale)).call(g => g.append('text').attr('x', 0).attr('y', -8).attr('text-anchor', 'start').attr('display', showTitles ? null : 'none').text(valueTitle).styles(styles.axisLabel));
@@ -1212,6 +1222,19 @@ const mapData$t = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
+// a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
+const formatValue$1 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
+
+// width of a text in the axis font, to know before drawing whether labels collide
+function textWidth$2(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '10px Arial, sans-serif';
+    return ctx.measureText(String(text)).width;
+  } catch (e) {
+    return String(text).length * 5.5;
+  }
+}
 function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
     // artboard options
@@ -1226,6 +1249,8 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     barsPadding,
     setsPadding,
     SortXAxisBy,
+    barsOrientation,
+    showValues,
     // series options
     columnsNumber,
     useSameScale,
@@ -1239,6 +1264,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     showLegend,
     legendWidth
   } = visualOptions;
+  const horizontal = barsOrientation === 'horizontal';
   const margin = {
     top: marginTop,
     right: marginRight,
@@ -1310,42 +1336,81 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     svg.append('g').attr('id', 'grid').selectAll('rect').data(griddingData).enter().append('rect').attr('x', d => d.x).attr('y', d => d.y).attr('width', d => d.width).attr('height', d => d.height).attr('fill', 'none').attr('stroke', '#ccc');
   }
   series.each(function (d, serieIndex) {
-    // make a local selection for each serie
-    const selection = d3__namespace.select(this).append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')');
-
-    // compute each serie width and height
-    const serieWidth = d.width - margin.right - margin.left;
-    const serieHeight = d.height - margin.top - margin.bottom;
-
-    // scales
-    const setScale = d3__namespace.scaleBand().range([0, serieWidth]).domain(setsDomain).padding(setsPadding / (serieWidth / setsDomain.length) //convert padding from px to percentage
-    );
-    const barScale = d3__namespace.scaleBand().range([0, setScale.bandwidth()]).domain(barsDomain).padding(barsPadding / (setScale.bandwidth() / barsDomain.length) //convert padding from px to percentage
-    );
+    // Horizontal bars: the names of the sets sit on the left. Vertical bars: the value labels do.
+    // The plot gives them the room the left margin does not have.
+    const widest = d3__namespace.max(setsDomain, b => textWidth$2(b)) || 0;
 
     // bars start at zero, or their lengths would not be proportional to the values
     const [localMin, localMax] = d3__namespace.extent(d.data[1], e => e.size);
     const localDomain = [Math.min(0, localMin), Math.max(0, localMax)];
-    const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : localDomain).nice().range([serieHeight, 0]);
+    const niceScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : localDomain).nice();
+    const tickFormat = niceScale.tickFormat(10);
+    const tickWidth = d3__namespace.max(niceScale.ticks(10), t => textWidth$2(tickFormat(t))) || 0;
+    const extraLeft = Math.max(0, (horizontal ? widest : tickWidth) + 14 - margin.left);
+
+    // make a local selection for each serie
+    const selection = d3__namespace.select(this).append('g').attr('transform', 'translate(' + (margin.left + extraLeft) + ',' + margin.top + ')');
+
+    // compute each serie width and height
+    const serieWidth = d.width - margin.right - margin.left - extraLeft;
+
+    // Vertical bars: the names of the sets turn when they would touch, and the title goes
+    // below them; the plot gives them the room the bottom margin does not have.
+    const showTitles = serieIndex == 0 || repeatAxesLabels;
+    const turnLabels = !horizontal && widest + 6 > serieWidth / setsDomain.length;
+    const tickBlock = turnLabels ? 9 + widest * 0.71 + 6 : 15;
+    const titleBlock = showTitles && !horizontal && mapping.groups.value ? 16 : 0;
+    const extraBottom = Math.max(0, tickBlock + titleBlock - margin.bottom);
+    const serieHeight = d.height - margin.top - margin.bottom - extraBottom;
+    const lengthOfSets = horizontal ? serieHeight : serieWidth;
+
+    // scales
+    const setScale = d3__namespace.scaleBand().range([0, lengthOfSets]).domain(setsDomain).padding(setsPadding / (lengthOfSets / setsDomain.length) //convert padding from px to percentage
+    );
+    const barScale = d3__namespace.scaleBand().range([0, setScale.bandwidth()]).domain(barsDomain).padding(barsPadding / (setScale.bandwidth() / barsDomain.length) //convert padding from px to percentage
+    );
+
+    // values written at the end of horizontal bars need room on the right
+    const valueRoom = showValues && horizontal ? (d3__namespace.max(d.data[1], b => textWidth$2(formatValue$1(b.size))) || 0) + 8 : 0;
+    const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : localDomain).nice().range(horizontal ? [0, serieWidth - valueRoom] : [serieHeight, 0]);
 
     // check if padding is too high and leave no space for bars
 
-    if (setsPadding * setsDomain.length + barsPadding * barsDomain.length * setsDomain.length >= serieWidth) {
+    if (setsPadding * setsDomain.length + barsPadding * barsDomain.length * setsDomain.length >= lengthOfSets) {
       throw new Error('Paddings are too high, decrase them in the "chart" options panel');
     }
-    serieWidth / setScale.domain() / barScale.domain();
-    selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('class', 'ig-bar-mark').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => setScale(d.groups) + barScale(d.bars)).attr('y', d => sizeScale(Math.max(0, d.size))).attr('height', d => Math.abs(sizeScale(d.size) - sizeScale(0))).attr('width', barScale.bandwidth()).attr('fill', d => colorScale(d.bars));
-    selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + sizeScale(0) + ')').call(d3__namespace.axisBottom(setScale).tickSizeOuter(0));
-    selection.append('g').attr('id', 'yAxis').call(d3__namespace.axisLeft(sizeScale).tickSizeOuter(0));
+    selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('class', 'ig-bar-mark').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => horizontal ? sizeScale(Math.min(0, d.size)) : setScale(d.groups) + barScale(d.bars)).attr('y', d => horizontal ? setScale(d.groups) + barScale(d.bars) : sizeScale(Math.max(0, d.size))).attr('height', d => horizontal ? barScale.bandwidth() : Math.abs(sizeScale(d.size) - sizeScale(0))).attr('width', d => horizontal ? Math.abs(sizeScale(d.size) - sizeScale(0)) : barScale.bandwidth()).attr('fill', d => colorScale(d.bars));
+    const negative = sizeScale.domain()[0] < 0;
+
+    // the value at the free end of each bar (past the end for negative values); a vertical bar
+    // narrower than its number has none
+    if (showValues) {
+      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d.data[1].filter(b => horizontal || barScale.bandwidth() >= textWidth$2(formatValue$1(b.size)) + 2)).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontal ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontal ? setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontal ? '0.35em' : null).attr('text-anchor', horizontal ? b => b.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$1(b.size));
+    }
+    if (horizontal) {
+      selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + serieHeight + ')').call(d3__namespace.axisBottom(sizeScale).ticks(Math.max(2, Math.floor(serieWidth / (tickWidth + 24)))));
+      selection.append('g').attr('id', 'yAxis').attr('transform', 'translate(' + sizeScale(0) + ',0)').call(d3__namespace.axisLeft(setScale).tickSizeOuter(0))
+      // with negative bars, the names go to the edge of the plot, clear of the bars
+      .call(g => {
+        if (negative) g.selectAll('.tick text').attr('x', -9 - sizeScale(0));
+      }).call(g => g.append('text').attr('x', 0).attr('y', -8).attr('text-anchor', 'start').attr('display', showTitles ? null : 'none').text(mapping.groups.value).styles(styles.axisLabel));
+    } else {
+      selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + sizeScale(0) + ')').call(d3__namespace.axisBottom(setScale).tickSizeOuter(0)).call(g => {
+        // with negative bars, the names go to the bottom of the plot, clear of the bars
+        const lift = sizeScale.domain()[0] < 0 ? serieHeight - sizeScale(0) : 0;
+        if (turnLabels) {
+          g.selectAll('.tick text').attr('transform', `translate(0,${lift}) rotate(-45)`).attr('text-anchor', 'end').attr('dx', '-0.4em').attr('dy', '0.2em');
+        } else if (lift) {
+          g.selectAll('.tick text').attr('transform', `translate(0,${lift})`);
+        }
+      })
+      // the title of the sets, centred under the names
+      .call(g => g.append('text').attr('x', serieWidth / 2).attr('y', serieHeight - sizeScale(0) + tickBlock + 12).attr('text-anchor', 'middle').attr('display', showTitles ? null : 'none').text(mapping.groups.value).styles(styles.axisLabel));
+      selection.append('g').attr('id', 'yAxis').call(d3__namespace.axisLeft(sizeScale).tickSizeOuter(0));
+    }
     if (showSeriesLabels) {
       d3__namespace.select(this).append('text').attr('x', 4).attr('y', 4).text(d => d.data[0]).styles(styles.seriesLabel);
     }
-
-    // add the x axis titles
-    selection.append('text').attr('y', sizeScale(0) - 4).attr('x', serieWidth).attr('text-anchor', 'end').attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none').styles(styles.axisLabel).text('Sets');
-
-    // add the y axis titles
-    selection.append('text').attr('y', 0).attr('x', 4).attr('dominant-baseline', 'hanging').attr('text-anchor', 'start').attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none').styles(styles.axisLabel).text('Value');
   });
 
   // add legend
@@ -1385,7 +1450,7 @@ const visualOptions$t = {
   showLegend: {
     type: 'boolean',
     label: 'Show legend',
-    default: false,
+    default: true,
     group: 'artboard'
   },
   legendWidth: {
@@ -1400,6 +1465,25 @@ const visualOptions$t = {
     containerCondition: {
       showLegend: true
     }
+  },
+  barsOrientation: {
+    type: 'text',
+    label: 'Bars orientation',
+    group: 'chart',
+    options: [{
+      label: 'Vertically',
+      value: 'vertical'
+    }, {
+      label: 'Horizontally',
+      value: 'horizontal'
+    }],
+    default: 'vertical'
+  },
+  showValues: {
+    type: 'boolean',
+    label: 'Show values on the bars',
+    default: false,
+    group: 'labels'
   },
   setsPadding: {
     type: 'number',
