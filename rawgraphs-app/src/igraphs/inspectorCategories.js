@@ -55,11 +55,11 @@ export function optionCategory(id, def = {}) {
 
 /** Style keys (see DEFAULT_STYLE) edited on each page. */
 export const STYLE_KEYS = {
-  colors: ['palette', 'paletteReverse', 'customColors', 'colorsByCategory', 'fillOpacity'],
+  colors: ['palette', 'paletteReverse', 'customColors', 'colorsByCategory', 'fillOpacity', 'background'],
   text: ['title', 'subtitle', 'caption', 'titleSize', 'titleAlign', 'textColor', 'fontFamily', 'fontScale', 'labels', 'categoryOrder', 'panelLabel', 'panelLabelSize'],
   size: ['padding', 'borderShow', 'borderColor', 'borderWidth'],
   axes: ['axisWidth', 'axisColor', 'axisFontScale', 'axisGrid', 'gridColor', 'gridDash', 'decimalMark', 'decimals'],
-  marks: ['shapeStroke', 'shapeStrokeColor', 'patterns'],
+  marks: ['barRadius', 'shapeStroke', 'shapeStrokeColor', 'patterns'],
   legend: ['legendPosition'],
 }
 

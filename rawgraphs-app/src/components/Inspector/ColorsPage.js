@@ -4,7 +4,7 @@
 // so they survive reordering and new rows.
 import React, { useState } from 'react'
 import S from './Inspector.module.scss'
-import { Section, SliderField } from './controls'
+import { ColorField, Section, SliderField } from './controls'
 import { ColorInput } from './ColorPicker'
 import { cssToHex, PALETTE_GROUPS, PALETTES, paletteColors } from '../../igraphs/globalStyle'
 import { useT } from '../../igraphs/i18n'
@@ -173,6 +173,14 @@ export default function ColorsPage({ style, setStyle, palette, colors }) {
       )}
 
       <Section title={t('colors.options')}>
+        <ColorField
+          label={t('colors.background')}
+          value={style.background}
+          onChange={(v) => setStyle((prev) => ({ ...prev, background: v }))}
+          allowEmpty
+          emptyLabel={t('colors.backgroundAuto')}
+          clearLabel={t('style.clear')}
+        />
         <SliderField
           label={t('colors.fillOpacity')}
           value={style.fillOpacity ?? 100}

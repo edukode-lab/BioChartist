@@ -61,3 +61,51 @@
   color: #fff;
   font-size: var(--ig-fs-xs);
 }
+
+// theme cards
+.themeCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ig-space-2);
+}
+.themeCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 4px 6px;
+  border: 1px solid var(--ig-border);
+  border-radius: var(--ig-radius-sm);
+  background: var(--ig-surface);
+  color: var(--ig-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s, box-shadow 0.12s, transform 0.12s;
+
+  &:hover {
+    border-color: var(--ig-accent);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    transform: translateY(-1px);
+  }
+}
+.themeCardOn {
+  border-color: var(--ig-accent);
+  box-shadow: 0 0 0 2px var(--ig-accent-soft);
+}
+.themeArt {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.themeCardName {
+  padding: 0 4px;
+  font-size: var(--ig-fs-sm);
+  font-weight: 600;
+}
+.themeCardDesc {
+  padding: 0 4px;
+  color: var(--ig-text-3);
+  font-size: 10.5px;
+  line-height: 1.25;
+}

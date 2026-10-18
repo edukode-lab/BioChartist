@@ -26,6 +26,7 @@ Cada fase es uno o varios commits y termina con la etiqueta `fase-N`.
 | 12a | Box plot: todos los puntos, escala Y logarítmica, rango Y manual; violín: rango Y manual | hecha |
 | 12b | Gráfico «Media ± error» (DE / EE / IC 95 %, barras o puntos, nota «Media ± DE (n = …)»); posición de la leyenda (derecha, abajo, arriba, dentro) | hecha |
 | 12c | Marcas de significación (Welch / ANOVA + Tukey / Dunnett, validadas con SciPy) y cuadro de estadística con valores p | hecha |
+| 13 | Panel de la gráfica: zoom −/+ y Ctrl+rueda, Ajustar amplía en el editor, arrastrar textos; temas como tarjetas (12 temas, 7 paletas, fondo y esquinas redondeadas); letra de panel sin solapes | hecha |
 
 Reglas de todas las fases: cada texto nuevo en ES y EN (`src/igraphs/i18n.js`);
 cada campo de estilo nuevo con valor por defecto en `DEFAULT_STYLE`, para que los

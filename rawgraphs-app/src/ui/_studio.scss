@@ -849,6 +849,9 @@ td.gridActive {
     display: block;
   }
 }
+.draggable svg text {
+  cursor: move;
+}
 .zoomBar {
   display: flex;
   align-items: center;

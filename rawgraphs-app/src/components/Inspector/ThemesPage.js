@@ -65,7 +65,7 @@ export default function ThemesPage({ style, setStyle }) {
 
   return (
     <>
-      <PresetsSection setStyle={setStyle} />
+      <PresetsSection style={style} setStyle={setStyle} />
       <Section title={t('themes.mine')}>
         {themes.length === 0 ? (
           <p className={S.note}>{t('themes.none')}</p>

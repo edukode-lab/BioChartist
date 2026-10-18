@@ -20,13 +20,22 @@ export const FONT_OPTIONS = [
 
 // names shown to the user are in i18n: palette.<id> and preset.<id>.
 // group: how the panel lists them (safe = distinguishable with colour blindness)
-export const PALETTE_GROUPS = ['safe', 'journals', 'general', 'sequential']
+export const PALETTE_GROUPS = ['safe', 'journals', 'modern', 'general', 'sequential']
 export const PALETTES = [
   { id: '', colors: [] },
   { id: 'okabe', group: 'safe', colors: ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'] },
   // Paul Tol "bright", designed to stay distinct with colour blindness
   { id: 'tolBright', group: 'safe', colors: ['#4477AA', '#EE6677', '#228833', '#CCBB44', '#66CCEE', '#AA3377', '#BBBBBB'] },
   { id: 'npg', group: 'journals', colors: ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F', '#8491B4', '#91D1C2', '#DC0000', '#7E6148', '#B09C85'] },
+  // vivid, screen-first palettes (the Tableau-like themes use them)
+  { id: 'vivid', group: 'modern', colors: ['#6366F1', '#F43F5E', '#10B981', '#F59E0B', '#06B6D4', '#8B5CF6', '#EC4899', '#84CC16'] },
+  { id: 'neon', group: 'modern', colors: ['#22D3EE', '#A78BFA', '#F472B6', '#34D399', '#FBBF24', '#FB7185', '#60A5FA', '#A3E635'] },
+  { id: 'sunset', group: 'modern', colors: ['#FF6B6B', '#FFA94D', '#FFD43B', '#845EF7', '#F06595', '#5C7CFA', '#FF8787', '#E599F7'] },
+  { id: 'pastel', group: 'modern', colors: ['#A5B4FC', '#FDA4AF', '#86EFAC', '#FDE68A', '#7DD3FC', '#C4B5FD', '#F9A8D4', '#BEF264'] },
+  { id: 'ocean', group: 'modern', colors: ['#03396C', '#0A7E8C', '#2BB3C0', '#7FD6C2', '#F4D35E', '#EE964B', '#F95738', '#6C757D'] },
+  { id: 'earth', group: 'modern', colors: ['#B5651D', '#6B8E23', '#C2A878', '#8C4A2F', '#4F6D7A', '#D9A441', '#7A9E7E', '#A44A3F'] },
+  // the first category stands out, the rest stay grey
+  { id: 'focus', group: 'modern', colors: ['#E4572E', '#AEB6C2', '#C3C9D3', '#D5DAE1', '#B8BFCB', '#CBD1DA', '#DDE1E7', '#A3ABB8'] },
   { id: 'categorical', group: 'general', colors: [...schemeCategory10] },
   { id: 'tableau', group: 'general', colors: ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'] },
   { id: 'tableau20', group: 'general', colors: ['#4e79a7', '#a0cbe8', '#f28e2b', '#ffbe7d', '#59a14f', '#8cd17d', '#b6992d', '#f1ce63', '#499894', '#86bcb6', '#e15759', '#ff9d9a', '#79706e', '#bab0ac', '#d37295', '#fabfd2', '#b07aa1', '#d4a6c8', '#9d7660', '#d7b5a6'] },
@@ -46,14 +55,10 @@ export function paletteColors(pal, n) {
   return pal.colors
 }
 
-export const STYLE_PRESETS = [
-  { id: 'publication', style: { fontFamily: '"Times New Roman", Times, serif', fontScale: 100, palette: 'okabe', textColor: '#000000', padding: 10 } },
-  { id: 'presentation', style: { fontFamily: 'Inter, sans-serif', fontScale: 140, palette: 'tableau', titleSize: 30, padding: 20 } },
-  { id: 'print', style: { fontFamily: 'Arial, Helvetica, sans-serif', palette: 'gray', textColor: '#000000' } },
-]
+export { STYLE_PRESETS } from './presets'
 
 // what the user wrote rather than how it looks: quick styles and resets keep it
-export const CONTENT_KEYS = ['title', 'subtitle', 'caption', 'labels', 'categoryOrder', 'panelLabel']
+export const CONTENT_KEYS = ['title', 'subtitle', 'caption', 'labels', 'categoryOrder', 'panelLabel', 'labelOffsets']
 
 export const DEFAULT_STYLE = {
   palette: '',
@@ -63,6 +68,9 @@ export const DEFAULT_STYLE = {
   fillOpacity: 100, // % opacity of the data shapes' fill
   labels: null, // { text in the chart (column or category): text shown instead }
   categoryOrder: null, // { column: [values in the wanted order] } (applied to the rows, see render.js)
+  labelOffsets: null, // { text#n: {dx, dy} } texts moved by hand (see labelDrag.js)
+  background: '', // figure background colour; '' = the chart's own (a dark theme sets it)
+  barRadius: 0, // px; rounds the corners of bars and boxes
   panelLabel: '', // "A", "B"… for multi-panel figures
   panelLabelSize: 28,
   axisWidth: 0, // px; 0 = as the chart draws it
@@ -291,6 +299,21 @@ function recolor(svg, s, pal, colorInfo) {
   return { ...result, status: extended ? 'extended' : 'ok' }
 }
 
+/** Rounds the corners of the coloured rectangles (bars, boxes, legend swatches). */
+function roundMarks(svg, radius) {
+  if (radius <= 0) return
+  const { w, h } = readSize(svg)
+  svg.querySelectorAll('rect').forEach((r) => {
+    // a rectangle as big as the figure is its background
+    if (r.parentNode === svg && parseFloat(r.getAttribute('width')) >= w * 0.95 && parseFloat(r.getAttribute('height')) >= h * 0.95) return
+    const c = parseRgb(getComputedStyle(r).fill)
+    if (c && !isNeutral(...c)) {
+      r.setAttribute('rx', String(radius))
+      r.setAttribute('ry', String(radius))
+    }
+  })
+}
+
 // a colour scale over numbers or dates is a gradient, however few values it has
 const hasContinuousScale = (options) =>
   Object.values(options || {}).some((v) => v && typeof v === 'object' && v.scaleType && v.scaleType !== 'ordinal')
@@ -307,7 +330,8 @@ const hasOverrides = (s) => !!s.colorsByCategory && Object.keys(s.colorsByCatego
  * @returns {{palette: object|null}} what happened to the palette, if one was chosen
  */
 export function applyGlobalStyle(container, style, options = {}, colorInfo = null) {
-  const background = options.background || '#FFFFFF'
+  const s0 = style || {}
+  const background = s0.background || options.background || '#FFFFFF'
   const svg = container && container.firstChild
   if (!svg || svg.nodeName.toLowerCase() !== 'svg') return { palette: null }
   const s = { ...DEFAULT_STYLE, ...style }
@@ -340,6 +364,7 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
     }
   })
   applyAxesStyle(svg, s)
+  roundMarks(svg, Number(s.barRadius) || 0)
   placeLegend(svg, s.legendPosition, options)
 
   // 2. header / footer blocks
@@ -350,11 +375,14 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   const panel = String(s.panelLabel || '').trim()
   const panelSize = Number(s.panelLabelSize) || 28
   // a panel letter sits in the top-left corner; a left-aligned title moves aside
-  const left = panel ? 20 + panelSize * 0.9 : 20
+  // by the letter's width ("A" is about 0.75 em wide in bold, "A)" or "AB" more)
+  const left = panel ? 14 + panel.length * panelSize * 0.75 + 12 : 20
   const x = s.titleAlign === 'center' ? w / 2 : s.titleAlign === 'right' ? w - 20 : left
   const anchor = s.titleAlign === 'center' ? 'middle' : s.titleAlign === 'right' ? 'end' : 'start'
   const header = []
   let y = 0
+  // a centred or right-aligned title could reach the letter: it starts below it
+  if (panel && s.titleAlign !== 'left') y = panelSize * 1.15
   if (s.title) {
     y += s.titleSize * 1.5
     header.push(rich(el('text', { x, y, 'text-anchor': anchor, 'font-size': s.titleSize, 'font-weight': 600, 'font-family': family, fill: color }), s.title))
@@ -385,6 +413,12 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   svg.setAttribute('viewBox', `0 0 ${totalW} ${totalH}`)
 
   svg.appendChild(el('rect', { x: 0, y: 0, width: totalW, height: totalH, fill: background }))
+  if (s.background) {
+    svg.style.background = s.background
+    // the chart draws its own background rectangle too
+    const own = inner.querySelector('rect#background')
+    if (own) own.setAttribute('fill', s.background)
+  }
   svg.appendChild(inner)
   header.forEach((n) => {
     n.setAttribute('x', Number(n.getAttribute('x')) + pad)

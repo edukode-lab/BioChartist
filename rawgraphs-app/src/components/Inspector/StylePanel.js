@@ -1,4 +1,4 @@
-import React from 'react'
+﻿import React from 'react'
 import S from './Inspector.module.scss'
 import {
   ColorField,
@@ -17,6 +17,7 @@ import {
 } from '../../igraphs/globalStyle'
 import { useT } from '../../igraphs/i18n'
 import ColorsPage from './ColorsPage'
+import { ThemeCards } from './ThemeCards'
 
 // Chart-independent styling (titles, colours, text, frame), split in sections so
 // each page of the customisation panel shows the ones that belong to it.
@@ -34,28 +35,12 @@ const ALIGN_ICONS = {
 
 const setter = (setStyle) => (key) => (value) => setStyle((prev) => ({ ...prev, [key]: value }))
 
-export function PresetsSection({ setStyle }) {
+export function PresetsSection({ style, setStyle }) {
   const t = useT()
   return (
-    <Section title={t('style.presets')}>
-      <div className={S.presets}>
-        {STYLE_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={S.chip}
-            onClick={() =>
-              setStyle((prev) => ({
-                ...DEFAULT_STYLE,
-                ...Object.fromEntries(CONTENT_KEYS.map((k) => [k, prev[k]])),
-                ...p.style,
-              }))
-            }
-          >
-            {t('preset.' + p.id)}
-          </button>
-        ))}
-      </div>
+    <Section>
+      <p className={S.note}>{t('themes.cardsHelp')}</p>
+      <ThemeCards style={style} setStyle={setStyle} />
     </Section>
   )
 }
@@ -125,7 +110,7 @@ export function FrameSection({ style, setStyle }) {
 export default function StylePanel({ style, setStyle }) {
   return (
     <div className={S.panel}>
-      <PresetsSection setStyle={setStyle} />
+      <PresetsSection style={style} setStyle={setStyle} />
       <TitlesSection style={style} setStyle={setStyle} />
       <ColorsPage style={style} setStyle={setStyle} />
       <TextSection style={style} setStyle={setStyle} />

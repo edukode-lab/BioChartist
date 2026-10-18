@@ -171,6 +171,10 @@ export const es = {
 
   'chart.back': 'Volver al gráfico',
   'canvas.fit': 'Ajustar',
+  'canvas.zoomIn': 'Acercar',
+  'canvas.zoomOut': 'Alejar',
+  'canvas.resetLabels': 'Restablecer etiquetas',
+  'canvas.dragHint': 'Arrastra cualquier texto para moverlo · doble clic: ajustar / 100 % · Ctrl + rueda: zoom',
   'chart.tryAnyway': 'Usar de todos modos',
 }
 
@@ -345,5 +349,9 @@ export const en = {
 
   'chart.back': 'Back to the chart',
   'canvas.fit': 'Fit',
+  'canvas.zoomIn': 'Zoom in',
+  'canvas.zoomOut': 'Zoom out',
+  'canvas.resetLabels': 'Reset labels',
+  'canvas.dragHint': 'Drag any text to move it · double-click: fit / 100% · Ctrl + wheel: zoom',
   'chart.tryAnyway': 'Use anyway',
 }

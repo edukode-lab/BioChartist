@@ -63,6 +63,7 @@ export default function IGraphsApp() {
   const [editorOpen, setEditorOpen] = useState(false)
   const closeEditor = useCallback(() => setEditorOpen(false), [])
   const [jump, setJump] = useState(null) // {cat}: a click on the figure opens that panel page
+  const moveLabels = useCallback((labelOffsets) => setStyle((prev) => ({ ...prev, labelOffsets })), [])
   const onPick = useCallback((cat) => setJump({ cat }), [])
   const preview = useRef(null) // live preview window for a second screen
   const [selectedCol, setSelectedCol] = useState(null)
@@ -420,6 +421,7 @@ export default function IGraphsApp() {
         onRendered={setRendered}
         onOpenEditor={() => setEditorOpen(true)}
         onPick={onPick}
+        onMoveLabels={moveLabels}
       />
     )
 
@@ -622,7 +624,9 @@ export default function IGraphsApp() {
                 style={style}
                 onRendered={setRendered}
                 zoomLevels={[1, 2]}
+                fitUp
                 onPick={onPick}
+                onMoveLabels={moveLabels}
               />
             }
           />

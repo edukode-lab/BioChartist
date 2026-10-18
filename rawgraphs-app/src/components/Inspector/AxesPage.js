@@ -65,6 +65,14 @@ export function ShapesSection({ style, setStyle }) {
   return (
     <Section title={t('shapes.title')}>
       <SliderField
+        label={t('shapes.radius')}
+        value={style.barRadius}
+        onChange={set('barRadius')}
+        min={0}
+        max={16}
+        unit={style.barRadius ? ' px' : t('shapes.radiusNone')}
+      />
+      <SliderField
         label={t('shapes.stroke')}
         value={style.shapeStroke}
         onChange={set('shapeStroke')}
