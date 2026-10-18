@@ -10657,8 +10657,13 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
     binsNumber,
     // how many 'bins' are available
     interpolation,
+    smooth,
+    smoothing,
     showDots,
     dotsDiameter,
+    pointsJitter,
+    pointsColored,
+    showQuartiles,
     //legend
     showLegend,
     legendWidth,
@@ -10694,12 +10699,23 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
   if (!manual) yScale.nice();
 
   // prepare the data
-  const nestedData = d3.rollups(data, v => ({
-    group: v[0].group,
-    color: v[0].color,
-    bins: d3.bin().domain(yScale.domain()).thresholds(binsNumber)(v.map(e => e.value)),
-    totalValue: d3.sum(v, d => d.value)
-  }), d => d.group);
+  const span = yScale.domain()[1] - yScale.domain()[0];
+  const nestedData = d3.rollups(data, v => {
+    const values = v.map(e => ({
+      value: e.value,
+      color: e.color,
+      group: e.group
+    }));
+    const numbers = values.map(e => e.value).sort(d3.ascending);
+    return {
+      group: v[0].group,
+      color: v[0].color,
+      values,
+      numbers,
+      profile: smooth ? densityProfile(numbers, span, smoothing) : histogramProfile(numbers, yScale.domain(), binsNumber),
+      totalValue: d3.sum(v, d => d.value)
+    };
+  }, d => d.group);
 
   // sort series
   nestedData.sort((a, b) => {
@@ -10717,7 +10733,7 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
   const xScale = d3.scaleBand().range([0, chartWidth]).domain(groupsDomain).padding(padding / (chartWidth / groupsDomain.length)); // convert padding from pixel to percentage @TODO: not working, check
 
   // get the max value in the bins
-  const maxValue = d3.max(nestedData.map(d => d[1].bins.map(e => e.length)).flat(1));
+  const maxValue = d3.max(nestedData, d => d3.max(d[1].profile, e => e.w));
 
   // compute the scale used to draw shapes
   const shapeScale = d3.scaleLinear().range([0, xScale.bandwidth()]).domain([-maxValue, maxValue]);
@@ -10742,30 +10758,35 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
   // axis and must not be drawn past it
   svg.append('clipPath').attr('id', 'ig-violin-clip').append('rect').attr('x', -margin.left).attr('width', chartWidth + margin.left + margin.right).attr('height', chartHeight);
   let shapes = svg.append('g').attr('id', 'shapes').attr('clip-path', 'url(#ig-violin-clip)').selectAll('g').data(nestedData).join('g').attr('id', d => d[0]).attr('transform', d => 'translate(' + xScale(d[0]) + ' ,0)').style('fill', d => colorScale(d[1].color));
-  shapes.append('path').datum(d => {
-    const delta = d[1].bins[0].x1 - d[1].bins[0].x0;
-    const completeShape = [...d[1].bins]; // make a copy
-    //add a first and last element to be sure to 'close' the path with a 0 value
-    //@TODO could be maybe improved, not really nice
-    completeShape.unshift([]);
-    completeShape[0].x0 = d[1].bins[0].x0 - delta;
-    completeShape[0].x1 = d[1].bins[0].x0;
-    completeShape.push([]);
-    completeShape[completeShape.length - 1].x0 = completeShape[completeShape.length - 2].x0 + delta;
-    completeShape[completeShape.length - 1].x1 = completeShape[completeShape.length - 2].x0 + delta * 2;
-    return completeShape;
-  }) // So now we are working bin per bin
-  .style('stroke', 'none').attr('d', d3.area().x0(d => shapeScale(-d.length)).x1(d => shapeScale(d.length)).y(d => yScale((d.x0 + d.x1) / 2)).curve(d3[interpolation]));
+  shapes.append('path').datum(d => d[1].profile).style('stroke', 'none').attr('d', d3.area().x0(d => shapeScale(-d.w)).x1(d => shapeScale(d.w)).y(d => yScale(d.y)).curve(smooth ? d3.curveLinear : d3[interpolation]));
+
+  // iGraphs: every measurement, spread sideways inside the width of the shape at its height
   if (showDots) {
-    shapes.selectAll('circle').data(d =>
-    // merge down bins keeping x position
-    d[1].bins.map((bin, index) => bin.map(elm => ({
-      value: elm,
-      index: index,
-      length: bin.length,
-      x0: bin.x0,
-      x1: bin.x1
-    }))).flat(1)).join('circle').attr('cy', d => yScale(d.value)).attr('cx', xScale.bandwidth() / 2).attr('r', dotsDiameter / 2).attr('fill', 'black');
+    const random = d3.randomLcg(42);
+    const spread = Math.max(0, Math.min(1, pointsJitter || 0));
+    shapes.append('g').attr('class', 'ig-points').selectAll('circle').data(d => d[1].values.map(e => ({
+      ...e,
+      profile: d[1].profile
+    }))).join('circle').attr('cy', d => yScale(d.value)).attr('cx', d => xScale.bandwidth() / 2 + (random() * 2 - 1) * spread * (shapeScale(widthAt(d.profile, d.value)) - shapeScale(0))).attr('r', Math.max(dotsDiameter, 1) / 2 + (pointsColored ? 1 : 0.5)).attr('fill', d => pointsColored ? colorScale(d.color) : '#333333').attr('fill-opacity', pointsColored ? 0.9 : 0.6).attr('stroke', '#ffffff').attr('stroke-width', pointsColored ? 1 : 0.5);
+  }
+
+  // iGraphs: median and quartiles inside the shape (thin line = whiskers, thick = quartiles)
+  if (showQuartiles) {
+    shapes.each(function (d) {
+      const nums = d[1].numbers;
+      const q1 = d3.quantileSorted(nums, 0.25);
+      const med = d3.quantileSorted(nums, 0.5);
+      const q3 = d3.quantileSorted(nums, 0.75);
+      const iqr = q3 - q1;
+      const lo = d3.min(nums.filter(v => v >= q1 - 1.5 * iqr));
+      const hi = d3.max(nums.filter(v => v <= q3 + 1.5 * iqr));
+      const cx = xScale.bandwidth() / 2;
+      const g = d3.select(this).append('g').attr('class', 'ig-points ig-quartiles');
+      const line = (a, b, width) => g.append('line').attr('x1', cx).attr('x2', cx).attr('y1', yScale(a)).attr('y2', yScale(b)).attr('stroke', '#333333').attr('stroke-width', width);
+      line(lo, hi, 1);
+      line(q1, q3, 5);
+      g.append('circle').attr('cx', cx).attr('cy', yScale(med)).attr('r', 3).attr('fill', '#ffffff').attr('stroke', 'none');
+    });
   }
   if (showLegend) {
     // svg width is adjusted automatically because of the "container:height" annotation in legendWidth visual option
@@ -10777,6 +10798,64 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
     }
     legendLayer.call(chartLegend);
   }
+}
+
+// Width (items per bin) of each slice of the shape, from the lowest to the highest value; a
+// slice with no data at the ends is dropped, and the shape is closed at zero just outside them
+function histogramProfile(numbers, domain, binsNumber) {
+  const bins = d3.bin().domain(domain).thresholds(binsNumber)(numbers);
+  const first = bins.findIndex(b => b.length);
+  const last = bins.length - 1 - [...bins].reverse().findIndex(b => b.length);
+  const delta = bins[0].x1 - bins[0].x0;
+  const slices = bins.slice(Math.max(first, 0), last + 1).map(b => ({
+    y: (b.x0 + b.x1) / 2,
+    w: b.length
+  }));
+  slices.unshift({
+    y: slices[0].y - delta,
+    w: 0
+  });
+  slices.push({
+    y: slices[slices.length - 1].y + delta,
+    w: 0
+  });
+  return slices;
+}
+
+// Gaussian kernel density estimate over the range of the data (no tails beyond it). With
+// smoothing = 100 the bandwidth follows Silverman's rule of thumb; 50 is half of it, 200 twice.
+function densityProfile(numbers, span, smoothing) {
+  const n = numbers.length;
+  const sd = d3.deviation(numbers) || 0;
+  const iqr = d3.quantileSorted(numbers, 0.75) - d3.quantileSorted(numbers, 0.25);
+  const spread = Math.min(sd, iqr / 1.34) || sd;
+  const silverman = spread ? 0.9 * spread * Math.pow(n, -0.2) : span / 40;
+  const h = Math.max(silverman * ((smoothing || 100) / 100), span / 400, 1e-9);
+  let lo = numbers[0];
+  let hi = numbers[n - 1];
+  if (lo === hi) {
+    lo -= h;
+    hi += h;
+  }
+  const points = 80;
+  const norm = 1 / (h * Math.sqrt(2 * Math.PI));
+  return d3.range(points + 1).map(i => {
+    const y = lo + (hi - lo) * i / points;
+    return {
+      y,
+      w: d3.sum(numbers, x => Math.exp(-0.5 * ((y - x) / h) ** 2)) * norm
+    };
+  });
+}
+
+// Width of a shape at a given value, interpolated between its slices
+function widthAt(profile, value) {
+  const i = d3.bisector(d => d.y).left(profile, value);
+  if (i <= 0) return profile[0].w;
+  if (i >= profile.length) return profile[profile.length - 1].w;
+  const a = profile[i - 1];
+  const b = profile[i];
+  return b.y === a.y ? a.w : a.w + (b.w - a.w) * (value - a.y) / (b.y - a.y);
 }
 
 const visualOptions$4 = {
@@ -10806,15 +10885,37 @@ const visualOptions$4 = {
   },
   padding: {
     type: 'number',
-    label: 'Padding',
+    label: 'Space between violins',
     default: 10,
     group: 'chart'
+  },
+  // iGraphs: the shape is a smooth density curve by default; without it, a histogram of bins
+  smooth: {
+    type: 'boolean',
+    label: 'Smooth the shape',
+    default: true,
+    group: 'chart'
+  },
+  smoothing: {
+    type: 'number',
+    label: 'Smoothing (100 = automatic)',
+    default: 100,
+    step: 10,
+    min: 10,
+    max: 300,
+    group: 'chart',
+    disabled: {
+      smooth: false
+    }
   },
   binsNumber: {
     type: 'number',
     label: 'Number of bins',
     default: 10,
-    group: 'chart'
+    group: 'chart',
+    disabled: {
+      smooth: true
+    }
   },
   sortGroupsBy: {
     type: 'text',
@@ -10833,7 +10934,7 @@ const visualOptions$4 = {
       label: 'Original',
       value: 'none'
     }],
-    default: 'valueDescending'
+    default: 'none'
   },
   interpolation: {
     type: 'text',
@@ -10870,11 +10971,14 @@ const visualOptions$4 = {
       label: 'Step Before',
       value: 'curveStepBefore'
     }],
-    group: 'chart'
+    group: 'chart',
+    disabled: {
+      smooth: true
+    }
   },
   showDots: {
     type: 'boolean',
-    label: 'Show dots on data values',
+    label: 'Show all points',
     default: false,
     group: 'chart'
   },
@@ -10885,6 +10989,33 @@ const visualOptions$4 = {
       showDots: false
     },
     default: 2,
+    group: 'chart'
+  },
+  pointsJitter: {
+    type: 'number',
+    label: 'Points spread (0-1)',
+    default: 0.6,
+    step: 0.1,
+    min: 0,
+    max: 1,
+    group: 'chart',
+    disabled: {
+      showDots: false
+    }
+  },
+  pointsColored: {
+    type: 'boolean',
+    label: 'Points in the colour of their group',
+    default: false,
+    group: 'chart',
+    disabled: {
+      showDots: false
+    }
+  },
+  showQuartiles: {
+    type: 'boolean',
+    label: 'Show median and quartiles',
+    default: false,
     group: 'chart'
   },
   showLegend: {

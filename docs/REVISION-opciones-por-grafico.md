@@ -33,7 +33,7 @@ se oculta (o se atenúa si depende de otro interruptor), no se deja visible. Dum
 
 ## Orden previsto
 
-Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín → Barras apiladas / multiconjunto →
+Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas / multiconjunto →
 Beeswarm → Pastel → resto (jerarquías, flujos, tiempo, calendario…).
 
 ## Hecho
@@ -212,6 +212,23 @@ Antes: los nombres de las pilas (30 países) se pisaban; el título del eje X ca
 Corregido: los nombres giran 45° cuando no caben, el título del eje X va centrado bajo ellos y el trazado cede el hueco
 que falta del margen; título del eje Y (valor [agregación]) sobre el eje.
 Pendiente: la leyenda está desactivada por defecto y con 3 colores no se sabe qué es cada uno (decidir si se activa).
+
+### Violín, revisión completa con el panel real (`rawgraphs.violinplot`) ✔
+Recorrido con `ui13.mjs "Violin plot" Colours Text Axes Legend Shapes Size Chart` (tabla `treat.tsv`) y con el ejemplo del banco de pruebas.
+Funciona: colores, texto, ejes, leyenda, tamaño, contorno, tramas, rango Y manual, espacio entre violines.
+Problemas encontrados y corregidos (`rawgraphs-charts/src/violinplot`):
+- Con contorno (temas modernos) cada violín dejaba una línea recta hasta el borde del eje (y sin contorno una hebra fina): las
+  rebanadas vacías de los extremos se descartan y la forma se cierra en cero justo fuera del rango de los datos.
+- La forma era un histograma: con pocos datos por grupo salía en gotas separadas. Nueva opción «Suavizar la forma» (activada
+  por defecto): curva de densidad gaussiana (regla de Silverman) sobre el rango de los datos, sin colas más allá; «Suavizado»
+  (10–300, 100 = automático). Con ella apagada vuelve el histograma, y entonces se muestran «Número de intervalos» y «Tipo de
+  curva» (los dos se ocultan con el suavizado: no actúan).
+- «Mostrar puntos» pasa a «Mostrar todos los puntos»: antes negros y en columna recta. Ahora se dispersan dentro del ancho del
+  violín en cada altura («Dispersión de los puntos», 0–1) y pueden ir «del color de su grupo» (como en el Diagrama de caja).
+- Nueva opción «Mostrar mediana y cuartiles» (línea fina = bigotes 1,5 × IQR, línea gruesa = cuartiles, punto blanco = mediana).
+- «Ordenar violines por» pasa por defecto a «Original» (antes valor total = suma, sin sentido con negativos); «Padding» →
+  «Espacio entre violines».
+Pendiente menor: con grupos de muy pocos datos (6) la densidad sale casi como columnas; es el efecto de los datos.
 
 ### Violín (`rawgraphs.violinplot`) ✔
 Antes: títulos de eje en negro y negrita dentro del gráfico («weather» pisaba el eje); las puntas de los violines salían
