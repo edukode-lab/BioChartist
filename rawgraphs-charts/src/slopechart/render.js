@@ -89,7 +89,8 @@ export function render(
     .attr('height', griddingData[0].height)
 
   // draw the grid if asked
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg
       .append('g')
       .attr('id', 'grid')

@@ -48,8 +48,12 @@ export function render(
     left: marginLeft,
   }
 
+  // The axis titles sit outside the drawing (y above the axis, x below the names); the plot
+  // gives them the room the margins do not have
+  const extraTop = Math.max(0, (mapping['value'].value ? 18 : 0) - margin.top)
+  const extraBottom = Math.max(0, 15 + (mapping['group'].value ? 18 : 0) - margin.bottom)
   const chartWidth = width - margin.left - margin.right
-  const chartHeight = height - margin.top - margin.bottom
+  const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom
 
   //get vertical scale
   // iGraphs: a manual range keeps several figures on the same scale
@@ -101,7 +105,7 @@ export function render(
   const svg = d3
     .select(svgNode)
     .append('g')
-    .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+    .attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')')
     .attr('id', 'viz')
 
   const groupsDomain = nestedData.map((d) => d[0])
@@ -136,6 +140,7 @@ export function render(
         label: mapping['value'].value,
         showLabel: true,
         axisLabelStyles: styles.axisLabel,
+        labelAbove: -6,
       })
     )
 
@@ -144,26 +149,30 @@ export function render(
     .attr('id', 'x axis')
     .attr('transform', 'translate(0,' + chartHeight + ')')
     .call(d3.axisBottom(xScale))
-    .append('text')
-    .attr('x', chartWidth)
-    .attr('dy', -5)
-    .attr('text-anchor', 'end')
-    .text(mapping['group'].value)
-    .styles(styles.axisLabel)
+    .call((g) => {
+      if (!mapping['group'].value) return
+      g.append('text')
+        .styles(styles.axisLabel)
+        .attr('x', chartWidth / 2)
+        .attr('y', 29)
+        .attr('text-anchor', 'middle')
+        .text(mapping['group'].value)
+    })
 
-  if (manual) {
-    svg
-      .append('clipPath')
-      .attr('id', 'ig-violin-clip')
-      .append('rect')
-      .attr('width', chartWidth)
-      .attr('height', chartHeight)
-  }
+  // the first and last bins are padding that closes the shape at zero: they lie outside the
+  // axis and must not be drawn past it
+  svg
+    .append('clipPath')
+    .attr('id', 'ig-violin-clip')
+    .append('rect')
+    .attr('x', -margin.left)
+    .attr('width', chartWidth + margin.left + margin.right)
+    .attr('height', chartHeight)
 
   let shapes = svg
     .append('g')
     .attr('id', 'shapes')
-    .attr('clip-path', manual ? 'url(#ig-violin-clip)' : null)
+    .attr('clip-path', 'url(#ig-violin-clip)')
     .selectAll('g')
     .data(nestedData)
     .join('g')

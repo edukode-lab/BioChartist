@@ -133,6 +133,15 @@ describe('axis lines and tick marks', () => {
     expect(domains(svg).x.getAttribute('d')).toBe('M0.5,0.5H400.5')
     expect(svg.querySelectorAll('.tick text')[0].getAttribute('display')).toBeNull()
   })
+  it('gives the axis title the colour of the values and a lighter weight', () => {
+    const svg = chartWithAxes()
+    const title = document.createElementNS(NS, 'text')
+    title.textContent = 'height'
+    svg.querySelector('.y').appendChild(title)
+    applyAxesStyle(svg, { ...base, axisTextColor: '#6b7280' })
+    expect(title.style.fill).toMatch(/#6b7280|rgb\(107, 114, 128\)/)
+    expect(title.style.fontWeight).toBe('500')
+  })
   it('colours the values on the axes', () => {
     const svg = chartWithAxes()
     applyAxesStyle(svg, { ...base, axisTextColor: '#6b7280' })

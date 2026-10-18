@@ -203,3 +203,22 @@ Corregido (`rawgraphs-charts/src/meanerror`, `rawgraphs-app`):
   falta del margen, incluida la nota.
 - La caja de búsqueda de la página «Chart» solo sale si hay más de 5 opciones visibles (contaba también las ocultas).
 - Prueba `render.test.js` de las barras de error: usa márgenes que dejan sitio a títulos y nota.
+
+## Estilo moderno por tipo de gráfico (fase 15)
+Método: `rev.mjs` (harness, un tipo con dos temas: Moderno y Revista Nature) y mirar la imagen.
+
+### Barras apiladas (`rawgraphs.barchartstacked`) ✔
+Antes: los nombres de las pilas (30 países) se pisaban; el título del eje X caía sobre las barras; no había título del eje Y.
+Corregido: los nombres giran 45° cuando no caben, el título del eje X va centrado bajo ellos y el trazado cede el hueco
+que falta del margen; título del eje Y (valor [agregación]) sobre el eje.
+Pendiente: la leyenda está desactivada por defecto y con 3 colores no se sabe qué es cada uno (decidir si se activa).
+
+### Violín (`rawgraphs.violinplot`) ✔
+Antes: títulos de eje en negro y negrita dentro del gráfico («weather» pisaba el eje); las puntas de los violines salían
+por debajo del eje (solo se recortaba con rango manual).
+Corregido: Y sobre el eje y X bajo los nombres (igual que Boxplot); recorte siempre activo.
+
+### Genérico (afecta a todos)
+- El marco gris de cada panel («Mostrar rejilla de series») solo se dibuja cuando hay más de un panel (barras, multiconjunto,
+  apiladas, burbujas, bump, líneas, tarta, radar, slope, streamgraph).
+- Los títulos de eje toman el «Color de los valores» del tema y pasan a peso medio (`axesStyle.js`).

@@ -139,6 +139,15 @@ export function applyAxesStyle(svg, s) {
       if (hide) a.domain.setAttribute('display', 'none')
       else if (!ticksOn) a.domain.setAttribute('d', straightDomain(a.domain.getAttribute('d'), a.vertical))
     }
+    // the axis title (a text of the axis group that is no tick) follows the colour of the values
+    if (s.axisTextColor) {
+      Array.from(a.g.children)
+        .filter((c) => c.nodeName === 'text')
+        .forEach((t) => {
+          t.style.fill = s.axisTextColor
+          t.style.fontWeight = '500'
+        })
+    }
     a.ticks.forEach((t) => {
       const line = t.querySelector('line:not(.ig-grid)')
       if (line && !ticksOn) line.setAttribute('display', 'none')

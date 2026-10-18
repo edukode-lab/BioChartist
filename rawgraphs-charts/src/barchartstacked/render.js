@@ -3,6 +3,17 @@ import { legend, dateFormats } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
 
+// width of a text in the axis font, to know before drawing whether labels collide
+function textWidth(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '10px Arial, sans-serif'
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * 5.5
+  }
+}
+
 export function render(
   svgNode,
   data,
@@ -151,7 +162,8 @@ export function render(
   const barsDomain = [...new Set(data.map((d) => d.bars))]
 
   // add grid
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg
       .append('g')
       .attr('id', 'grid')
@@ -176,7 +188,17 @@ export function render(
 
     // compute each serie width and height
     const serieWidth = d.width - margin.right - margin.left
-    const serieHeight = d.height - margin.top - margin.bottom
+
+    // The names of the stacks turn when they would touch, and the title goes
+    // below them; the plot gives them the room the bottom margin does not have.
+    const widest = d3.max(stacksDomain, (b) => textWidth(b)) || 0
+    const showTitles = serieIndex == 0 || repeatAxesLabels
+    const turnLabels = widest + 6 > serieWidth / stacksDomain.length
+    const tickBlock = turnLabels ? 9 + widest * 0.71 + 6 : 15
+    const titleBlock = showTitles && mapping.stacks.value ? 16 : 0
+    const extraBottom = Math.max(0, tickBlock + titleBlock - margin.bottom)
+    const serieHeight = d.height - margin.top - margin.bottom - extraBottom
+    const valueTitle = mapping.size && mapping.size.value ? `${mapping.size.value} [${mapping.size.config.aggregation}]` : ''
 
     //prepare data for stack
     let localStack = Array.from(
@@ -263,11 +285,41 @@ export function render(
       .attr('id', 'xAxis')
       .attr('transform', 'translate(0,' + sizeScale(0) + ')')
       .call(d3.axisBottom(stacksScale).tickSizeOuter(0))
+      .call((g) => {
+        if (turnLabels) {
+          g.selectAll('.tick text')
+            .attr('transform', 'rotate(-45)')
+            .attr('text-anchor', 'end')
+            .attr('dx', '-0.4em')
+            .attr('dy', '0.2em')
+        }
+      })
+      // the title of the stacks, centred under the names
+      .call((g) =>
+        g
+          .append('text')
+          .attr('x', serieWidth / 2)
+          .attr('y', tickBlock + 12)
+          .attr('text-anchor', 'middle')
+          .attr('display', showTitles ? null : 'none')
+          .text(mapping.stacks.value)
+          .styles(styles.axisLabel)
+      )
 
     const yAxis = selection
       .append('g')
       .attr('id', 'yAxis')
       .call(d3.axisLeft(sizeScale).tickSizeOuter(0))
+      .call((g) =>
+        g
+          .append('text')
+          .attr('x', 0)
+          .attr('y', -8)
+          .attr('text-anchor', 'start')
+          .attr('display', showTitles && valueTitle ? null : 'none')
+          .text(valueTitle)
+          .styles(styles.axisLabel)
+      )
 
     if (showSeriesLabels) {
       d3.select(this)
@@ -277,16 +329,6 @@ export function render(
         .text((d) => d.data[0])
         .styles(styles.seriesLabel)
     }
-
-    // add the x axis titles
-    selection
-      .append('text')
-      .attr('y', serieHeight - 4)
-      .attr('x', serieWidth)
-      .attr('text-anchor', 'end')
-      .attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none')
-      .text(mapping.stacks.value)
-      .styles(styles.axisLabel)
   })
 
   // add legend

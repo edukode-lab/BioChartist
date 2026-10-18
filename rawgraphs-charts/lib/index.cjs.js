@@ -800,7 +800,7 @@ const mapData$u = function (data, mapping, dataTypes, dimensions) {
 const formatValue = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // width of a text in the axis font, to know before drawing whether labels collide
-function textWidth$1(text) {
+function textWidth$2(text) {
   try {
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = '10px Arial, sans-serif';
@@ -910,14 +910,15 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
   const barsDomain = d3__namespace.rollups(data, v => d3__namespace.sum(v, d => d.size), d => d.bars).sort(barsSortings[sortBarsBy]).map(d => d[0]);
 
   // add grid
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg.append('g').attr('id', 'grid').selectAll('rect').data(griddingData).enter().append('rect').attr('x', d => d.x).attr('y', d => d.y).attr('width', d => d.width).attr('height', d => d.height).attr('fill', 'none').attr('stroke', '#ccc');
   }
   series.each(function (d, seriesIndex) {
     // make a local selection for each serie
     // horizontal bars: the names of the bars sit on the left; the plot gives them the room
     // the left margin does not have
-    const widest = d3__namespace.max(barsDomain, b => textWidth$1(b)) || 0;
+    const widest = d3__namespace.max(barsDomain, b => textWidth$2(b)) || 0;
     const extraLeft = horizontalBars ? Math.max(0, widest + 14 - margin.left) : 0;
     const selection = d3__namespace.select(this).append('g').attr('transform', 'translate(' + (margin.left + extraLeft) + ',' + margin.top + ')');
 
@@ -950,7 +951,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     const seriesDomain = [Math.min(0, seriesMin), Math.max(0, seriesMax)];
 
     // values written at the end of horizontal bars need room on the right
-    const valueRoom = showValues && horizontalBars ? (d3__namespace.max(d.data[1], b => textWidth$1(formatValue(b.size))) || 0) + 8 : 0;
+    const valueRoom = showValues && horizontalBars ? (d3__namespace.max(d.data[1], b => textWidth$2(formatValue(b.size))) || 0) + 8 : 0;
     const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : seriesDomain).nice().range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0]);
     selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => {
       return horizontalBars ? sizeScale(Math.min(0, d.size)) : barScale(d.bars);
@@ -1304,7 +1305,8 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
   const barsDomain = [...new Set(data.map(d => d.bars))];
 
   // add grid
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg.append('g').attr('id', 'grid').selectAll('rect').data(griddingData).enter().append('rect').attr('x', d => d.x).attr('y', d => d.y).attr('width', d => d.width).attr('height', d => d.height).attr('fill', 'none').attr('stroke', '#ccc');
   }
   series.each(function (d, serieIndex) {
@@ -1560,6 +1562,16 @@ const mapData$s = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
+// width of a text in the axis font, to know before drawing whether labels collide
+function textWidth$1(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '10px Arial, sans-serif';
+    return ctx.measureText(String(text)).width;
+  } catch (e) {
+    return String(text).length * 5.5;
+  }
+}
 function render$s(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
     // artboard options
@@ -1661,7 +1673,8 @@ function render$s(svgNode, data, visualOptions, mapping, originalData, styles) {
   const barsDomain = [...new Set(data.map(d => d.bars))];
 
   // add grid
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg.append('g').attr('id', 'grid').selectAll('rect').data(griddingData).enter().append('rect').attr('x', d => d.x).attr('y', d => d.y).attr('width', d => d.width).attr('height', d => d.height).attr('fill', 'none').attr('stroke', '#ccc');
   }
   series.each(function (d, serieIndex) {
@@ -1670,7 +1683,17 @@ function render$s(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // compute each serie width and height
     const serieWidth = d.width - margin.right - margin.left;
-    const serieHeight = d.height - margin.top - margin.bottom;
+
+    // The names of the stacks turn when they would touch, and the title goes
+    // below them; the plot gives them the room the bottom margin does not have.
+    const widest = d3__namespace.max(stacksDomain, b => textWidth$1(b)) || 0;
+    const showTitles = serieIndex == 0 || repeatAxesLabels;
+    const turnLabels = widest + 6 > serieWidth / stacksDomain.length;
+    const tickBlock = turnLabels ? 9 + widest * 0.71 + 6 : 15;
+    const titleBlock = showTitles && mapping.stacks.value ? 16 : 0;
+    const extraBottom = Math.max(0, tickBlock + titleBlock - margin.bottom);
+    const serieHeight = d.height - margin.top - margin.bottom - extraBottom;
+    const valueTitle = mapping.size && mapping.size.value ? `${mapping.size.value} [${mapping.size.config.aggregation}]` : '';
 
     //prepare data for stack
     let localStack = Array.from(d3__namespace.rollup(d.data[1], ([e]) => e, e => e.stacks, e => e.bars));
@@ -1702,14 +1725,17 @@ function render$s(svgNode, data, visualOptions, mapping, originalData, styles) {
     let localDomain = [0, d3__namespace.max(d3__namespace.rollups(d.data[1], v => d3__namespace.sum(v, d => d.size), d => d.stacks).map(d => d[1]))];
     const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : localDomain).nice().range([serieHeight, 0]);
     selection.selectAll('g').data(stackedData).join('g').attr('id', d => d.key).attr('fill', d => colorScale(d.key)).selectAll('rect').data(d => d).join('rect').attr('x', d => stacksScale(d.data[0])).attr('y', d => sizeScale(d[1])).attr('width', stacksScale.bandwidth()).attr('height', d => serieHeight - sizeScale(d[1] - d[0]));
-    selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + sizeScale(0) + ')').call(d3__namespace.axisBottom(stacksScale).tickSizeOuter(0));
-    selection.append('g').attr('id', 'yAxis').call(d3__namespace.axisLeft(sizeScale).tickSizeOuter(0));
+    selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + sizeScale(0) + ')').call(d3__namespace.axisBottom(stacksScale).tickSizeOuter(0)).call(g => {
+      if (turnLabels) {
+        g.selectAll('.tick text').attr('transform', 'rotate(-45)').attr('text-anchor', 'end').attr('dx', '-0.4em').attr('dy', '0.2em');
+      }
+    })
+    // the title of the stacks, centred under the names
+    .call(g => g.append('text').attr('x', serieWidth / 2).attr('y', tickBlock + 12).attr('text-anchor', 'middle').attr('display', showTitles ? null : 'none').text(mapping.stacks.value).styles(styles.axisLabel));
+    selection.append('g').attr('id', 'yAxis').call(d3__namespace.axisLeft(sizeScale).tickSizeOuter(0)).call(g => g.append('text').attr('x', 0).attr('y', -8).attr('text-anchor', 'start').attr('display', showTitles && valueTitle ? null : 'none').text(valueTitle).styles(styles.axisLabel));
     if (showSeriesLabels) {
       d3__namespace.select(this).append('text').attr('x', 4).attr('y', 4).text(d => d.data[0]).styles(styles.seriesLabel);
     }
-
-    // add the x axis titles
-    selection.append('text').attr('y', serieHeight - 4).attr('x', serieWidth).attr('text-anchor', 'end').attr('display', serieIndex == 0 || repeatAxesLabels ? null : 'none').text(mapping.stacks.value).styles(styles.axisLabel);
   });
 
   // add legend
@@ -2963,7 +2989,8 @@ function render$p(svgNode, data, visualOptions, mapping, originalData, styles) {
   const extraBottom = Math.max(0, 15 + (mapping['x'].value ? 16 : 0) - margin.bottom);
 
   // draw the grid if asked
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg.append('g').attr('id', 'grid').selectAll('rect').data(griddingData).enter().append('rect').attr('x', d => d.x).attr('y', d => d.y).attr('width', d => d.width).attr('height', d => d.height).attr('fill', 'none').attr('stroke', '#ccc');
   }
 
@@ -3631,7 +3658,8 @@ function render$o(svgNode, data, visualOptions, mapping, originalData, styles) {
   xScale.domain(xDomain).range([0, griddingData[0].width - margin.right - margin.left]);
 
   // add grid
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg.append('g').attr('id', 'grid').selectAll('rect').data(griddingData).enter().append('rect').attr('x', d => d.x).attr('y', d => d.y).attr('width', d => d.width).attr('height', d => d.height).attr('fill', 'none').attr('stroke', '#ccc');
   }
 
@@ -7121,7 +7149,8 @@ function render$e(svgNode, data, visualOptions, mapping, originalData, styles) {
   } : null; // @TODO it should be better to have always the same kind of object in mapping
 
   // add grid
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg.append('g').attr('id', 'grid').selectAll('rect').data(griddingData).enter().append('rect').attr('x', d => d.x).attr('y', d => d.y).attr('width', d => d.width).attr('height', d => d.height).attr('fill', 'none').attr('stroke', '#ccc');
   }
   // now add everything to each series
@@ -8272,7 +8301,8 @@ function render$b(svgNode, data, visualOptions, mapping, originalData, styles) {
   const sizeScale = d3__namespace.scaleSqrt().domain([0, d3__namespace.max(data, d => d.totalValue)]).range([0, maxRadius]);
 
   // add grid
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg.append('g').attr('id', 'grid').selectAll('rect').data(griddingData).enter().append('rect').attr('x', d => d.x).attr('y', d => d.y).attr('width', d => d.width).attr('height', d => d.height).attr('fill', 'none').attr('stroke', '#ccc');
   }
 
@@ -8644,7 +8674,8 @@ function render$a(svgNode, data, visualOptions, mapping, originalData, styles) {
   const axesGrid = d3__namespace.scaleLinear().domain([maxValue, 0]).rangeRound([innerRadius, outerRadius]);
 
   // add grid
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg.append('g').attr('id', 'grid').selectAll('rect').data(griddingData).enter().append('rect').attr('x', d => d.x).attr('y', d => d.y).attr('width', d => d.width).attr('height', d => d.height).attr('fill', 'none').attr('stroke', '#ccc');
   }
   /*
@@ -9201,7 +9232,8 @@ function render$8(svgNode, data, visualOptions, mapping, originalData, styles) {
   svg.append('clipPath').attr('id', 'serieClipPath').append('rect').attr('x', 0).attr('y', 0).attr('width', griddingData[0].width).attr('height', griddingData[0].height);
 
   // draw the grid if asked
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg.append('g').attr('id', 'grid').selectAll('rect').data(griddingData).enter().append('rect').attr('x', d => d.x).attr('y', d => d.y).attr('width', d => d.width).attr('height', d => d.height).attr('fill', 'none').attr('stroke', '#ccc');
   }
 
@@ -9566,7 +9598,8 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   xScale.domain(xDomain).range([0, griddingData[0].width - margin.right - margin.left]);
 
   // add grid
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg.append('g').attr('id', 'grid').selectAll('rect').data(griddingData).enter().append('rect').attr('x', d => d.x).attr('y', d => d.y).attr('width', d => d.width).attr('height', d => d.height).attr('fill', 'none').attr('stroke', '#ccc');
   }
 
@@ -10673,8 +10706,13 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
     bottom: marginBottom,
     left: marginLeft
   };
+
+  // The axis titles sit outside the drawing (y above the axis, x below the names); the plot
+  // gives them the room the margins do not have
+  const extraTop = Math.max(0, (mapping['value'].value ? 18 : 0) - margin.top);
+  const extraBottom = Math.max(0, 15 + (mapping['group'].value ? 18 : 0) - margin.bottom);
   const chartWidth = width - margin.left - margin.right;
-  const chartHeight = height - margin.top - margin.bottom;
+  const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom;
 
   //get vertical scale
   // iGraphs: a manual range keeps several figures on the same scale
@@ -10701,7 +10739,7 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
 
   // add background
   d3__namespace.select(svgNode).append('rect').attr('width', showLegend ? width + legendWidth : width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
-  const svg = d3__namespace.select(svgNode).append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')').attr('id', 'viz');
+  const svg = d3__namespace.select(svgNode).append('g').attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')').attr('id', 'viz');
   const groupsDomain = nestedData.map(d => d[0]);
   const xScale = d3__namespace.scaleBand().range([0, chartWidth]).domain(groupsDomain).padding(padding / (chartWidth / groupsDomain.length)); // convert padding from pixel to percentage @TODO: not working, check
 
@@ -10719,13 +10757,18 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
     yTicksOuter,
     label: mapping['value'].value,
     showLabel: true,
-    axisLabelStyles: styles.axisLabel
+    axisLabelStyles: styles.axisLabel,
+    labelAbove: -6
   }));
-  svg.append('g').attr('id', 'x axis').attr('transform', 'translate(0,' + chartHeight + ')').call(d3__namespace.axisBottom(xScale)).append('text').attr('x', chartWidth).attr('dy', -5).attr('text-anchor', 'end').text(mapping['group'].value).styles(styles.axisLabel);
-  if (manual) {
-    svg.append('clipPath').attr('id', 'ig-violin-clip').append('rect').attr('width', chartWidth).attr('height', chartHeight);
-  }
-  let shapes = svg.append('g').attr('id', 'shapes').attr('clip-path', manual ? 'url(#ig-violin-clip)' : null).selectAll('g').data(nestedData).join('g').attr('id', d => d[0]).attr('transform', d => 'translate(' + xScale(d[0]) + ' ,0)').style('fill', d => colorScale(d[1].color));
+  svg.append('g').attr('id', 'x axis').attr('transform', 'translate(0,' + chartHeight + ')').call(d3__namespace.axisBottom(xScale)).call(g => {
+    if (!mapping['group'].value) return;
+    g.append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 29).attr('text-anchor', 'middle').text(mapping['group'].value);
+  });
+
+  // the first and last bins are padding that closes the shape at zero: they lie outside the
+  // axis and must not be drawn past it
+  svg.append('clipPath').attr('id', 'ig-violin-clip').append('rect').attr('x', -margin.left).attr('width', chartWidth + margin.left + margin.right).attr('height', chartHeight);
+  let shapes = svg.append('g').attr('id', 'shapes').attr('clip-path', 'url(#ig-violin-clip)').selectAll('g').data(nestedData).join('g').attr('id', d => d[0]).attr('transform', d => 'translate(' + xScale(d[0]) + ' ,0)').style('fill', d => colorScale(d[1].color));
   shapes.append('path').datum(d => {
     const delta = d[1].bins[0].x1 - d[1].bins[0].x0;
     const completeShape = [...d[1].bins]; // make a copy
