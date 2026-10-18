@@ -230,3 +230,10 @@ con paleta viva (índigo, esmeralda, ámbar, rosa, cian), puntos del color del g
 - Nuevo control «Oscurecer el contorno» (`shapeStrokeDarken`, 0 por defecto, solo manual).
 - «Solo el extremo» redondea únicamente las barras que el gráfico marca con la clase `ig-bar-mark` (barras, multiconjunto,
   apiladas, media ± error); treemap, celdas y cajas se redondean por todas las esquinas.
+
+### Destacar una categoría (fase 16)
+Página Colores → «Destacar una categoría»: la elegida mantiene su color y las demás se apagan (tono claro de su propio color, o
+gris). Vale para cualquier gráfico con categorías de color (`highlight`, `highlightRest`; `highlight` es contenido: los temas
+lo respetan y no lo guardan). La lista de colores por categoría sigue mostrando los colores reales para poder editarlos.
+Pendiente (decidido «más adelante»): temas por tipo de gráfico que traigan también opciones del gráfico (orientación, orden,
+valores), p. ej. «Barras destacadas»; se decide al terminar la revisión por tipo.

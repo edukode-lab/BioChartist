@@ -4,7 +4,7 @@
 // so they survive reordering and new rows.
 import React, { useState } from 'react'
 import S from './Inspector.module.scss'
-import { ColorField, Section, SliderField } from './controls'
+import { ColorField, Section, SegmentedField, SelectField, SliderField } from './controls'
 import { ColorInput } from './ColorPicker'
 import { cssToHex, PALETTE_GROUPS, PALETTES, paletteColors } from '../../igraphs/globalStyle'
 import { useT } from '../../igraphs/i18n'
@@ -102,6 +102,28 @@ export default function ColorsPage({ style, setStyle, palette, colors, continuou
 
   return (
     <>
+      {items.length > 1 && !single && (
+        <Section title={t('colors.highlightTitle')}>
+          <>
+                <SelectField
+                  label={t('colors.highlight')}
+                  value={style.highlight && items.some((it) => it.name === style.highlight) ? style.highlight : ''}
+                  onChange={(v) => setStyle((prev) => ({ ...prev, highlight: v || null }))}
+                  options={[{ value: '', label: t('colors.highlightNone') }, ...items.map((it) => ({ value: it.name, label: it.name }))]}
+                />
+                {style.highlight && items.some((it) => it.name === style.highlight) && (
+                  <SegmentedField
+                    label={t('colors.highlightRest')}
+                    value={style.highlightRest}
+                    onChange={(v) => setStyle((prev) => ({ ...prev, highlightRest: v }))}
+                    options={['light', 'grey'].map((v) => ({ value: v, label: t('colors.highlightRest.' + v) }))}
+                  />
+                )}
+          </>
+          <p className={S.note}>{t('colors.highlightHelp')}</p>
+        </Section>
+      )}
+
       <Section
         title={t('style.palette')}
         extra={

@@ -80,13 +80,15 @@ export function paletteColors(pal, n) {
 export { STYLE_PRESETS } from './presets'
 
 // what the user wrote rather than how it looks: quick styles and resets keep it
-export const CONTENT_KEYS = ['title', 'subtitle', 'caption', 'labels', 'categoryOrder', 'panelLabel', 'labelOffsets']
+export const CONTENT_KEYS = ['title', 'subtitle', 'caption', 'labels', 'categoryOrder', 'panelLabel', 'labelOffsets', 'highlight']
 
 export const DEFAULT_STYLE = {
   palette: '',
   paletteReverse: false,
   customColors: null, // older projects: edited list that replaces the palette's colours
   colorsByCategory: null, // { category name: '#rrggbb' } chosen one by one
+  highlight: null, // name of the category that keeps its colour while the others fade (about the data, so themes keep it)
+  highlightRest: 'light', // how the others fade: light (a pale tint of their own colour) | grey
   fillOpacity: 100, // % opacity of the data shapes' fill
   labels: null, // { text in the chart (column or category): text shown instead }
   categoryOrder: null, // { column: [values in the wanted order] } (applied to the rows, see render.js)
@@ -303,6 +305,9 @@ function recolor(svg, s, pal, colorInfo) {
   const colors = extended ? extendPalette(base, n) : base
   const overrides = s.colorsByCategory || {}
   const finals = items.map((it, i) => overrides[it.name] || colors[i] || cssToHex(it.color))
+  // one category in its colour, the rest faded (the colour list keeps showing the real colours)
+  const lit = s.highlight && items.some((it) => it.name === s.highlight) ? s.highlight : null
+  const painted = lit ? finals.map((c, i) => (items[i].name === lit ? c : fadeColor(c, s.highlightRest))) : finals
   const result = {
     categories: items.length || map.size,
     colors: base.length,
@@ -316,7 +321,7 @@ function recolor(svg, s, pal, colorInfo) {
   let next = 0
   map.forEach((_, key) => {
     if (byDefault.has(key)) {
-      target.set(key, finals[byDefault.get(key)])
+      target.set(key, painted[byDefault.get(key)])
       index.set(key, byDefault.get(key))
     } else if (!items.length) {
       // without categories every data colour follows the palette in order;
@@ -466,6 +471,15 @@ const same = (a, b) => a === b || JSON.stringify(a ?? null) === JSON.stringify(b
 const isDefault = (s) => Object.keys(DEFAULT_STYLE).every((k) => same(s[k], DEFAULT_STYLE[k]))
 const hasOverrides = (s) => !!s.colorsByCategory && Object.keys(s.colorsByCategory).length > 0
 
+/** A colour faded for the categories that are not highlighted: a pale tint of itself, or grey. */
+export function fadeColor(hex, mode = 'light') {
+  if (mode === 'grey') return '#d3d8e0'
+  const c = rgb(hex)
+  if (!c || Number.isNaN(c.r)) return hex
+  const mix = (v) => Math.round(v + (255 - v) * 0.62)
+  return toHex(mix(c.r), mix(c.g), mix(c.b))
+}
+
 /**
  * @param {Element} container  node the chart rendered into (svg is firstChild)
  * @param {object} style       values shaped like DEFAULT_STYLE
@@ -484,7 +498,7 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   // 0. colours: palette, colours chosen per category, fill opacity
   const pal = PALETTES.find((p) => p.id === s.palette)
   let palette = null
-  if ((pal && pal.id) || hasOverrides(s) || Number(s.fillOpacity) < 100 || Number(s.shapeStroke) > 0 || s.patterns) {
+  if ((pal && pal.id) || hasOverrides(s) || s.highlight || Number(s.fillOpacity) < 100 || Number(s.shapeStroke) > 0 || s.patterns) {
     palette = hasContinuousScale(options) ? { status: 'continuous', colors: 0, categories: 0, items: [] } : recolor(svg, s, pal, colorInfo)
   }
 

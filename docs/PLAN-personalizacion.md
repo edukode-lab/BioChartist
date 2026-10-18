@@ -28,6 +28,8 @@ Cada fase es uno o varios commits y termina con la etiqueta `fase-N`.
 | 12c | Marcas de significación (Welch / ANOVA + Tukey / Dunnett, validadas con SciPy) y cuadro de estadística con valores p | hecha |
 | 13 | Panel de la gráfica: zoom −/+ y Ctrl+rueda, Ajustar amplía en el editor, arrastrar textos; temas como tarjetas (12 temas, 7 paletas, fondo y esquinas redondeadas); letra de panel sin solapes | hecha |
 | 14 | Estilo moderno: líneas de eje (ambas / base / vert. / ninguna), marcas en los valores, color de los valores; barras redondeadas solo en el extremo (también apiladas); contorno del color de cada forma; temas en grupos (modernos, académicos y revistas: Nature, Science, clínica, tesis; presentación e impresión); paletas de 12 colores, grupo pastel (8 paletas) y de revistas (AAAS, NEJM, Lancet, JAMA, JCO); valores sobre las barras, etiquetas del color de su línea, bigotes continuos o discontinuos, puntos del color de su grupo; Inter incluida en las exportaciones | hecha |
+| 15 | Estilo suave de referencia (paleta «Índigo suave», contorno intenso con relleno al 20 %), apiladas y violín con el estilo moderno, marcas `ig-bar-mark` | hecha |
+| 16 | Destacar una categoría (resto en tono claro o gris) en la página Colores | hecha |
 
 Reglas de todas las fases: cada texto nuevo en ES y EN (`src/igraphs/i18n.js`);
 cada campo de estilo nuevo con valor por defecto en `DEFAULT_STYLE`, para que los

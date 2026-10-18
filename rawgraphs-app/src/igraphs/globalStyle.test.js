@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyGlobalStyle, barBaseline, darken, DEFAULT_STYLE, extendPalette, PALETTES, paletteColors, roundedEndPath } from './globalStyle'
+import { applyGlobalStyle, barBaseline, darken, DEFAULT_STYLE, extendPalette, fadeColor, PALETTES, paletteColors, roundedEndPath } from './globalStyle'
 
 const NS = 'http://www.w3.org/2000/svg'
 
@@ -172,6 +172,32 @@ describe('colours by category', () => {
     const { container, svg } = drawn()
     applyGlobalStyle(container, { ...DEFAULT_STYLE, colorsByCategory: { N: '#000000' } }, {}, info)
     expect(fills(svg).map(toRgb)).toEqual(['rgb(31, 119, 180)', 'rgb(0, 0, 0)', 'rgb(127, 127, 127)', 'rgb(31, 119, 180)'])
+  })
+
+  it('highlights one category and fades the others to a pale tint of their own colour', () => {
+    const { container, svg } = drawn()
+    const { palette } = applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe', highlight: 'N' }, {}, info)
+    const f = fills(svg).map(toRgb)
+    expect(f[1]).toBe(okabeHex[1]) // N keeps its colour
+    expect(f[0]).toBe(toRgb(fadeColor(okabe[0])))
+    expect(f[2]).toBe(toRgb(fadeColor(okabe[2])))
+    // the colour list keeps showing the real colours, so each can still be edited
+    expect(palette.items.map((i) => toRgb(i.color.toLowerCase()))).toEqual(okabeHex.slice(0, 3))
+  })
+
+  it('fades the others to grey when asked, and ignores a highlight that is no category', () => {
+    const { container, svg } = drawn()
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe', highlight: 'Control', highlightRest: 'grey' }, {}, info)
+    expect(fills(svg).map(toRgb)).toEqual([okabeHex[0], 'rgb(211, 216, 224)', 'rgb(211, 216, 224)', okabeHex[0]])
+    const other = drawn()
+    applyGlobalStyle(other.container, { ...DEFAULT_STYLE, palette: 'okabe', highlight: 'Gone' }, {}, info)
+    expect(fills(other.svg).map(toRgb)).toEqual([okabeHex[0], okabeHex[1], okabeHex[2], okabeHex[0]])
+  })
+
+  it('a highlight alone (no palette) fades the chart colours', () => {
+    const { container, svg } = drawn()
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, highlight: 'Control', highlightRest: 'grey' }, {}, info)
+    expect(fills(svg).map(toRgb)).toEqual(['rgb(31, 119, 180)', 'rgb(211, 216, 224)', 'rgb(211, 216, 224)', 'rgb(31, 119, 180)'])
   })
 
   it('leaves derived shades that are no category as they are', () => {
