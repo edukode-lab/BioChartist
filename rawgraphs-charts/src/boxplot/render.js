@@ -176,6 +176,7 @@ export function render(
     .attr('x2', (d) => xScale(d[1].group))
     .attr('y1', (d) => yScale(d[1].range[1]))
     .attr('y2', (d) => yScale(d[1].range[0]))
+    .attr('class', 'ig-whisker')
     .attr('stroke', (d) => colorScale(d[1].color))
     .attr('stroke-dasharray', whiskersDashed ? 4 : null)
 
@@ -186,6 +187,7 @@ export function render(
     .attr('x2', (d) => xScale(d[1].group) + barsWidth / 2)
     .attr('y1', (d) => yScale(d[1].range[1]))
     .attr('y2', (d) => yScale(d[1].range[1]))
+    .attr('class', 'ig-whisker')
     .attr('stroke', (d) => colorScale(d[1].color))
 
   boxplots
@@ -194,6 +196,7 @@ export function render(
     .attr('x2', (d) => xScale(d[1].group) + barsWidth / 2)
     .attr('y1', (d) => yScale(d[1].range[0]))
     .attr('y2', (d) => yScale(d[1].range[0]))
+    .attr('class', 'ig-whisker')
     .attr('stroke', (d) => colorScale(d[1].color))
 
   // add the boxes

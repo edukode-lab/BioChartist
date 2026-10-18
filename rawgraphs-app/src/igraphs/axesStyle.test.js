@@ -142,6 +142,19 @@ describe('axis lines and tick marks', () => {
     expect(title.style.fill).toMatch(/#6b7280|rgb\(107, 114, 128\)/)
     expect(title.style.fontWeight).toBe('500')
   })
+  it('hides the values of one axis or both, keeping the lines and the titles', () => {
+    const shown = (svg) => [...svg.querySelectorAll('.tick text')].filter((x) => x.getAttribute('display') !== 'none').map((x) => x.textContent)
+    let svg = chartWithAxes()
+    applyAxesStyle(svg, { ...base, axisValues: 'x' }) // only the horizontal axis keeps its values
+    expect(shown(svg)).toEqual(['A', 'B'])
+    svg = chartWithAxes()
+    applyAxesStyle(svg, { ...base, axisValues: 'y' })
+    expect(shown(svg)).toEqual(['0', '0.5', '1.0'])
+    svg = chartWithAxes()
+    applyAxesStyle(svg, { ...base, axisValues: 'none' })
+    expect(shown(svg)).toEqual([])
+    expect(svg.querySelectorAll('.domain')).toHaveLength(2)
+  })
   it('colours the values on the axes', () => {
     const svg = chartWithAxes()
     applyAxesStyle(svg, { ...base, axisTextColor: '#6b7280' })

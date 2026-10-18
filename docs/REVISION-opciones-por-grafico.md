@@ -237,3 +237,12 @@ gris). Vale para cualquier gráfico con categorías de color (`highlight`, `high
 lo respetan y no lo guardan). La lista de colores por categoría sigue mostrando los colores reales para poder editarlos.
 Pendiente (decidido «más adelante»): temas por tipo de gráfico que traigan también opciones del gráfico (orientación, orden,
 valores), p. ej. «Barras destacadas»; se decide al terminar la revisión por tipo.
+
+### Valores de los ejes y diagrama de caja (fase 17)
+- Ejes → «Valores de los ejes» (Ambos / Horiz. / Vert. / No): quita los números o nombres de un eje o de los dos, sin tocar
+  líneas ni títulos (`axisValues`). Pensado para barras con el valor escrito sobre ellas.
+- Diagrama de caja: la figura de referencia se reproduce solo con el panel: tema Moderno suave; Formas → «Ancho de las cajas» 54,
+  «Diámetro de los puntos» 7, «Mostrar todos los puntos» y «Puntos del color de su grupo». Valor = `height_cm` (el autoasignado
+  elegía la columna `replicate`; pendiente revisar esa asignación automática).
+- «Puntos del color de su grupo» y «Bigotes discontinuos» pasan de Gráfico a Formas, junto a «Mostrar todos los puntos».
+- Bigotes (clase `ig-whisker`) toman el grosor del contorno; la mediana (`ig-median`) es 1,7 veces más gruesa.

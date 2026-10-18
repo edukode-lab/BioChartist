@@ -134,6 +134,14 @@ export function applyAxesStyle(svg, s) {
       if (width) l.style.strokeWidth = String(width)
       if (color) l.style.stroke = color
     })
+    const valuesMode = s.axisValues || 'all'
+    const hideValues = valuesMode === 'none' || (valuesMode === 'x' && a.vertical) || (valuesMode === 'y' && !a.vertical)
+    a.ticks.forEach((t) => {
+      const text = t.querySelector('text')
+      if (!text) return
+      if (hideValues) text.setAttribute('display', 'none')
+      else text.removeAttribute('display')
+    })
     if (a.domain) {
       const hide = lineMode === 'none' || (lineMode === 'x' && a.vertical) || (lineMode === 'y' && !a.vertical)
       if (hide) a.domain.setAttribute('display', 'none')

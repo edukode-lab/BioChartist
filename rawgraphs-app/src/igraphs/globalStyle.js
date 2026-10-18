@@ -105,6 +105,7 @@ export const DEFAULT_STYLE = {
   axisGrid: 'none', // none | y (horizontal lines) | x (vertical lines) | both
   axisLines: 'all', // which axis lines are drawn: all | x (horizontal ones) | y (vertical ones) | none
   axisTicks: true, // the small marks at each value
+  axisValues: 'all', // whose values (the numbers or names) are written: all | x (horizontal axis only) | y (vertical axis only) | none
   axisTextColor: '', // colour of the values on the axes; '' = the text colour
   gridColor: '#e3e6eb',
   gridDash: 'solid', // solid | dashed | dotted
@@ -528,16 +529,17 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   // bigger text or another font can make names overlap that did not before
   if (s.fontScale !== 100 || s.axisFontScale !== 100 || s.fontFamily) hideOverlappingTexts(svg)
   roundMarks(svg, Number(s.barRadius) || 0, s.barCorners)
-  // the median is drawn in the background colour across the box; on a translucent box
-  // it would vanish, so it takes the box's colour
-  if (Number(s.fillOpacity) < 60) {
+  // box plots: whiskers follow the outline width and the median is a little thicker; the median is
+  // drawn in the background colour across the box, so on a translucent box it takes the box's colour
+  const line = Number(s.shapeStroke) || 0
+  if (line > 0) svg.querySelectorAll('line.ig-whisker').forEach((l) => (l.style.strokeWidth = String(line)))
+  if (line > 0 || Number(s.fillOpacity) < 60) {
     svg.querySelectorAll('line.ig-median').forEach((l) => {
       const box = l.parentNode.querySelector('rect')
       // the box outline when it has one (it may be darker), else the fill
-      const c = box && ((Number(s.shapeStroke) > 0 && box.style.stroke) || box.style.fill || box.getAttribute('fill'))
-      if (!c || c.startsWith('url')) return
-      l.style.stroke = c
-      l.style.strokeWidth = '2.5'
+      const c = box && ((line > 0 && box.style.stroke) || box.style.fill || box.getAttribute('fill'))
+      if (Number(s.fillOpacity) < 60 && c && !c.startsWith('url')) l.style.stroke = c
+      l.style.strokeWidth = String(line > 0 ? line * 1.7 : 2.5)
     })
   }
   placeLegend(svg, s.legendPosition, options)

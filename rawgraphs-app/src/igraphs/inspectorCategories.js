@@ -34,7 +34,7 @@ const BY_ID = {
 const MARKS = new Set([
   'dotsDiameter', 'maxDiameter', 'keepInsideAxes', 'minDiameter', 'diameter', 'barsWidth', 'barsPadding', 'barPadding',
   'showStroke', 'strokeWidth', 'strokeOpacity', 'fillOpacity', 'linksOpacity', 'linkOpacity',
-  'groupOpacity', 'groupStrokeWidth', 'showPoints', 'pointsJitter', 'capWidth', 'errorWidth', 'showDots', 'nodesWidth', 'nodeSize',
+  'groupOpacity', 'groupStrokeWidth', 'showPoints', 'pointsJitter', 'pointsColored', 'whiskersDashed', 'capWidth', 'errorWidth', 'showDots', 'nodesWidth', 'nodeSize',
   'showHeads', 'headRadius', 'ringWidth', 'arcTichkness', 'rounding', 'innerDiameter', 'chordOpacity',
 ])
 
@@ -58,7 +58,7 @@ export const STYLE_KEYS = {
   colors: ['palette', 'paletteReverse', 'customColors', 'colorsByCategory', 'highlight', 'highlightRest', 'fillOpacity', 'background'],
   text: ['title', 'subtitle', 'caption', 'titleSize', 'titleAlign', 'textColor', 'fontFamily', 'fontScale', 'labels', 'categoryOrder', 'panelLabel', 'panelLabelSize', 'showDataLabels'],
   size: ['padding', 'borderShow', 'borderColor', 'borderWidth'],
-  axes: ['axisLines', 'axisTicks', 'axisWidth', 'axisColor', 'axisFontScale', 'axisTextColor', 'axisGrid', 'gridColor', 'gridDash', 'decimalMark', 'decimals'],
+  axes: ['axisLines', 'axisTicks', 'axisValues', 'axisWidth', 'axisColor', 'axisFontScale', 'axisTextColor', 'axisGrid', 'gridColor', 'gridDash', 'decimalMark', 'decimals'],
   marks: ['barRadius', 'barCorners', 'shapeStroke', 'shapeStrokeColor', 'shapeStrokeMatch', 'shapeStrokeDarken', 'patterns'],
   legend: ['legendPosition'],
 }

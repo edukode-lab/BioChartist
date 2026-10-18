@@ -365,3 +365,31 @@ describe('darker outlines', () => {
     })
   })
 })
+
+describe('box plot lines', () => {
+  function box() {
+    const { container, svg } = chart([])
+    const g = document.createElementNS(NS, 'g')
+    const rect = document.createElementNS(NS, 'rect')
+    rect.setAttribute('style', 'fill: rgb(200, 30, 30)')
+    const whisker = document.createElementNS(NS, 'line')
+    whisker.setAttribute('class', 'ig-whisker')
+    const median = document.createElementNS(NS, 'line')
+    median.setAttribute('class', 'ig-median')
+    median.setAttribute('stroke', '#ffffff')
+    ;[whisker, rect, median].forEach((n) => g.appendChild(n))
+    svg.appendChild(g)
+    return { container, whisker, median }
+  }
+  it('whiskers take the outline width and the median is thicker than it', () => {
+    const { container, whisker, median } = box()
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, shapeStroke: 2 })
+    expect(whisker.style.strokeWidth).toBe('2')
+    expect(parseFloat(median.style.strokeWidth)).toBeCloseTo(3.4)
+  })
+  it('leaves the whiskers alone without an outline', () => {
+    const { container, whisker } = box()
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 4 })
+    expect(whisker.style.strokeWidth).toBe('')
+  })
+})

@@ -13,6 +13,7 @@ export function AxesSection({ style, setStyle, hasAxes }) {
   const set = setter(setStyle)
   const grid = ['none', 'y', 'x', 'both'].map((v) => ({ value: v, label: t('axes.grid.' + v) }))
   const dash = ['solid', 'dashed', 'dotted'].map((v) => ({ value: v, label: t('axes.dash.' + v) }))
+  const valuesOptions = ['all', 'x', 'y', 'none'].map((v) => ({ value: v, label: t('axes.values.' + v), title: t('axes.values.' + v + '.d') }))
   const shown = ['all', 'x', 'y', 'none'].map((v) => ({ value: v, label: t('axes.show.' + v), title: t('axes.show.' + v + '.d') }))
   const marks = [
     { value: 'point', label: '1.5', title: t('axes.point') },
@@ -26,6 +27,7 @@ export function AxesSection({ style, setStyle, hasAxes }) {
         <>
           <Section title={t('axes.lines')}>
             <SegmentedField label={t('axes.show')} value={style.axisLines} onChange={set('axisLines')} options={shown} />
+            <SegmentedField label={t('axes.values')} value={style.axisValues} onChange={set('axisValues')} options={valuesOptions} />
             <ToggleField label={t('axes.ticks')} value={style.axisTicks !== false} onChange={set('axisTicks')} />
             <SliderField
               label={t('axes.width')}

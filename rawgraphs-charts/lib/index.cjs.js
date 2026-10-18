@@ -2599,11 +2599,11 @@ function render$q(svgNode, data, visualOptions, mapping, originalData, styles) {
   const boxplots = svg.append('g').attr('id', 'boxplots').attr('clip-path', yManual ? `url(#${clipId})` : null).selectAll('g').data(nestedData).join('g');
 
   // add the line between quartiles
-  boxplots.append('line').attr('x1', d => xScale(d[1].group)).attr('x2', d => xScale(d[1].group)).attr('y1', d => yScale(d[1].range[1])).attr('y2', d => yScale(d[1].range[0])).attr('stroke', d => colorScale(d[1].color)).attr('stroke-dasharray', whiskersDashed ? 4 : null);
+  boxplots.append('line').attr('x1', d => xScale(d[1].group)).attr('x2', d => xScale(d[1].group)).attr('y1', d => yScale(d[1].range[1])).attr('y2', d => yScale(d[1].range[0])).attr('class', 'ig-whisker').attr('stroke', d => colorScale(d[1].color)).attr('stroke-dasharray', whiskersDashed ? 4 : null);
 
   // add lines at top and bottom
-  boxplots.append('line').attr('x1', d => xScale(d[1].group) - barsWidth / 2).attr('x2', d => xScale(d[1].group) + barsWidth / 2).attr('y1', d => yScale(d[1].range[1])).attr('y2', d => yScale(d[1].range[1])).attr('stroke', d => colorScale(d[1].color));
-  boxplots.append('line').attr('x1', d => xScale(d[1].group) - barsWidth / 2).attr('x2', d => xScale(d[1].group) + barsWidth / 2).attr('y1', d => yScale(d[1].range[0])).attr('y2', d => yScale(d[1].range[0])).attr('stroke', d => colorScale(d[1].color));
+  boxplots.append('line').attr('x1', d => xScale(d[1].group) - barsWidth / 2).attr('x2', d => xScale(d[1].group) + barsWidth / 2).attr('y1', d => yScale(d[1].range[1])).attr('y2', d => yScale(d[1].range[1])).attr('class', 'ig-whisker').attr('stroke', d => colorScale(d[1].color));
+  boxplots.append('line').attr('x1', d => xScale(d[1].group) - barsWidth / 2).attr('x2', d => xScale(d[1].group) + barsWidth / 2).attr('y1', d => yScale(d[1].range[0])).attr('y2', d => yScale(d[1].range[0])).attr('class', 'ig-whisker').attr('stroke', d => colorScale(d[1].color));
 
   // add the boxes
   boxplots.append('rect').attr('x', d => xScale(d[1].group) - barsWidth / 2).attr('y', d => yScale(d[1].quartiles[2])).attr('width', barsWidth).attr('height', d => yScale(d[1].quartiles[0]) - yScale(d[1].quartiles[2])).attr('fill', d => colorScale(d[1].color));
