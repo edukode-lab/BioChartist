@@ -3,6 +3,17 @@ import { legend } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
 
+// width of a text in the label font, to leave room for the names beside the lines
+function textWidth(text, size = 10) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = `${size}px Arial, sans-serif`
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * size * 0.55
+  }
+}
+
 export function render(
   svgNode,
   data,
@@ -120,10 +131,17 @@ export function render(
 
   // scales
   let columns = [mapping.source.value, mapping.target.value]
+  // the labels stand beside the dots, outside the two columns: the plot leaves them the room
+  const fontSize = parseFloat(styles.labelSecondary.fontSize) || 10
+  const labelOf = (d, v) => (mapping.name.value != undefined ? d.name + ' ' + v : v)
+  const roomLeft = (d3.max(data, (d) => textWidth(labelOf(d, d.source), fontSize)) || 0) + dotsRadius + 8
+  const roomRight = (d3.max(data, (d) => textWidth(labelOf(d, d.target), fontSize)) || 0) + dotsRadius + 8
+  const extraLeft = Math.max(0, roomLeft - margin.left)
+  const extraRight = Math.max(0, roomRight - margin.right)
   let xScale = d3
     .scalePoint()
     .domain(columns)
-    .range([margin.left, griddingData[0].width - margin.right])
+    .range([margin.left + extraLeft, griddingData[0].width - margin.right - extraRight])
 
   let yGlobalScale = d3
     .scaleLinear()

@@ -34,7 +34,7 @@ se oculta (o se atenúa si depende de otro interruptor), no se deja visible. Dum
 ## Orden previsto
 
 Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas ✔ → multiconjunto (Grouped bars) ✔ →
-Beeswarm ✔ → Pastel ✔ → jerarquías ✔ (Treemap, Sunburst, Circle packing, dendrogramas, Voronoi) → flujos ✔ (Sankey, Aluvial, Chord, Arc) → tiempo ✔ (Bump, Streamgraph, Horizon, Gantt; no hay gráfico de calendario) → resto (jerarquías, flujos, tiempo, calendario…).
+Beeswarm ✔ → Pastel ✔ → jerarquías ✔ (Treemap, Sunburst, Circle packing, dendrogramas, Voronoi) → flujos ✔ (Sankey, Aluvial, Chord, Arc) → tiempo ✔ (Bump, Streamgraph, Horizon, Gantt; no hay gráfico de calendario) → resto ✔ (Radar, Slope, Paralelas, Matriz, Hexbin, Contorno, Convex hull, Voronoi). **Revisión de los 34 gráficos terminada.** resto (jerarquías, flujos, tiempo, calendario…).
 
 ## Hecho
 
@@ -338,6 +338,20 @@ No hay gráfico de calendario en esta versión. Cambios (`rawgraphs-charts/src/<
   del margen izquierdo; el título del eje X va bajo las marcas en lugar de sobre el eje.
 Pendiente menor: el Gantt no tiene nombres por barra (no hay variable de etiqueta); Horizon no tiene leyenda de positivo/negativo;
 en Bump con el tema «Moderno suave» un nombre a la derecha puede rebasar el borde.
+
+### Resto: Radar, Slope, Coordenadas paralelas, Matriz, Hexbin, Contorno, Convex hull, Voronoi ✔
+Cambios (`rawgraphs-charts/src/<gráfico>`):
+- Nada cortado: Radar (nombres de ejes «amina», «Reactio»: el círculo reserva hasta la mitad de la celda para ellos, está centrado y
+  los nombres de la izquierda se alinean a la derecha y viceversa), Slope (nombres de equipos a ambos lados: las dos columnas ceden el
+  hueco), Paralelas (números del primer eje, mitad del último título y una línea arriba; los títulos se centran y usan la fuente de ejes) y
+  Matriz (nombres de fila a la izquierda, nombres de columna girados arriba, títulos de los dos ejes; faltaba el import de `dateFormats`).
+- Títulos de eje en su sitio en Hexbin, Contorno, Convex hull y Voronoi (X bajo las marcas, Y sobre el eje, como Burbujas y Líneas).
+  En `createXAxis` los ejes de fechas llevan como mucho una marca cada 100 px (antes «NovemberDecember» se montaban).
+- «Auto hide labels» activado por defecto en Hexbin, Contorno, Convex hull y Voronoi; el texto sobre las celdas de Voronoi y los
+  hexágonos con recuento toma blanco u oscuro según su relleno (`ig-onfill`).
+- Paralelas: grosor 1,5 y opacidad 0,8 por defecto (con la paleta Spectral muchas líneas salían amarillo pálido al 50 % y no se veían).
+Pendiente menor: en Hexbin y Voronoi el eje X cruza por y = 0 en mitad de los datos cuando hay valores negativos; el Radar con
+muchas series pequeñas deja el círculo reducido y las marcas de la escala (0-90) se aprietan arriba.
 
 ### Violín (`rawgraphs.violinplot`) ✔
 Antes: títulos de eje en negro y negrita dentro del gráfico («weather» pisaba el eje); las puntas de los violines salían

@@ -62,7 +62,7 @@ export const visualOptions = {
   strokeWidth: {
     type: 'number',
     label: 'Stroke width',
-    default: 1,
+    default: 1.5,
     group: 'chart',
   },
 
@@ -70,7 +70,7 @@ export const visualOptions = {
     group: 'chart',
     type: 'number',
     label: 'Lines opacity (0-1)',
-    default: 0.5,
+    default: 0.8,
     step: 0.1,
     min: 0,
     max: 1,

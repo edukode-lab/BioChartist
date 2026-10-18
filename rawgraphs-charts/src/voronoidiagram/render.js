@@ -3,6 +3,14 @@ import { legend, dateFormats, labelsOcclusion } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import { createXAxis, createYAxis } from '../charts-utils'
 
+// text colour that reads on a fill: dark on light colours, white on dark ones
+function readableOn(color) {
+  const c = d3.rgb(color)
+  if (Number.isNaN(c.r)) return '#1b1f27'
+  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255
+  return lum > 0.6 ? '#1b1f27' : '#ffffff'
+}
+
 export function render(
   node,
   data,
@@ -47,7 +55,11 @@ export function render(
   }
 
   const chartWidth = width - margin.left - margin.right
-  const chartHeight = height - margin.top - margin.bottom
+  // The titles of the axes used to sit over the data. The plot gives them the room the margins do not
+  // have: the title of x below the ticks, the title of y above the axis.
+  const extraTop = Math.max(0, (mapping['y'].value ? 18 : 0) - margin.top)
+  const extraBottom = Math.max(0, 15 + (mapping['x'].value ? 16 : 0) - margin.bottom)
+  const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom
 
   // select the SVG element
   const svg = d3.select(node)
@@ -93,6 +105,7 @@ export function render(
     xTicksAmount,
     xTicksOuter,
     label: mapping['x'].value,
+    labelOffset: 15 + 12,
     showLabel: true,
     axisLabelStyles: styles.axisLabel,
   })
@@ -103,13 +116,14 @@ export function render(
     yTicksAmount,
     yTicksOuter,
     label: mapping['y'].value,
+    labelAbove: -6,
     showLabel: true,
     axisLabelStyles: styles.axisLabel,
   })
 
   const vizLayer = svg
     .append('g')
-    .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+    .attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')')
     .attr('id', 'visualization')
 
   let points = data.map((d) => [xScale(d.x), yScale(d.y)])
@@ -126,6 +140,7 @@ export function render(
     .data(points)
     .join('path')
     .attr('fill', (d, i) => colorScale(data[i].color))
+    .attr('data-seg', (d, i) => 'vo' + i)
     .attr('d', (d, i) => voronoi.renderCell(i))
 
   if (showPoints) {
@@ -153,6 +168,8 @@ export function render(
     .join('g')
     .attr('transform', (d) => `translate(${xScale(d.x)},${yScale(d.y)})`)
     .append('text')
+    .attr('class', 'ig-label ig-onfill') // ig-onfill: the text colour follows the cell's fill
+    .attr('data-seg', (d) => 'vo' + data.indexOf(d))
     .attr('x', 0)
     .attr('y', 0)
     .attr('text-anchor', 'middle')
@@ -173,6 +190,12 @@ export function render(
       }
     })
     .styles((d, i) => styles[labelStyles[i]])
+
+  // the name takes the colour that reads on its cell
+  labelsLayer.selectAll('text').each(function (d) {
+    const ink = readableOn(colorScale(d.color))
+    d3.select(this).style('fill', ink).selectAll('tspan').style('fill', ink)
+  })
 
   labelsLayer.selectAll('text').call((sel) => {
     return sel.attr('transform', function (d) {

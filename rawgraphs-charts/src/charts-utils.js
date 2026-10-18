@@ -90,7 +90,9 @@ export const createXAxis = ({
     amount: xTicksAmount,
     outer: xTicksOuter ?? false,
     // at most 10, and no more than fit with a label every 60 px
-    count: serieWidth ? Math.max(2, Math.min(10, Math.floor(serieWidth / 60))) : undefined,
+    count: serieWidth
+      ? Math.max(2, Math.min(10, Math.floor(serieWidth / (xScale.domain()[0] instanceof Date ? 100 : 60))))
+      : undefined,
   })
 
   const axis = d3.axisBottom(xScale).tickValues(tickValues)

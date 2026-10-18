@@ -133,7 +133,7 @@ export const visualOptions = {
   autoHideLabels: {
     type: 'boolean',
     label: 'Auto hide labels',
-    default: false,
+    default: true,
     group: 'labels',
     requiredDimensions: ['x', 'y'],
   },

@@ -70,6 +70,14 @@ export function colorDomain(data, mapping, visualOptions) {
   }
 }
 
+// text colour that reads on a fill: dark on light colours, white on dark ones
+function readableOn(color) {
+  const c = d3.rgb(color)
+  if (Number.isNaN(c.r)) return '#1b1f27'
+  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255
+  return lum > 0.6 ? '#1b1f27' : '#ffffff'
+}
+
 export function render(
   svgNode,
   data,
@@ -114,7 +122,11 @@ export function render(
   }
 
   const chartWidth = width - margin.left - margin.right
-  const chartHeight = height - margin.top - margin.bottom
+  // The titles of the axes used to sit over the data. The plot gives them the room the margins do not
+  // have: the title of x below the ticks, the title of y above the axis.
+  const extraTop = Math.max(0, (mapping['y'].value ? 18 : 0) - margin.top)
+  const extraBottom = Math.max(0, 15 + (mapping['x'].value ? 16 : 0) - margin.bottom)
+  const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom
 
   // x scale
   const xDomain = xOrigin
@@ -146,6 +158,7 @@ export function render(
     xTicksAmount,
     xTicksOuter,
     label: mapping['x'].value,
+    labelOffset: 15 + 12,
     showLabel: true,
     axisLabelStyles: styles.axisLabel,
   })
@@ -156,6 +169,7 @@ export function render(
     yTicksAmount,
     yTicksOuter,
     label: mapping['y'].value,
+    labelAbove: -6,
     showLabel: true,
     axisLabelStyles: styles.axisLabel,
   })
@@ -173,7 +187,7 @@ export function render(
   const svg = d3
     .select(svgNode)
     .append('g')
-    .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+    .attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')')
     .attr('id', 'visualization')
 
   const axisLayer = svg.append('g').attr('id', 'axis')
@@ -205,6 +219,7 @@ export function render(
   hex
     .append('path')
     .attr('d', (d) => hexbin.hexagon(size(d.length)))
+    .attr('data-seg', (d, i) => 'hx' + i)
     .attr('transform', (d) => `translate(${d.x},${d.y})`)
     .attr('fill', (d) => colorScale(d.length))
     .attr('stroke', 'white')
@@ -223,12 +238,15 @@ export function render(
   if (showCountLabels) {
     hex
       .append('text')
+      .attr('class', 'ig-onfill') // the text colour follows the hexagon's fill
+      .attr('data-seg', (d, i) => 'hx' + i)
       .attr('text-anchor', 'middle')
       .attr('dominant-baseline', 'middle')
       .attr('x', (d) => d.x)
       .attr('y', (d) => d.y)
       .text((d) => d.length)
       .styles(styles.labelSecondary)
+      .style('fill', (d) => readableOn(colorScale(d.length)))
   }
 
   if (showLabelsOutline) {
