@@ -115,9 +115,11 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
       {...extra}
     />
   )
-  const has = (c) => byCategory[c] && byCategory[c].length > 0
-  // options of the chart page that are on show (the search box is for long lists)
+  // options that depend on another switch (donut thickness needs "draw as donuts") are not shown until
+  // it is on; a section with only those would be an empty heading
   const enabled = getEnabledOptions(config, { ...defaults, ...visualOptions }, mapping)
+  const has = (c) => !!byCategory[c] && byCategory[c].some((id) => enabled[id])
+  // options of the chart page that are on show (the search box is for long lists)
   const shownChartOptions = (byCategory.chart || []).filter((id) => enabled[id]).length
   const chartGroups = new Set((byCategory.chart || []).map((id) => config[id].group)).size
 

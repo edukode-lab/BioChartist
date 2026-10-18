@@ -797,7 +797,7 @@ const mapData$u = function (data, mapping, dataTypes, dimensions) {
 };
 
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
-const formatValue$2 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
+const formatValue$3 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // width of a text in the axis font, to know before drawing whether labels collide
 function textWidth$4(text) {
@@ -951,7 +951,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     const seriesDomain = [Math.min(0, seriesMin), Math.max(0, seriesMax)];
 
     // values written at the end of horizontal bars need room on the right
-    const valueRoom = showValues && horizontalBars ? (d3__namespace.max(d.data[1], b => textWidth$4(formatValue$2(b.size))) || 0) + 8 : 0;
+    const valueRoom = showValues && horizontalBars ? (d3__namespace.max(d.data[1], b => textWidth$4(formatValue$3(b.size))) || 0) + 8 : 0;
     const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : seriesDomain).nice().range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0]);
     selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('class', 'ig-bar-mark').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => {
       return horizontalBars ? sizeScale(Math.min(0, d.size)) : barScale(d.bars);
@@ -965,7 +965,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // the value at the free end of each bar (past the end for negative values)
     if (showValues) {
-      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d => d.data[1]).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontalBars ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontalBars ? barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontalBars ? '0.35em' : null).attr('text-anchor', horizontalBars ? d => d.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$2(b.size));
+      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d => d.data[1]).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontalBars ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontalBars ? barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontalBars ? '0.35em' : null).attr('text-anchor', horizontalBars ? d => d.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$3(b.size));
     }
     if (horizontalBars) {
       selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + seriesHeight + ')').call(d3__namespace.axisBottom(sizeScale)).call(g => g.append('text').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('x', seriesWidth / 2).attr('y', tickBlock + 12).attr('fill', 'black').attr('font-weight', 'bold').attr('text-anchor', 'middle').attr('display', showTitles ? null : 'none').text(valueTitle));
@@ -1223,7 +1223,7 @@ const mapData$t = function (data, mapping, dataTypes, dimensions) {
 };
 
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
-const formatValue$1 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
+const formatValue$2 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // width of a text in the axis font, to know before drawing whether labels collide
 function textWidth$3(text) {
@@ -1371,7 +1371,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     );
 
     // values written at the end of horizontal bars need room on the right
-    const valueRoom = showValues && horizontal ? (d3__namespace.max(d.data[1], b => textWidth$3(formatValue$1(b.size))) || 0) + 8 : 0;
+    const valueRoom = showValues && horizontal ? (d3__namespace.max(d.data[1], b => textWidth$3(formatValue$2(b.size))) || 0) + 8 : 0;
     const sizeScale = d3__namespace.scaleLinear().domain(useSameScale ? sizeDomain : localDomain).nice().range(horizontal ? [0, serieWidth - valueRoom] : [serieHeight, 0]);
 
     // check if padding is too high and leave no space for bars
@@ -1385,7 +1385,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     // the value at the free end of each bar (past the end for negative values); a vertical bar
     // narrower than its number has none
     if (showValues) {
-      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d.data[1].filter(b => horizontal || barScale.bandwidth() >= textWidth$3(formatValue$1(b.size)) + 2)).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontal ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontal ? setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontal ? '0.35em' : null).attr('text-anchor', horizontal ? b => b.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$1(b.size));
+      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d.data[1].filter(b => horizontal || barScale.bandwidth() >= textWidth$3(formatValue$2(b.size)) + 2)).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontal ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontal ? setScale(b.groups) + barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontal ? '0.35em' : null).attr('text-anchor', horizontal ? b => b.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$2(b.size));
     }
     if (horizontal) {
       selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + serieHeight + ')').call(d3__namespace.axisBottom(sizeScale).ticks(Math.max(2, Math.floor(serieWidth / (tickWidth + 24)))));
@@ -1647,10 +1647,10 @@ const mapData$s = function (data, mapping, dataTypes, dimensions) {
 };
 
 // a part's value as written on it: whole numbers as they are, others with up to 2 decimals
-const formatValue = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
+const formatValue$1 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
 // text colour that reads on a fill: dark on light colours, white on dark ones
-function readableOn(color) {
+function readableOn$1(color) {
   const c = d3__namespace.rgb(color);
   if (Number.isNaN(c.r)) return '#1b1f27';
   const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
@@ -1854,13 +1854,13 @@ function render$s(svgNode, data, visualOptions, mapping, originalData, styles) {
       rects.each(function (e) {
         const value = e[1] - e[0];
         if (!(value > 0)) return;
-        const label = showPercent ? d3__namespace.format('.1~f')(value) + '%' : formatValue(value);
+        const label = showPercent ? d3__namespace.format('.1~f')(value) + '%' : formatValue$1(value);
         const textLength = textWidth$2(label);
         const along = Math.abs(hi(e) - lo(e)); // size of the part along the value axis
         const across = stacksScale.bandwidth();
         const fits = horizontal ? along >= textLength + 6 && across >= 12 : along >= 12 && across >= textLength + 4;
         if (!fits) return;
-        texts.append('text').attr('class', 'ig-label ig-onfill').attr('data-seg', d3__namespace.select(this).attr('data-seg')).attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', readableOn(colorScale(e.key))).attr('x', horizontal ? (lo(e) + hi(e)) / 2 : stacksScale(e.data[0]) + across / 2).attr('y', horizontal ? stacksScale(e.data[0]) + across / 2 : (lo(e) + hi(e)) / 2).attr('dy', '0.35em').attr('text-anchor', 'middle').text(label);
+        texts.append('text').attr('class', 'ig-label ig-onfill').attr('data-seg', d3__namespace.select(this).attr('data-seg')).attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', readableOn$1(colorScale(e.key))).attr('x', horizontal ? (lo(e) + hi(e)) / 2 : stacksScale(e.data[0]) + across / 2).attr('y', horizontal ? stacksScale(e.data[0]) + across / 2 : (lo(e) + hi(e)) / 2).attr('dy', '0.35em').attr('text-anchor', 'middle').text(label);
       });
     }
     const valueAxis = axis => showPercent ? axis.tickFormat(v => v + '%') : axis;
@@ -8435,6 +8435,16 @@ const mapData$b = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
+// a number as written on an arc: whole numbers as they are, others with up to 2 decimals
+const formatValue = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
+
+// text colour that reads on a fill: dark on light colours, white on dark ones
+function readableOn(color) {
+  const c = d3__namespace.rgb(color);
+  if (Number.isNaN(c.r)) return '#1b1f27';
+  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
+  return lum > 0.6 ? '#1b1f27' : '#ffffff';
+}
 function colorDomain(data, mapping) {
   const domain = mapping.arcs.value;
   return {
@@ -8459,6 +8469,8 @@ function render$b(svgNode, data, visualOptions, mapping, originalData, styles) {
     sortPiesBy,
     // chart
     showArcValues,
+    arcValuesAs,
+    equalSizes,
     drawDonut,
     arcTichkness,
     sortArcsBy,
@@ -8536,11 +8548,16 @@ function render$b(svgNode, data, visualOptions, mapping, originalData, styles) {
   const griddingData = gridding(data);
   const series = vizLayer.selectAll('g').data(griddingData).join('g').attr('id', d => d.name).attr('transform', d => 'translate(' + d.x + ',' + d.y + ')');
 
+  // the title of each pie sits above it: the pie gives it the room the top margin does not have
+  const titleRoom = showSeriesLabels && mapping.series.value ? 18 : 0;
+
   //get max radius
-  const maxRadius = d3__namespace.min([griddingData[0].width - margin.right - margin.left, griddingData[0].height - margin.top - margin.bottom]) / 2;
+  const maxRadius = d3__namespace.min([griddingData[0].width - margin.right - margin.left, griddingData[0].height - margin.top - margin.bottom - titleRoom]) / 2;
 
   //create size scale
   const sizeScale = d3__namespace.scaleSqrt().domain([0, d3__namespace.max(data, d => d.totalValue)]).range([0, maxRadius]);
+  // every pie as big as the biggest, when the sizes are not to show the totals
+  const radiusOf = d => equalSizes ? maxRadius : sizeScale(d.totalValue);
 
   // add grid
   // the frame around each panel only separates panels: a single one needs none
@@ -8555,7 +8572,7 @@ function render$b(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // compute each serie width and height
     const seriesWidth = d.width - margin.right - margin.left;
-    const seriesHeight = d.height - margin.top - margin.bottom;
+    const seriesHeight = d.height - margin.top - margin.bottom - titleRoom;
 
     //create the pie
     //extrtactt arcs values
@@ -8563,22 +8580,23 @@ function render$b(svgNode, data, visualOptions, mapping, originalData, styles) {
     // computet angles, using tthte give order and setting sort to null
     let angles = d3__namespace.pie().sort(null)(arcs);
     // compuet biggest radius
-    let radius = sizeScale(d.totalValue);
-    let arc = d3__namespace.arc().innerRadius(drawDonut && sizeScale(d.totalValue) > arcTichkness ? sizeScale(d.totalValue) - arcTichkness : 0).outerRadius(radius);
-    let pie = selection.append('g').attr('id', 'pie').attr('transform', 'translate(' + (margin.left + seriesWidth / 2) + ',' + (margin.top + seriesHeight / 2) + ')');
+    let radius = radiusOf(d);
+    const total = d3__namespace.sum(arcs);
+    let arc = d3__namespace.arc().innerRadius(drawDonut && radius > arcTichkness ? radius - arcTichkness : 0).outerRadius(radius);
+    let pie = selection.append('g').attr('id', 'pie').attr('transform', 'translate(' + (margin.left + seriesWidth / 2) + ',' + (margin.top + titleRoom + seriesHeight / 2) + ')');
     pie.selectAll('path').data(angles).join('path').attr('fill', (d, i) => {
       return colorScale(arcsSize[i].name);
-    }).attr('stroke', background).attr('d', e => arc.startAngle(e.startAngle).endAngle(e.endAngle)());
+    }).attr('stroke', background).attr('data-seg', (e, i) => `pie${seriesIndex}-${i}`).attr('d', e => arc.startAngle(e.startAngle).endAngle(e.endAngle)());
 
-    // add arcs labels
+    // add arcs labels (an arc too thin for its number has none)
     if (showArcValues) {
-      let pieLabels = pie.append('g').attr('id', 'labels').selectAll('g').data(angles).join('g').attr('transform', e => {
+      let pieLabels = pie.append('g').attr('id', 'labels').selectAll('g').data(angles.filter(e => total > 0 && e.value / total >= 0.03)).join('g').attr('transform', e => {
         return `translate(${arc.startAngle(e.startAngle).endAngle(e.endAngle).centroid(e)})`;
       });
-      pieLabels.append('text').text(d => d.data).attr('text-anchor', 'middle').styles(styles.labelSecondary);
+      pieLabels.append('text').attr('class', 'ig-onfill').attr('data-seg', e => `pie${seriesIndex}-${e.index}`).text(e => arcValuesAs === 'percent' ? d3__namespace.format('.1~%')(e.value / total) : formatValue(e.data)).attr('text-anchor', 'middle').attr('dy', '0.35em').styles(styles.labelSecondary).style('fill', e => readableOn(colorScale(arcsSize[e.index].name)));
     }
     if (showSeriesLabels) {
-      selection.append('text').text(d => d.series ? d.series : '').attr('y', margin.top + seriesHeight / 2 - radius - 4).attr('x', margin.left + seriesWidth / 2).styles(styles.seriesLabel).style('text-anchor', 'middle').style('dominant-baseline', 'auto');
+      selection.append('text').text(d => d.series ? d.series : '').attr('y', margin.top + titleRoom + seriesHeight / 2 - radius - 4).attr('x', margin.left + seriesWidth / 2).styles(styles.seriesLabel).style('text-anchor', 'middle').style('dominant-baseline', 'auto');
     }
   });
 
@@ -8587,9 +8605,11 @@ function render$b(svgNode, data, visualOptions, mapping, originalData, styles) {
     const legendLayer = svg.append('g').attr('id', 'legend').attr('transform', `translate(${width},${marginTop})`);
     const chartLegend = rawgraphsCore.legend().legendWidth(legendWidth);
     chartLegend.addColor('Arcs colors', colorScale);
-    if (mapping.series.value) {
+    if (mapping.series.value && !equalSizes) {
+      // the circles of the legend are the size of the pies, unless that is too big for a legend
+      const fit = Math.min(1, Math.min(45, legendWidth / 2 - 30) / maxRadius);
       const legendSizeScale = sizeScale.copy();
-      legendSizeScale.domain(d3__namespace.extent(data, d => d.totalValue)).rangeRound([sizeScale(d3__namespace.min(data, d => d.totalValue)), maxRadius]);
+      legendSizeScale.domain(d3__namespace.extent(data, d => d.totalValue)).rangeRound([sizeScale(d3__namespace.min(data, d => d.totalValue)) * fit, maxRadius * fit]);
       chartLegend.addSize('Area', legendSizeScale, 'circle');
     }
     legendLayer.call(chartLegend);
@@ -8625,7 +8645,7 @@ const visualOptions$b = {
   showLegend: {
     type: 'boolean',
     label: 'Show legend',
-    default: false,
+    default: true,
     group: 'artboard'
   },
   legendWidth: {
@@ -8639,6 +8659,13 @@ const visualOptions$b = {
   },
   // chart
 
+  equalSizes: {
+    type: 'boolean',
+    label: 'Same size for all pies',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['series']
+  },
   drawDonut: {
     type: 'boolean',
     label: 'Draw as donuts',
@@ -8657,7 +8684,7 @@ const visualOptions$b = {
   sortArcsBy: {
     type: 'text',
     label: 'Sort arcs by',
-    group: 'series',
+    group: 'chart',
     options: [{
       label: 'Size (descending)',
       value: 'totalDescending'
@@ -8698,6 +8725,22 @@ const visualOptions$b = {
     label: 'Show values on arcs',
     default: false,
     group: 'labels'
+  },
+  arcValuesAs: {
+    type: 'text',
+    label: 'Arc labels show',
+    group: 'labels',
+    options: [{
+      label: 'Values',
+      value: 'value'
+    }, {
+      label: 'Percentages',
+      value: 'percent'
+    }],
+    default: 'value',
+    disabled: {
+      showArcValues: false
+    }
   },
   // series
 

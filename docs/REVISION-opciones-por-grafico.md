@@ -34,7 +34,7 @@ se oculta (o se atenúa si depende de otro interruptor), no se deja visible. Dum
 ## Orden previsto
 
 Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín ✔ → Barras apiladas ✔ → multiconjunto (Grouped bars) ✔ →
-Beeswarm ✔ → Pastel → resto (jerarquías, flujos, tiempo, calendario…).
+Beeswarm ✔ → Pastel ✔ → resto (jerarquías, flujos, tiempo, calendario…).
 
 ## Hecho
 
@@ -274,6 +274,19 @@ Ejemplo: especie × longitud (45 filas). Reescrito el `render.js` (`rawgraphs-ch
   pasan de «eje x» a «eje de valores».
 - «Auto hide labels» pasa a activado por defecto (el ejemplo de salarios con ~800 etiquetas era ilegible; mismo criterio que Burbujas).
 Pendiente menor: la variable se sigue llamando «X Axis» en el panel izquierdo aunque el eje sea vertical.
+
+### Pastel (`rawgraphs.piechart`) ✔
+Ejemplo: localidad × aves/plantas/herpetos. Cambios (`rawgraphs-charts/src/piechart`):
+- Leyenda activada por defecto (sin leyenda ni etiquetas no se sabía qué era cada sector). La leyenda de tamaño («Area») dibujaba círculos
+  del tamaño de los pies (se salía del lienzo): se reducen a un máximo de ~45 px de radio, y no sale si todos los pies miden igual.
+- El título de cada pie se cortaba por arriba: el pie cede ~18 px por título.
+- «Same size for all pies» (nuevo; solo con series): sin él, el radio crece con la raíz del total (los totales distintos dan pies distintos).
+- «Arc labels show» (Valores / Porcentajes; nuevo): etiquetas con el número o el porcentaje; no se dibujan en sectores < 3 % y toman
+  blanco u oscuro según el relleno final (`ig-onfill`, mismo pase `contrastOnFill`; ahora también para `path`).
+- «Sort arcs by» sale de «Series» (ordena los sectores de cada pie, no depende de la variable de series).
+- App (`ui/Inspector.js`): una sección cuyas opciones están todas ocultas por depender de un interruptor (p. ej. «Donut thickness» sin
+  «Draw as donuts») ya no deja el encabezado «Options of this chart» vacío (`has()` mira las opciones activadas).
+Pendiente menor: título de la leyenda «Arcs colors» y «Area» fijos (sin traducir).
 
 ### Violín (`rawgraphs.violinplot`) ✔
 Antes: títulos de eje en negro y negrita dentro del gráfico («weather» pisaba el eje); las puntas de los violines salían

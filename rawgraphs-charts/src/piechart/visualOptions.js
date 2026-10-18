@@ -31,7 +31,7 @@ export const visualOptions = {
   showLegend: {
     type: 'boolean',
     label: 'Show legend',
-    default: false,
+    default: true,
     group: 'artboard',
   },
 
@@ -46,6 +46,14 @@ export const visualOptions = {
   },
 
   // chart
+
+  equalSizes: {
+    type: 'boolean',
+    label: 'Same size for all pies',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['series'],
+  },
 
   drawDonut: {
     type: 'boolean',
@@ -67,7 +75,7 @@ export const visualOptions = {
   sortArcsBy: {
     type: 'text',
     label: 'Sort arcs by',
-    group: 'series',
+    group: 'chart',
     options: [
       { label: 'Size (descending)', value: 'totalDescending' },
       { label: 'Size (ascending)', value: 'totalAscending' },
@@ -104,6 +112,20 @@ export const visualOptions = {
     label: 'Show values on arcs',
     default: false,
     group: 'labels',
+  },
+
+  arcValuesAs: {
+    type: 'text',
+    label: 'Arc labels show',
+    group: 'labels',
+    options: [
+      { label: 'Values', value: 'value' },
+      { label: 'Percentages', value: 'percent' },
+    ],
+    default: 'value',
+    disabled: {
+      showArcValues: false,
+    },
   },
 
   // series
