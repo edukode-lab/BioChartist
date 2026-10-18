@@ -14,8 +14,8 @@ import {
   STYLE_KEYS,
   visibleCategories,
 } from '../igraphs/inspectorCategories'
-import { getOptionsConfig } from '@rawgraphs/rawgraphs-core'
-import { Section } from '../components/Inspector/controls'
+import { getEnabledOptions, getOptionsConfig } from '@rawgraphs/rawgraphs-core'
+import { Section, ToggleField } from '../components/Inspector/controls'
 import ColorsPage from '../components/Inspector/ColorsPage'
 import {
   FrameSection,
@@ -69,7 +69,7 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
   const [query, setQuery] = useState('')
 
   const config = useMemo(() => getOptionsConfig(chart.visualOptions), [chart])
-  const byCategory = useMemo(() => optionsByCategory(chart), [chart])
+  const byCategory = useMemo(() => optionsByCategory(chart, mapping), [chart, mapping])
   const defaults = useMemo(() => defaultVisualOptions(chart, mapping), [chart, mapping])
   const cats = visibleCategories(byCategory)
   const cat = cats.includes(picked) ? picked : 'colors'
@@ -116,7 +116,14 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
     />
   )
   const has = (c) => byCategory[c] && byCategory[c].length > 0
+  // options of the chart page that are on show (the search box is for long lists)
+  const enabled = getEnabledOptions(config, { ...defaults, ...visualOptions }, mapping)
+  const shownChartOptions = (byCategory.chart || []).filter((id) => enabled[id]).length
   const chartGroups = new Set((byCategory.chart || []).map((id) => config[id].group)).size
+
+  // a chart with a "label" variable gets a switch for its names, unless it has its own
+  const dataLabelsToggle =
+    chart.dimensions.some((d) => d.id === 'label') && !config.showLabels && !!(mapping.label && mapping.label.value && mapping.label.value.length)
 
   const pages = {
     themes: (
@@ -137,6 +144,7 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
           setStyle={setStyle}
           palette={rendered ? rendered.palette : null}
           colors={rendered ? rendered.colors : null}
+          continuous={rendered ? rendered.continuous : false}
         />
         {has('colors') && <Section>{options('colors')}</Section>}
       </>
@@ -146,7 +154,14 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
         <TitlesSection style={style} setStyle={setStyle} />
         <TextSection style={style} setStyle={setStyle} />
         <NamesSection style={style} setStyle={setStyle} data={data} mapping={mapping} />
-        {has('text') && <Section title={t('insp.chartLabels')}>{options('text')}</Section>}
+        {(has('text') || dataLabelsToggle) && (
+          <Section title={t('insp.chartLabels')}>
+            {dataLabelsToggle && (
+              <ToggleField label={t('text.showDataLabels')} value={style.showDataLabels !== false} onChange={(v) => setStyle((prev) => ({ ...prev, showDataLabels: v }))} />
+            )}
+            {(!dataLabelsToggle || style.showDataLabels !== false) && options('text')}
+          </Section>
+        )}
       </>
     ),
     axes: (
@@ -163,7 +178,7 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
     ),
     marks: (
       <>
-        <ShapesSection style={style} setStyle={setStyle} />
+        <ShapesSection style={style} setStyle={setStyle} hasRects={rendered ? rendered.hasRects : undefined} hasFills={rendered ? rendered.hasFills : undefined} />
         {has('marks') && <Section title={t('insp.chartShapes')}>{options('marks')}</Section>}
       </>
     ),
@@ -184,7 +199,7 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
     ),
     chart: has('chart') ? (
       <>
-        {(byCategory.chart || []).length > 5 && (
+        {shownChartOptions > 5 && (
           <label className={I.search}>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
               <circle cx="7" cy="7" r="4.5" />

@@ -55,8 +55,12 @@ export function render(
     left: marginLeft,
   }
 
+  // The axis titles sit outside the drawing (y above the axis, x below the names); the plot
+  // gives them the room the margins do not have
+  const extraTop = Math.max(0, (mapping['value'].value ? 18 : 0) - margin.top)
+  const extraBottom = Math.max(0, 15 + (mapping['group'].value ? 18 : 0) - margin.bottom)
   const chartWidth = width - margin.left - margin.right
-  const chartHeight = height - margin.top - margin.bottom
+  const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom
 
   // add background
   d3.select(svgNode)
@@ -71,7 +75,7 @@ export function render(
   const svg = d3
     .select(svgNode)
     .append('g')
-    .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+    .attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')')
     .attr('id', 'viz')
 
   const yScale = boxplotYScale(data, { yOrigin, yLog, yManual, yMin, yMax }).range([
@@ -133,9 +137,9 @@ export function render(
     .call(yAxis)
     .append('text')
     .styles(styles.axisLabel)
-    .attr('x', 4)
+    .attr('x', 0)
+    .attr('y', -6)
     .attr('text-anchor', 'start')
-    .attr('dominant-baseline', 'hanging')
     .text(mapping['value'].value)
 
   svg
@@ -143,6 +147,15 @@ export function render(
     .attr('id', 'x axis')
     .attr('transform', 'translate(0,' + chartHeight + ')')
     .call(d3.axisBottom(xScale))
+    .call((g) => {
+      if (!mapping['group'].value) return
+      g.append('text')
+        .styles(styles.axisLabel)
+        .attr('x', chartWidth / 2)
+        .attr('y', 29)
+        .attr('text-anchor', 'middle')
+        .text(mapping['group'].value)
+    })
 
   //append boxplots
 
@@ -231,7 +244,7 @@ export function render(
       .attr('stroke-width', 0.5)
   }
 
-  if (showValues) {
+  if (showValues && !showPoints) {
     const valuesLabels = svg
       .append('g')
       .attr('id', 'boxplots')
@@ -312,7 +325,9 @@ export function boxplotYScale(data, { yOrigin, yLog, yManual, yMin, yMax } = {})
     if (log && domain[0] <= 0) domain[0] = d3.min(positive)
     if (log && domain[1] <= domain[0]) domain[1] = d3.max(positive)
   } else if (log) {
-    domain = d3.extent(positive)
+    // a little room on both sides, or the lowest whisker sits on the axis
+    const [lo, hi] = d3.extent(positive)
+    domain = [lo / 1.1, hi * 1.1]
   } else {
     domain = yOrigin ? [0, d3.max(values)] : d3.extent(values)
   }

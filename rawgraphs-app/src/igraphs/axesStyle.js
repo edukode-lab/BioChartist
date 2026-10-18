@@ -74,7 +74,9 @@ function drawGrid(axes, s) {
     if (!a.vertical && want !== 'x' && want !== 'both') return
     const parent = a.g.parentNode
     const partner = axes.find((b) => b.vertical !== a.vertical && b.g.parentNode === parent)
-    if (!partner) return
+    // a chart with only a horizontal axis (time or value, the other side is categories or
+    // streams): the lines go from the axis up to the top of the plot
+    if (!partner && (a.vertical || a.ty <= 0)) return
     const layer = parent.ownerDocument.createElementNS(NS, 'g')
     layer.setAttribute('class', 'ig-grid')
     layer.setAttribute('stroke', s.gridColor || '#e3e6eb')
@@ -95,7 +97,7 @@ function drawGrid(axes, s) {
         line.setAttribute('x1', xx)
         line.setAttribute('x2', xx)
         line.setAttribute('y1', a.ty)
-        line.setAttribute('y2', partner.ty + partner.min)
+        line.setAttribute('y2', partner ? partner.ty + partner.min : 0)
       }
       layer.appendChild(line)
     })
@@ -138,7 +140,10 @@ const NUMBER = /^([-−+]?)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(%?)$/
  * their digits (years, counts), and decimals only apply to numbers that
  * already have some.
  */
-export function formatNumberText(text, decimalMark = 'point', decimals = 'auto') {
+// 1000-2999 written without a group separator reads as a year: it keeps its digits
+const isYear = (int) => /^[12]\d{3}$/.test(int)
+
+export function formatNumberText(text, decimalMark = 'point', decimals = 'auto', { pad = false } = {}) {
   const raw = String(text ?? '').trim()
   const m = NUMBER.exec(raw)
   if (!m) return null
@@ -149,6 +154,9 @@ export function formatNumberText(text, decimalMark = 'point', decimals = 'auto')
   if (decimals !== 'auto' && frac !== undefined) {
     const fixed = Number(`${int}.${frac}`).toFixed(Number(decimals))
     ;[int, frac] = fixed.split('.')
+  } else if (pad && decimals !== 'auto' && Number(decimals) > 0 && !grouped && !isYear(int)) {
+    // whole numbers on an axis get the same decimals as the rest (0.0, 0.5, 1.0)
+    frac = '0'.repeat(Number(decimals))
   }
   const comma = decimalMark === 'comma'
   if (grouped) int = int.replace(/\B(?=(\d{3})+(?!\d))/g, comma ? ' ' : ',')

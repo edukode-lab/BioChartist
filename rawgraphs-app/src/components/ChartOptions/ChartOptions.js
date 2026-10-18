@@ -19,7 +19,7 @@ import omit from 'lodash/omit'
 import StylePanel from '../Inspector'
 import { Group } from '../Inspector/controls'
 import { useOptionText, useT } from '../../igraphs/i18n'
-import { optionCategory } from '../../igraphs/inspectorCategories'
+import { optionApplies, optionCategory } from '../../igraphs/inspectorCategories'
 
 const CHART_OPTION_COMPONENTS = {
   number: ChartOptionNumber,
@@ -228,10 +228,13 @@ const ChartOptions = ({
     if (!category) return optionsConfig
     return Object.fromEntries(
       Object.entries(optionsConfig).filter(
-        ([id, def]) => optionCategory(id, def) === category && !(exclude && exclude.includes(id))
+        ([id, def]) =>
+          optionCategory(id, def) === category &&
+          !(exclude && exclude.includes(id)) &&
+          optionApplies(id, def, chart, mapping)
       )
     )
-  }, [optionsConfig, category, exclude])
+  }, [optionsConfig, category, exclude, chart, mapping])
   const needle = (query || '').trim().toLowerCase()
   const matches = (def) =>
     !needle || String(tr(def.label)).toLowerCase().includes(needle) || String(def.label).toLowerCase().includes(needle)
@@ -291,6 +294,9 @@ const ChartOptions = ({
 
   const renderOption = (def, optionId) => {
     if (!matches(def)) return null
+    // an option that depends on another switch (Y range needs "set manually", legend width needs
+    // "show legend") appears once that switch is on, instead of sitting there doing nothing
+    if (!enabledOptions[optionId]) return null
     const hide = isCategoryScale(def, visualOptions?.[optionId])
     // repeated options: notice that value is set to a default if undefined
     // this is caused by changes in shapes of the mapping object

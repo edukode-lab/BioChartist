@@ -83,11 +83,12 @@ describe('mean ± error chart', () => {
   })
 
   it('error bars span mean ± SD on the Y scale', () => {
-    const { node } = draw({ height: 400, marginTop: 0, marginBottom: 0, yManual: true, yMin: 0, yMax: 40 })
-    // Control: mean 22.5, SD 2.1213; 400 px for 40 units = 10 px per unit
+    // margins big enough for the titles and the note, so the plot is 400 - 20 - 60 = 320 px high
+    const { node } = draw({ height: 400, marginTop: 20, marginBottom: 60, yManual: true, yMin: 0, yMax: 40 })
+    // Control: mean 22.5, SD 2.1213; 320 px for 40 units = 8 px per unit
     const line = node.querySelector('.ig-error line')
-    expect(Number(line.getAttribute('y1'))).toBeCloseTo(400 - (22.5 + 2.12132) * 10, 1)
-    expect(Number(line.getAttribute('y2'))).toBeCloseTo(400 - (22.5 - 2.12132) * 10, 1)
+    expect(Number(line.getAttribute('y1'))).toBeCloseTo(320 - (22.5 + 2.12132) * 8, 1)
+    expect(Number(line.getAttribute('y2'))).toBeCloseTo(320 - (22.5 - 2.12132) * 8, 1)
   })
 
   it('points, no error bars, English note', () => {

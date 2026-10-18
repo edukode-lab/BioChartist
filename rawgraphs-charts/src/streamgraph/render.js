@@ -34,6 +34,9 @@ export function render(
     xTicksAuto,
     xTicksAmount,
     xTicksOuter,
+    yTicksAuto,
+    yTicksAmount,
+    yTicksOuter,
     // series options
     columnsNumber,
     useSameScale,

@@ -53,8 +53,15 @@ export function render(
     bottom: marginBottom,
     left: marginLeft,
   }
+  // The axis titles sit outside the drawing (y above the axis, x below the names, then the note);
+  // the plot gives them the room the margins do not have
+  const extraTop = Math.max(0, (mapping['value'].value ? 18 : 0) - margin.top)
+  const extraBottom = Math.max(
+    0,
+    15 + (mapping['group'].value ? 18 : 0) + (showNote ? 20 : 0) - margin.bottom
+  )
   const chartWidth = width - margin.left - margin.right
-  const chartHeight = height - margin.top - margin.bottom
+  const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom
   const bars = markType !== 'points'
 
   // one summary per group, in the order the groups appear
@@ -76,7 +83,7 @@ export function render(
   const svg = d3
     .select(svgNode)
     .append('g')
-    .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+    .attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')')
     .attr('id', 'viz')
 
   // Y range: means with their errors, the points when shown, and 0 for bars
@@ -153,9 +160,9 @@ export function render(
     .call(d3.axisLeft(yScale))
     .append('text')
     .styles(styles.axisLabel)
-    .attr('x', 4)
+    .attr('x', 0)
+    .attr('y', -6)
     .attr('text-anchor', 'start')
-    .attr('dominant-baseline', 'hanging')
     .text(mapping['value'].value)
 
   svg
@@ -163,6 +170,15 @@ export function render(
     .attr('id', 'x axis')
     .attr('transform', 'translate(0,' + chartHeight + ')')
     .call(d3.axisBottom(xScale))
+    .call((g) => {
+      if (!mapping['group'].value) return
+      g.append('text')
+        .styles(styles.axisLabel)
+        .attr('x', chartWidth / 2)
+        .attr('y', 29)
+        .attr('text-anchor', 'middle')
+        .text(mapping['group'].value)
+    })
 
   const clipId = 'ig-mean-clip-' + Math.random().toString(36).slice(2, 8)
   svg
@@ -288,7 +304,7 @@ export function render(
       .attr('data-stars', sigLabel === 'p' ? '0' : '1')
       .styles(styles.labelSecondary)
       .attr('x', 0)
-      .attr('y', chartHeight + margin.bottom - 8)
+      .attr('y', chartHeight + margin.bottom + extraBottom - 8)
       .text(
         (kind ? `Mean ± ${kind} (n = ${n})` : `Mean (n = ${n})`) +
           (sig.test !== 'none' ? ` · ${TEST_NAMES[sig.test]}` : '') +

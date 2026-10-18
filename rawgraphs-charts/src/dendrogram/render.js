@@ -188,6 +188,7 @@ export function render(
   node
     .filter((d) => (showHierarchyLabels ? true : !d.children))
     .append('text')
+    .attr('class', 'ig-label') // lets the app hide the names (see globalStyle)
     .attr('text-anchor', (d) => (d.children ? 'end' : 'start'))
     .attr('dominant-baseline', 'text-before-edge')
     .selectAll('tspan')

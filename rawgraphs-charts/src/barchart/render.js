@@ -3,6 +3,17 @@ import { legend, dateFormats } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
 
+// width of a text in the axis font, to know before drawing whether labels collide
+function textWidth(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '10px Arial, sans-serif'
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * 5.5
+  }
+}
+
 export function render(
   svgNode,
   data,
@@ -155,14 +166,36 @@ export function render(
 
   series.each(function (d, seriesIndex) {
     // make a local selection for each serie
+    // horizontal bars: the names of the bars sit on the left; the plot gives them the room
+    // the left margin does not have
+    const widest = d3.max(barsDomain, (b) => textWidth(b)) || 0
+    const extraLeft = horizontalBars ? Math.max(0, widest + 14 - margin.left) : 0
+
     const selection = d3
       .select(this)
       .append('g')
-      .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+      .attr(
+        'transform',
+        'translate(' + (margin.left + extraLeft) + ',' + margin.top + ')'
+      )
 
     // compute each serie width and height
-    const seriesWidth = d.width - margin.right - margin.left
-    const seriesHeight = d.height - margin.top - margin.bottom
+    const seriesWidth = d.width - margin.right - margin.left - extraLeft
+
+    // The axis titles used to sit over the bars. The one under the plot goes
+    // below the tick labels (turned when the names would touch) and the plot
+    // gives it the room the bottom margin does not have.
+    const valueTitle = mapping['size'].value
+      ? `${mapping['size'].value} [${mapping.size.config.aggregation}]`
+      : ''
+    const showTitles = seriesIndex === 0 || repeatAxesLabels
+    const bottomTitle = horizontalBars ? valueTitle : mapping['bars'].value
+    const turnLabels =
+      !horizontalBars && widest + 6 > seriesWidth / barsDomain.length
+    const tickBlock = turnLabels ? 9 + widest * 0.71 + 6 : 15
+    const titleBlock = showTitles && bottomTitle ? 16 : 0
+    const extraBottom = Math.max(0, tickBlock + titleBlock - margin.bottom)
+    const seriesHeight = d.height - margin.top - margin.bottom - extraBottom
 
     // check if padding is too high and leave no space for bars
     if (
@@ -184,7 +217,9 @@ export function render(
           ((horizontalBars ? seriesHeight : seriesWidth) / barsDomain.length)
       )
 
-    const seriesDomain = d3.extent(d.data[1], (d) => d.size)
+    // bars start at zero, or their lengths would not be proportional to the values
+    const [seriesMin, seriesMax] = d3.extent(d.data[1], (d) => d.size)
+    const seriesDomain = [Math.min(0, seriesMin), Math.max(0, seriesMax)]
 
     const sizeScale = d3
       .scaleLinear()
@@ -232,20 +267,13 @@ export function render(
             .append('text')
             .attr('font-family', 'Arial, sans-serif')
             .attr('font-size', 10)
-            .attr('x', seriesWidth)
-            .attr('dy', -5)
+            .attr('x', seriesWidth / 2)
+            .attr('y', tickBlock + 12)
             .attr('fill', 'black')
             .attr('font-weight', 'bold')
-            .attr('text-anchor', 'end')
-            .attr(
-              'display',
-              seriesIndex === 0 || repeatAxesLabels ? null : 'none'
-            )
-            .text((d) => {
-              return mapping['size'].value
-                ? `${mapping['size'].value} [${mapping.size.config.aggregation}]`
-                : ''
-            })
+            .attr('text-anchor', 'middle')
+            .attr('display', showTitles ? null : 'none')
+            .text(valueTitle)
         )
 
       const yAxis = selection
@@ -258,16 +286,12 @@ export function render(
             .append('text')
             .attr('font-family', 'Arial, sans-serif')
             .attr('font-size', 10)
-            .attr('x', 4)
+            .attr('x', 0)
+            .attr('y', -8)
             .attr('fill', 'black')
             .attr('font-weight', 'bold')
             .attr('text-anchor', 'start')
-            .attr('dominant-baseline', 'hanging')
-            .attr(
-              'display',
-              seriesIndex === 0 || repeatAxesLabels ? null : 'none'
-            )
-
+            .attr('display', showTitles ? null : 'none')
             .text(mapping['bars'].value)
         )
     } else {
@@ -276,16 +300,22 @@ export function render(
         .attr('id', 'xAxis')
         .attr('transform', 'translate(0,' + sizeScale(0) + ')')
         .call(d3.axisBottom(barScale).tickSizeOuter(0))
+        .call((g) => {
+          if (turnLabels) {
+            g.selectAll('.tick text')
+              .attr('transform', 'rotate(-45)')
+              .attr('text-anchor', 'end')
+              .attr('dx', '-0.4em')
+              .attr('dy', '0.2em')
+          }
+        })
         .call((g) =>
           g
             .append('text')
-            .attr('x', seriesWidth)
-            .attr('y', -4)
-            .attr('text-anchor', 'end')
-            .attr(
-              'display',
-              seriesIndex === 0 || repeatAxesLabels ? null : 'none'
-            )
+            .attr('x', seriesWidth / 2)
+            .attr('y', seriesHeight - sizeScale(0) + tickBlock + 12)
+            .attr('text-anchor', 'middle')
+            .attr('display', showTitles ? null : 'none')
             .text(mapping['bars'].value)
             .styles(styles.axisLabel)
         )
@@ -297,18 +327,11 @@ export function render(
         .call((g) =>
           g
             .append('text')
-            .attr('x', 4)
+            .attr('x', 0)
+            .attr('y', -8)
             .attr('text-anchor', 'start')
-            .attr('dominant-baseline', 'hanging')
-            .attr(
-              'display',
-              seriesIndex === 0 || repeatAxesLabels ? null : 'none'
-            )
-            .text((d) => {
-              return mapping['size'].value
-                ? `${mapping['size'].value} [${mapping.size.config.aggregation}]`
-                : ''
-            })
+            .attr('display', showTitles ? null : 'none')
+            .text(valueTitle)
             .styles(styles.axisLabel)
         )
     }

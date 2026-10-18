@@ -64,10 +64,18 @@ export const visualOptions = {
     requiredDimensions: ['x', 'y'],
   },
 
+  keepInsideAxes: {
+    type: 'boolean',
+    label: 'Keep bubbles inside the axes',
+    default: true,
+    group: 'chart',
+    requiredDimensions: ['x', 'y'],
+  },
+
   maxDiameter: {
     type: 'number',
     label: 'Max diameter',
-    default: 15,
+    default: 40,
     step: 1,
     group: 'chart',
     requiredDimensions: ['x', 'y'],
@@ -135,7 +143,7 @@ export const visualOptions = {
   autoHideLabels: {
     type: 'boolean',
     label: 'Auto hide labels',
-    default: false,
+    default: true,
     group: 'labels',
   },
 

@@ -65,3 +65,29 @@ describe('changedCategories', () => {
     expect([...run({}, { ...defaults, colorScale: { scaleType: 'ordinal', interpolator: 'x' } })]).toEqual([])
   })
 })
+
+describe('options that need a variable', () => {
+  const mapped = (...dims) => Object.fromEntries(dims.map((d) => [d, { value: ['col'] }]))
+  it('hides series options until a series variable is chosen', () => {
+    const without = optionsByCategory(barchart, mapped('bars', 'size'))
+    expect(Object.values(without).flat()).not.toContain('columnsNumber')
+    expect(Object.values(without).flat()).toContain('barsOrientation')
+    const withSeries = optionsByCategory(barchart, mapped('bars', 'size', 'series'))
+    expect(Object.values(withSeries).flat()).toEqual(expect.arrayContaining(['columnsNumber', 'sortSeriesBy', 'showGrid']))
+  })
+  it('hides label styling until a label variable is chosen', () => {
+    expect(Object.values(optionsByCategory(bubblechart, mapped('x', 'y'))).flat()).not.toContain('autoHideLabels')
+    expect(Object.values(optionsByCategory(bubblechart, mapped('x', 'y', 'label'))).flat()).toContain('autoHideLabels')
+  })
+  it('hides the dots of the connecting lines until a "connected by" variable is chosen', () => {
+    expect(Object.values(optionsByCategory(bubblechart, mapped('x', 'y'))).flat()).not.toContain('dotsDiameter')
+    expect(Object.values(optionsByCategory(bubblechart, mapped('x', 'y', 'connectedBy'))).flat()).toContain('dotsDiameter')
+  })
+  it('keeps everything when no mapping is given', () => {
+    expect(Object.values(optionsByCategory(barchart)).flat()).toContain('columnsNumber')
+  })
+  it('drops the chart page when nothing is left on it', () => {
+    const byCat = optionsByCategory(bubblechart, mapped('x', 'y'))
+    expect(visibleCategories(byCat)).not.toContain('chart')
+  })
+})

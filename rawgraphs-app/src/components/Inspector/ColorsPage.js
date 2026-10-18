@@ -65,7 +65,7 @@ function PaletteList({ style, setStyle, defaultColors }) {
   )
 }
 
-export default function ColorsPage({ style, setStyle, palette, colors }) {
+export default function ColorsPage({ style, setStyle, palette, colors, continuous }) {
   const t = useT()
   const [allCats, setAllCats] = useState(false)
   const selected = PALETTES.find((p) => p.id === style.palette)
@@ -89,6 +89,16 @@ export default function ColorsPage({ style, setStyle, palette, colors }) {
     })
   const single = items.length === 1 && !field
   const shown = allCats ? items : items.slice(0, CATS_SHOWN)
+
+  // a gradient over numbers or dates: the colour scheme below is chosen with the chart's own
+  // scale editor; the category palettes do not apply, so they are not offered
+  if (continuous) {
+    return (
+      <Section title={t('style.palette')}>
+        <p className={S.note}>{t('colors.continuousHelp')}</p>
+      </Section>
+    )
+  }
 
   return (
     <>

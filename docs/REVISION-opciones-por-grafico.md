@@ -1,0 +1,205 @@
+# Revisión del panel derecho, gráfico por gráfico
+
+Objetivo: comprobar, para cada tipo de gráfico, qué opciones del panel derecho se aplican, cuáles no
+y cuáles fallan. Se hace de uno en uno; este archivo es el registro para retomar entre sesiones.
+Rama: `personalizacion`.
+
+## Cómo se prueba
+
+- **Banco de pruebas** (temporal, sin pasar por la interfaz): `rawgraphs-app/harness.html` +
+  `rawgraphs-app/src/harness/main.js`. Renderiza cada gráfico con su ejemplo (o su plantilla) usando
+  `renderChart` y expone en `window`: `runChart(id)` (barrido de todas las opciones),
+  `debugDraw(id, visualOptions, style)` y `checkScale(id, mapeo, opciones)` (compara barras con el eje).
+- **Scripts** en `rawgraphs-app/harness-tools/` (Playwright + Chrome del sistema):
+  `run.mjs` (barrido; guarda `results.json`), `shot.mjs id salida.png '{opciones}' '{estilo}'` (captura de
+  la figura), `scale.mjs` (escala vs. datos), `dbg.mjs`. Instalar `playwright-core` en una carpeta
+  aparte (`npm i playwright-core`) y ejecutar los scripts desde ahí; apuntan a `http://127.0.0.1:3100`.
+- **Servidor propio en el 3100**: `cd rawgraphs-app && npx vite --port 3100`. El de la app (3000) deja en caché
+  `rawgraphs-charts/lib` y no muestra cambios hasta reiniciarlo.
+- **Importante:** la app usa `rawgraphs-charts/lib` (compilado). Tras tocar `rawgraphs-charts/src` hay que
+  ejecutar `npm run build` en `rawgraphs-charts` (`lib/` está versionado).
+- Para la interfaz real también se maneja con Playwright (botón «See example», arrastrar una columna a «Size»).
+- Una prueba de «no hace nada» compara el SVG con una línea base que ya tiene un estilo no-default
+  (si no, cualquier estilo envuelve el SVG y parece que cambia). Algunas opciones salen «sin efecto» por los datos
+  de ejemplo (series sin mapear, origen en 0 ya incluido, etc.): mirar la captura antes de dar algo por roto.
+
+## Criterio de revisión (importante)
+
+Pensar como un usuario nuevo y **recorrer el panel real** (interfaz en el 3100, Playwright: «See example» → página del
+carril → leer los controles), no solo comprobar que cada ajuste cambie el SVG. Para cada control preguntarse: ¿se
+entiende?, ¿hace algo en este gráfico con las variables elegidas?, ¿está donde se buscaría? Un control que no aplica
+se oculta (o se atenúa si depende de otro interruptor), no se deja visible. Dumps de texto del panel:
+`harness-tools/` (ver también `ui7`-style en el historial) y capturas de cada página.
+
+## Orden previsto
+
+Barras ✔ → Líneas ✔ → Burbujas ✔ → Boxplot ✔ → Media±error ✔ → Violín → Barras apiladas / multiconjunto →
+Beeswarm → Pastel → resto (jerarquías, flujos, tiempo, calendario…).
+
+## Hecho
+
+### Barras (`rawgraphs.barchart`) ✔
+Revisado: colores (paleta, invertir, opacidad, por categoría, patrones, contorno, fondo), texto (título,
+subtítulo, pie, tamaño, alineación, letra de panel, fuente, escala, color, renombrar), ejes (grosor, color,
+escala, rejilla, trazo), redondeo, leyenda (mostrar, ancho, abajo/arriba/dentro), tamaño y márgenes, marco y
+relleno, orientación y orden. Todo se aplica.
+Corregido en `rawgraphs-charts/src/barchart/render.js`:
+- Nombres del eje X solapados: se giran 45° si no caben.
+- Títulos de eje sobre las barras: el del eje inferior va bajo las etiquetas (el área de trazado cede el hueco
+  que falta del margen); el de categorías en horizontal y el del eje de valores van sobre el eje.
+- Con «Misma escala» desactivada el eje ya no parte de un valor distinto de 0 (barras siempre desde 0).
+  Igual en `barchartmultiset`.
+Aclarado: al cambiar la variable de medición la agregación sigue en suma; se cambia en la tarjeta de la variable
+(media para notas, máximo para años). La escala coincide con las barras (comprobado en 6 casos).
+Pendiente / decisión:
+- «Decimales» solo reformatea números que ya traen decimales (10 no pasa a 10,0).
+- Barras horizontales: nombres largos cortados con el margen izquierdo por defecto (50); se arregla subiéndolo.
+  Idea: ajustarlo solo.
+- «Seasons» se clasifica como Code y no como número en el panel de columnas.
+- Sin comprobar: ajustes de series (columnas, misma escala, orden) con una variable de series.
+
+### Líneas (`rawgraphs.linechart`) ✔
+Ejemplo usado: RIAA (x = year-date, y = ingresos ajustados, líneas = Format, color = Category); con series se probó
+Category como serie.
+Funciona: paleta e inversión, color por categoría, leyenda (mostrar, ancho, abajo/arriba/dentro), texto (título,
+subtítulo, pie, alineación, letra de panel, fuente, escala, color, renombrar), ejes (grosor, color, escala, rejilla,
+trazo), tamaño y márgenes, marco y relleno, tipo de curva, puntos y su diámetro, marcas de eje (auto, máximo, extremos),
+etiquetas de línea (mostrar/ocultar), series (columnas, misma escala, orden, repetir títulos de eje, rejilla).
+Problemas:
+1. No hay control de grosor de línea (trazo fijo y fino). «Opacidad de relleno», «Contorno» y «Tramas» no actúan en
+   líneas (solo tocan rellenos): hacer que la opacidad actúe sobre el trazo y ofrecer grosor.
+2. El título del eje X («year-date») queda sobre el trazado, abajo a la derecha (mismo defecto que tenía Barras).
+3. Con series, el título de cada serie se pisa con la etiqueta superior del eje Y y las marcas del eje X se amontonan.
+4. Margen derecho de 15 px: la última marca (2020) y las etiquetas de línea se cortan por la derecha.
+5. Las etiquetas de línea se solapan mucho; no hay ocultado automático.
+Nota: `yOrigin` no cambia nada con este ejemplo porque el mínimo ya es 0.
+
+## Hallazgos del barrido general (34 gráficos)
+
+- **Corregido:** Bump chart y Streamgraph lanzaban `yTicksAuto is not defined` al activar «Mostrar eje Y»
+  (faltaban `yTicksAuto/yTicksAmount/yTicksOuter` en el destructuring de su `render.js`).
+- **Rejilla de ejes** (`axisGrid`, color, trazo) no dibuja nada en Bump chart, Gantt y Streamgraph (`drawGrid` en
+  `rawgraphs-app/src/igraphs/axesStyle.js` no encuentra el eje compañero en el mismo grupo). Sin corregir.
+- **Controles sin efecto según el gráfico:** la página Ejes se muestra en gráficos sin ejes (Treemap, Sunburst,
+  Sankey, Alluvial, Pastel…); «Redondeo» no actúa sin rectángulos (Pastel, Sankey, Chord, Voronoi). Hay que
+  ocultarlos por gráfico. Sin corregir.
+- **Límites de diseño:** el contorno de formas no actúa en gráficos de líneas o cintas (Alluvial, Sankey, Arc,
+  Línea); la paleta no actúa en escalas continuas (Contour, Hexbin, Calendario, Arc).
+- **Por mirar:** Boxplot y Media±error dan un SVG distinto en cada render con los mismos datos.
+- Leyenda: Alluvial, Arc, Chord, Horizon y Sankey no tienen leyenda (normal, no hay opción).
+
+#### Líneas: correcciones hechas (problemas 1-4)
+- Nueva opción «Grosor de línea» (`strokeWidth`, por defecto 1; página Formas; traducida en `i18n.options.js`).
+- «Opacidad de relleno» ahora actúa también sobre el trazo de elementos sin relleno (líneas, cintas), multiplicando la
+  opacidad propia del gráfico (`recolor` en `globalStyle.js`). «Contorno» y «Tramas» siguen sin actuar en líneas.
+- Títulos de eje: el del eje X va centrado bajo las marcas y el del eje Y sobre el eje (`labelOffset` / `labelAbove`
+  nuevos en `createXAxis` / `createYAxis` de `charts-utils.js`; el resto de gráficos no cambia). El título de serie baja
+  a y = 12. El trazado cede el hueco que falta del margen (arriba, abajo y a la derecha), igual en todas las series.
+- Margen derecho: se amplía para la última marca y, con etiquetas «al lado», para el nombre más largo; las etiquetas
+  «en línea» pegadas a un borde se alinean hacia dentro.
+- Marcas automáticas del eje X: como mucho una cada 60 px (máx. 10), afecta a todos los gráficos que usan `createXAxis`
+  y tengan poco ancho; con anchos grandes no cambia.
+- Efecto secundario conocido: `marginTop` no tiene efecto mientras sea menor que el espacio de los títulos (~18-32 px).
+- Punto 5 resuelto: opción «Ocultar etiquetas que se solapan» (`hideOverlappingLabels`, activada por defecto, la
+  desactiva el usuario). Conserva las líneas con el pico más alto y cede ante las marcas de los ejes. Helper
+  reutilizable `hideOverlappingLabels` en `charts-utils.js` (usa cajas en pantalla: el gráfico debe estar en la página);
+  pensado también para Burbujas. Limitación: se calcula al dibujar, así que subir «Tamaño del texto» después puede
+  volver a solapar.
+- Etiquetas sobre el eje X: las etiquetas de línea ya no caen sobre el eje (se limitan a 8 px sobre él).
+- Nueva opción «Suavizar líneas» (`smoothing`, 0-100 %, como «línea suavizada» de Excel): pasa por todos los puntos
+  (curva cardinal con tensión 1 → 0) y sustituye al «Tipo de curva» mientras sea mayor que 0.
+
+### Burbujas (`rawgraphs.bubblechart`) ✔
+Ejemplo: películas más taquilleras (x = presupuesto, y = recaudación, tamaño = ROI, color = género, etiqueta = título);
+con series se probó género como serie.
+Funciona: paleta, inversión, opacidad, color por categoría, contorno y tramas (sobre las burbujas y la leyenda), leyenda
+(mostrar, ancho, posiciones), texto, ejes, rejilla, tamaño y márgenes, diámetro máximo, borde, orígenes X/Y en 0,
+contorno de etiquetas, series (columnas, escalas X/Y propias, orden, rejilla, títulos).
+Corregido (`rawgraphs-charts/src/bubblechart`):
+- «Ocultar etiquetas» (`autoHideLabels`, ya existía y usa `labelsOcclusion` del core, prioriza las burbujas grandes)
+  ahora viene activada por defecto: antes las etiquetas se amontonaban hasta no poderse leer.
+- Títulos de eje fuera del trazado (x bajo las marcas, y sobre el eje) con el mismo reparto de espacio que Líneas.
+- Etiquetas pegadas a un borde se alinean hacia dentro.
+- Marcas automáticas del eje Y: como mucho una cada 30 px (máx. 10), en `createYAxis` (afecta a todos los gráficos
+  que lo usan solo cuando el trazado es bajo; con alturas grandes no cambia).
+Observaciones sin tocar:
+- Con ROI como tamaño casi todas las burbujas salen diminutas (un par enormes) y las etiquetas dominan la figura; es
+  un efecto de los datos y del diámetro máximo (15), no un fallo.
+- Con muchas series, los márgenes de 50 px dejan poco trazado; se ajustan a mano.
+- Etiquetas largas en celdas pequeñas siguen cortándose por el borde de la celda.
+
+### Lógica del panel (revisión «usuario nuevo», tras Burbujas)
+Problema detectado por el usuario: en Burbujas la página Chart no hacía nada y no había forma de quitar las etiquetas.
+Cambios en la app (`rawgraphs-app`), válidos para todos los gráficos:
+- `inspectorCategories.js`: `optionNeeds` / `optionApplies` / `optionsByCategory(chart, mapping)`. Una opción que necesita
+  una variable no elegida se oculta: las de la agrupación «series» (columnas, orden, misma escala, rejilla, títulos…)
+  necesitan «series»; `labelStyles`, `showLabelsOutline`, `autoHideLabels` necesitan «label»; en Burbujas
+  `showPoints`/`dotsDiameter` necesitan «connectedBy». Se suman a los `requiredDimensions` que declare el gráfico.
+- La página «Chart» desaparece del carril si no queda ninguna opción (ya no está en `ALWAYS`).
+- Nuevo interruptor de estilo `showDataLabels` («Mostrar los nombres de los datos», sección «Etiquetas del gráfico» de
+  Texto): oculta la capa `#labels` o los textos con clase `ig-label` (esta clase se añadió en `treemap` y `dendrogram`,
+  que no tenían capa propia). Solo aparece en gráficos con variable «label» ya elegida y sin `showLabels` propio; con él
+  apagado se ocultan el resto de opciones de etiquetas.
+- «Redondeo de barras» solo se muestra si la figura tiene rectángulos de datos (`hasRects` en `render.js`).
+- La página Ejes solo muestra ancho/color/rejilla si la figura tiene ejes (`hasAxes`); «Números» siempre.
+- Pendiente de esta línea: «Contorno» (estilo) y «Mostrar borde» (opción propia de Burbujas) son casi lo mismo;
+  «Tramas» y «Contorno» no actúan sobre líneas; revisar el resto de gráficos con este criterio al llegar a cada uno.
+
+### Pendientes resueltos (tras Burbujas)
+Decididos con el usuario (opciones recomendadas):
+1. Burbujas: se oculta «Mostrar borde» (`showStroke`); queda «Contorno» de Formas (`HIDDEN` en `inspectorCategories.js`).
+2. «Contorno» y «Tramas» solo se muestran si la figura tiene formas rellenas (`hasFills` en `render.js`); en líneas y cintas
+   (Líneas, Alluvial, Arc…) aparece una nota que lo explica.
+3. Rejilla: `drawGrid` (`axesStyle.js`) ya dibuja las líneas verticales de gráficos con solo eje horizontal (Gantt, Bump,
+   Streamgraph), de la marca al borde superior del trazado. Las horizontales siguen sin dibujarse si no hay eje vertical.
+4. Decimales: en las marcas de los ejes también se añaden a los enteros (0 → 0,0); los años de 4 cifras (1000-2999) y los
+   números con separador de miles no cambian. Las etiquetas de datos siguen cambiando solo si ya traen decimales.
+5. Paleta con escala continua: en gráficos con degradado (Contour, Hexbin, Calendario…) la página Colores no ofrece las
+   paletas por categoría (no actúan) y remite a «Escala de color» (`continuous` en `render.js`).
+6. Barras horizontales: el margen izquierdo crece solo hasta el nombre más largo.
+7. «Seasons» ya no se detecta como código: columnas cuyo nombre cuenta algo (seasons, episodes, count, total, número,
+   edad…) son medidas (`COUNT_NAME` en `columnProfile.js`, con pruebas).
+8. Boxplot / Media±error «distintos en cada render»: solo cambia el id aleatorio del `clipPath` (`ig-box-clip-xxxx`); los
+   datos y trazos son idénticos. Sin acción.
+9. «Margen superior»: se deja como está (sin efecto mientras sea menor que el espacio de los títulos).
+11. Etiquetas solapadas tras subir el tamaño del texto: `applyGlobalStyle` vuelve a ocultar las que se pisan
+    (`labelFit.js`, con pruebas) usando `data-priority` (puesto en Líneas y Burbujas).
+Además: Horizon graph aceptaba un número de bandas decimal y fallaba (`Invalid array length`): ahora se redondea (mín. 1).
+Decidido (10): se deja la escala por área (ya lo era) y el diámetro máximo por defecto sube de 15 a 40 en Burbujas. La opción
+«Escala del tamaño» (logarítmica) que se había añadido para comparar se retiró.
+Pendiente (Burbujas): las burbujas pegadas al cero cruzan los ejes y tapan las marcas; ver opciones propuestas al usuario
+(margen interior igual al radio máximo / dibujar bajo los ejes / margen manual).
+Nota nueva: con «Tamaño del texto» muy grande las marcas y títulos de eje se recortan en los márgenes (el texto crece
+pero los márgenes no); posible mejora: ampliar márgenes según el texto.
+
+### Boxplot (`rawgraphs.boxplot`) — revisado
+Recorrido con la interfaz real: para abrir un gráfico sin ejemplo, `harness-tools/openchart.mjs` pega una tabla (evento
+`paste`), pulsa «Use this data» y elige la tarjeta del gráfico; `ui13.mjs "Box plot" Colours Text Axes …` captura cada
+página del panel. (Datos de prueba: `treat.tsv`, 3 columnas: tratamiento, réplica, altura.)
+Funciona: colores, texto, ejes, leyenda, tamaño, redondeo, contorno, tramas, ancho de cajas, longitud de bigotes, todos
+los puntos con su dispersión y diámetro, escala logarítmica, origen en 0 y rango Y manual, valores sobre las cajas.
+Corregido:
+- Genérico: una opción que depende de otro interruptor (rango Y manual → mínimo y máximo; mostrar leyenda → ancho; puntos →
+  dispersión; marcas automáticas → número de marcas…) ahora se oculta hasta que se activa ese interruptor, en vez de
+  quedar visible y apagada (`ChartOptions.js`).
+- Nombres: «Interquartile range multiplier» pasa a «Whisker length (× IQR)» («Longitud de los bigotes (× IQR)»); la
+  etiqueta «Show boxpot values» tenía una errata.
+- Títulos de eje: el del eje Y va sobre el eje y se añade el del eje X (grupo) bajo los nombres, con el reparto de
+  espacio de Líneas y Burbujas; antes el X no existía y renombrar la columna no hacía nada.
+- Escala logarítmica: margen del 10 % a cada lado; el bigote inferior ya no queda sobre el eje.
+Pendiente de decidir: con «Mostrar todos los puntos» y «Mostrar valores» a la vez, los números se pisan con los puntos.
+Boxplot, decisión: con «Mostrar todos los puntos» activo se ocultan los números de mediana y cuartiles (la opción `showValues`
+queda oculta mientras `showPoints` esté activo; criterio recomendado, el usuario siguió adelante sin elegir otra).
+
+### Media ± error (`igraphs.meanerror`) ✔
+Recorrido con la interfaz real (`ui13.mjs "Mean ± error" …`). Funciona: tipo de error (DE / EE / IC 95 %) y dirección, barras o
+puntos, todos los puntos con dispersión, pruebas de significación (todos los pares / contra el primero, estrellas o p, «ns»),
+nota «Media ± DE (n = …)», rango Y manual, colores, texto, ejes, leyenda, tamaño, redondeo, contorno, tramas.
+Corregido (`rawgraphs-charts/src/meanerror`, `rawgraphs-app`):
+- Las opciones que no aplican según otra se ocultan: ancho de barras (solo con barras), diámetro del punto medio (solo con
+  puntos), dirección, ancho del remate y grosor de la barra de error (solo si hay barra de error), origen Y en 0 (solo con
+  puntos; las barras siempre parten de 0). Se declararon como `disabled` en `visualOptions.js`.
+- Títulos de eje como en Boxplot: Y sobre el eje, X bajo los nombres (antes no había título de X); el trazado cede el hueco que
+  falta del margen, incluida la nota.
+- La caja de búsqueda de la página «Chart» solo sale si hay más de 5 opciones visibles (contaba también las ocultas).
+- Prueba `render.test.js` de las barras de error: usa márgenes que dejan sitio a títulos y nota.

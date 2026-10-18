@@ -4,7 +4,7 @@ import {
   getOptionsConfig,
   getDefaultOptionsValues,
 } from '@rawgraphs/rawgraphs-core'
-import { applyGlobalStyle } from './globalStyle'
+import { applyGlobalStyle, hasContinuousScale, isNeutral, parseRgb } from './globalStyle'
 import { translate } from './i18n'
 
 export function defaultVisualOptions(chart, mapping) {
@@ -113,7 +113,25 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style, 
     const colors = colorCategories(viz, mappedData, mapping)
     const styled = style ? applyGlobalStyle(node, style, options, colors) : { palette: null }
     const hasAxes = !!node.querySelector('.domain, .tick')
-    return { rawViz, mappedData, error: null, palette: styled.palette, colors, hasAxes }
+    // rectangles that are data (not the background, the frame or the legend): rounding applies to them
+    const svg = node.querySelector('svg')
+    const hasRects =
+      !!svg &&
+      Array.from(svg.querySelectorAll('rect')).some((r) => {
+        if (r.closest('#legend') || r.id === 'background' || r.getAttribute('fill') === 'none') return false
+        const vb = svg.viewBox && svg.viewBox.baseVal
+        const w = parseFloat(svg.getAttribute('width')) || (vb && vb.width) || 0
+        return !(w && parseFloat(r.getAttribute('width')) >= w * 0.95)
+      })
+    // shapes filled with a data colour (lines and ribbons only have a stroke): outline and patterns act on these
+    const hasFills =
+      !!svg &&
+      Array.from(svg.querySelectorAll('path, rect, circle, ellipse, polygon')).some((el) => {
+        if (el.closest('#legend') || el.id === 'background') return false
+        const c = parseRgb(getComputedStyle(el).fill)
+        return !!c && !isNeutral(...c)
+      })
+    return { rawViz, mappedData, error: null, palette: styled.palette, colors, hasAxes, hasRects, hasFills, continuous: hasContinuousScale(options) }
   } catch (e) {
     clear(node)
     return { rawViz: null, mappedData: null, error: e.message || String(e), palette: null, colors: null }

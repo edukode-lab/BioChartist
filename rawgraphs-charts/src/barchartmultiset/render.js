@@ -182,7 +182,9 @@ export function render(
         barsPadding / (setScale.bandwidth() / barsDomain.length) //convert padding from px to percentage
       )
 
-    const localDomain = d3.extent(d.data[1], (e) => e.size)
+    // bars start at zero, or their lengths would not be proportional to the values
+    const [localMin, localMax] = d3.extent(d.data[1], (e) => e.size)
+    const localDomain = [Math.min(0, localMin), Math.max(0, localMax)]
 
     const sizeScale = d3
       .scaleLinear()

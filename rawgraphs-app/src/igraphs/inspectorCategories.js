@@ -8,7 +8,7 @@ import { DEFAULT_STYLE } from './globalStyle'
 export const CATEGORIES = ['themes', 'colors', 'text', 'axes', 'legend', 'marks', 'size', 'chart', 'export']
 
 // categories shown even when the chart has no option for them
-const ALWAYS = new Set(['themes', 'colors', 'text', 'axes', 'marks', 'size', 'chart', 'export'])
+const ALWAYS = new Set(['themes', 'colors', 'text', 'axes', 'marks', 'size', 'export'])
 
 const BY_ID = {
   width: 'size',
@@ -32,7 +32,7 @@ const BY_ID = {
 
 // how the marks are drawn (size, stroke, opacity), as opposed to layout and sorting
 const MARKS = new Set([
-  'dotsDiameter', 'maxDiameter', 'minDiameter', 'diameter', 'barsWidth', 'barsPadding', 'barPadding',
+  'dotsDiameter', 'maxDiameter', 'keepInsideAxes', 'minDiameter', 'diameter', 'barsWidth', 'barsPadding', 'barPadding',
   'showStroke', 'strokeWidth', 'strokeOpacity', 'fillOpacity', 'linksOpacity', 'linkOpacity',
   'groupOpacity', 'groupStrokeWidth', 'showPoints', 'pointsJitter', 'capWidth', 'errorWidth', 'showDots', 'nodesWidth', 'nodeSize',
   'showHeads', 'headRadius', 'ringWidth', 'arcTichkness', 'rounding', 'innerDiameter', 'chordOpacity',
@@ -56,18 +56,63 @@ export function optionCategory(id, def = {}) {
 /** Style keys (see DEFAULT_STYLE) edited on each page. */
 export const STYLE_KEYS = {
   colors: ['palette', 'paletteReverse', 'customColors', 'colorsByCategory', 'fillOpacity', 'background'],
-  text: ['title', 'subtitle', 'caption', 'titleSize', 'titleAlign', 'textColor', 'fontFamily', 'fontScale', 'labels', 'categoryOrder', 'panelLabel', 'panelLabelSize'],
+  text: ['title', 'subtitle', 'caption', 'titleSize', 'titleAlign', 'textColor', 'fontFamily', 'fontScale', 'labels', 'categoryOrder', 'panelLabel', 'panelLabelSize', 'showDataLabels'],
   size: ['padding', 'borderShow', 'borderColor', 'borderWidth'],
   axes: ['axisWidth', 'axisColor', 'axisFontScale', 'axisGrid', 'gridColor', 'gridDash', 'decimalMark', 'decimals'],
   marks: ['barRadius', 'shapeStroke', 'shapeStrokeColor', 'patterns'],
   legend: ['legendPosition'],
 }
 
-/** @returns {Object<string, string[]>} option ids of a chart, by category */
-export function optionsByCategory(chart) {
+// Options that only mean something when a variable is chosen. The charts declare some of
+// them (requiredDimensions); the rest follow from the option's group, so every chart with
+// a "series" variable hides its series options until one is chosen, and so on.
+const LABEL_IDS = new Set(['labelStyles', 'showLabelsOutline', 'autoHideLabels'])
+const NEEDS_BY_ID = {
+  showSeriesLabels: 'series', // the pie chart files it under labels
+  showPoints: { 'rawgraphs.bubblechart': 'connectedBy' }, // dots on the connecting lines
+  dotsDiameter: { 'rawgraphs.bubblechart': 'connectedBy' },
+}
+
+// options of a chart the panel does not offer: another control already does the job
+const HIDDEN = {
+  'rawgraphs.bubblechart': new Set(['showStroke']), // the Outline slider of the Shapes page covers it
+}
+
+/** @returns {string[]} variables (dimension ids) an option needs before it does anything */
+export function optionNeeds(id, def = {}, chart) {
+  const dims = new Set(((chart && chart.dimensions) || []).map((d) => d.id))
+  const out = new Set(def.requiredDimensions || [])
+  if (String(def.group || '').toLowerCase() === 'series' && id !== 'sortArcsBy' && dims.has('series')) out.add('series')
+  if (LABEL_IDS.has(id) && dims.has('label')) out.add('label')
+  const byId = NEEDS_BY_ID[id]
+  const need = byId && (typeof byId === 'string' ? byId : byId[chart && chart.metadata && chart.metadata.id])
+  if (need && dims.has(need)) out.add(need)
+  return [...out]
+}
+
+const isMapped = (mapping, dim) => {
+  const m = mapping && mapping[dim]
+  return !!(m && Array.isArray(m.value) ? m.value.length : m && m.value)
+}
+
+/** False when the option needs a variable that is not chosen: the panel does not show it. */
+export function optionApplies(id, def, chart, mapping) {
+  const hidden = chart && chart.metadata && HIDDEN[chart.metadata.id]
+  if (hidden && hidden.has(id)) return false
+  if (!mapping) return true
+  return optionNeeds(id, def, chart).every((dim) => isMapped(mapping, dim))
+}
+
+/**
+ * @param {object} chart
+ * @param {object} [mapping] when given, options that need a variable not chosen are left out
+ * @returns {Object<string, string[]>} option ids of a chart, by category
+ */
+export function optionsByCategory(chart, mapping) {
   const config = getOptionsConfig(chart && chart.visualOptions)
   const out = {}
   Object.keys(config).forEach((id) => {
+    if (mapping && !optionApplies(id, config[id], chart, mapping)) return
     const cat = optionCategory(id, config[id])
     ;(out[cat] = out[cat] || []).push(id)
   })

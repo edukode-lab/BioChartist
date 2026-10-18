@@ -50,6 +50,9 @@ export const visualOptions = {
       { label: 'Up only', value: 'up' },
     ],
     group: 'chart',
+    disabled: {
+      errorType: 'none',
+    },
   },
 
   markType: {
@@ -71,6 +74,9 @@ export const visualOptions = {
     min: 0.1,
     max: 1,
     group: 'chart',
+    disabled: {
+      markType: 'points',
+    },
   },
 
   dotsDiameter: {
@@ -78,6 +84,9 @@ export const visualOptions = {
     label: 'Mean point diameter',
     default: 8,
     group: 'chart',
+    disabled: {
+      markType: 'bars',
+    },
   },
 
   capWidth: {
@@ -85,6 +94,9 @@ export const visualOptions = {
     label: 'Error bar cap width',
     default: 10,
     group: 'chart',
+    disabled: {
+      errorType: 'none',
+    },
   },
 
   errorWidth: {
@@ -93,6 +105,9 @@ export const visualOptions = {
     default: 1.5,
     step: 0.5,
     group: 'chart',
+    disabled: {
+      errorType: 'none',
+    },
   },
 
   showPoints: {
@@ -165,6 +180,9 @@ export const visualOptions = {
     label: 'Set Y origin to 0',
     default: false,
     group: 'chart',
+    disabled: {
+      markType: 'bars',
+    },
   },
 
   yManual: {

@@ -7,6 +7,7 @@ import { color as d3color, interpolateSpectral, interpolateTurbo, quantize, rgb,
 import { setRichText } from './richText'
 import { applyAxesStyle, formatNumberText } from './axesStyle'
 import { placeLegend } from './legendPlace'
+import { hideOverlappingTexts } from './labelFit'
 
 export const FONT_OPTIONS = [
   { value: '', label: '' },
@@ -69,6 +70,7 @@ export const DEFAULT_STYLE = {
   labels: null, // { text in the chart (column or category): text shown instead }
   categoryOrder: null, // { column: [values in the wanted order] } (applied to the rows, see render.js)
   labelOffsets: null, // { text#n: {dx, dy} } texts moved by hand (see labelDrag.js)
+  showDataLabels: true, // false hides the names written on the data (the chart's #labels layer)
   background: '', // figure background colour; '' = the chart's own (a dark theme sets it)
   barRadius: 0, // px; rounds the corners of bars and boxes
   panelLabel: '', // "A", "B"… for multi-panel figures
@@ -128,7 +130,7 @@ function toHex(r, g, b) {
 }
 
 // Greys, black and white are structure (axes, backgrounds), not data colours.
-function isNeutral(r, g, b) {
+export function isNeutral(r, g, b) {
   const max = Math.max(r, g, b)
   const min = Math.min(r, g, b)
   const l = (max + min) / 510
@@ -171,7 +173,7 @@ export function extendPalette(colors, n) {
   return out
 }
 
-function parseRgb(str) {
+export function parseRgb(str) {
   const m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(str || '')
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null
 }
@@ -288,6 +290,11 @@ function recolor(svg, s, pal, colorInfo) {
   const fills = s.patterns ? patternFills(svg, target, index) : null
   found.forEach(([el, prop, key]) => {
     if (target.has(key)) el.style[prop] = target.get(key)
+    // lines and ribbons have no fill: the opacity acts on their stroke, on top of the chart's own
+    if (prop === 'stroke' && opacity < 100 && getComputedStyle(el).fill === 'none') {
+      const own = parseFloat(el.getAttribute('stroke-opacity'))
+      el.style.strokeOpacity = String(((Number.isNaN(own) ? 1 : own) * opacity) / 100)
+    }
     if (prop !== 'fill') return
     if (fills && fills.has(key)) el.style.fill = fills.get(key)
     if (opacity < 100) el.style.fillOpacity = String(opacity / 100)
@@ -315,7 +322,7 @@ function roundMarks(svg, radius) {
 }
 
 // a colour scale over numbers or dates is a gradient, however few values it has
-const hasContinuousScale = (options) =>
+export const hasContinuousScale = (options) =>
   Object.values(options || {}).some((v) => v && typeof v === 'object' && v.scaleType && v.scaleType !== 'ordinal')
 
 const same = (a, b) => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
@@ -358,12 +365,16 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
       const key = t.textContent.trim()
       if (labels[key]) setRichText(t, labels[key])
       else if (numbers) {
-        const formatted = formatNumberText(key, s.decimalMark, s.decimals)
+        const formatted = formatNumberText(key, s.decimalMark, s.decimals, { pad: !!t.closest('.tick') })
         if (formatted !== null) t.textContent = formatted
       }
     }
   })
+  // names written on the data: a #labels layer, or texts the chart marks with the ig-label class
+  if (s.showDataLabels === false) svg.querySelectorAll('[id="labels"], .ig-label').forEach((n) => n.setAttribute('display', 'none'))
   applyAxesStyle(svg, s)
+  // bigger text or another font can make names overlap that did not before
+  if (s.fontScale !== 100 || s.axisFontScale !== 100 || s.fontFamily) hideOverlappingTexts(svg)
   roundMarks(svg, Number(s.barRadius) || 0)
   placeLegend(svg, s.legendPosition, options)
 

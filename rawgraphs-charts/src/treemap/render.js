@@ -163,7 +163,7 @@ export function render(
     .attr('font-family', 'Arial, sans-serif')
     .attr('font-size', 10)
     .attr('dominant-baseline', 'text-before-edge')
-    .attr('class', 'txt')
+    .attr('class', 'txt ig-label') // ig-label: lets the app hide the names (see globalStyle)
 
   texts
     .selectAll('tspan')

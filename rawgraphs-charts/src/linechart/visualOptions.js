@@ -48,6 +48,25 @@ export const visualOptions = {
     },
   },
 
+  strokeWidth: {
+    type: 'number',
+    label: 'Line width',
+    default: 1,
+    min: 0.5,
+    step: 0.5,
+    group: 'chart',
+  },
+
+  smoothing: {
+    type: 'number',
+    label: 'Smooth lines (replaces the curve type)',
+    default: 0,
+    min: 0,
+    max: 100,
+    step: 5,
+    group: 'chart',
+  },
+
   showPoints: {
     type: 'boolean',
     label: 'Show dots on data values',
@@ -200,6 +219,16 @@ export const visualOptions = {
     label: 'Labels position',
     options: ['inline', 'side'],
     default: 'inline',
+    group: 'labels',
+    disabled: {
+      showLabels: false,
+    },
+  },
+
+  hideOverlappingLabels: {
+    type: 'boolean',
+    label: 'Hide labels that overlap',
+    default: true,
     group: 'labels',
     disabled: {
       showLabels: false,

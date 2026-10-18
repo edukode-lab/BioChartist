@@ -36,7 +36,7 @@ export const visualOptions = {
 
   iqrMultiplier: {
     type: 'number',
-    label: 'Interquartile range multiplier',
+    label: 'Whisker length (× IQR)',
     default: 1.5,
     group: 'chart',
   },
@@ -145,8 +145,12 @@ export const visualOptions = {
 
   showValues: {
     type: 'boolean',
-    label: 'Show boxpot values',
+    label: 'Show boxplot values',
     default: true,
     group: 'labels',
+    // the numbers would be written over the points
+    disabled: {
+      showPoints: true,
+    },
   },
 }

@@ -26,7 +26,7 @@ export function render(
     // chart options
     padding,
     interpolation,
-    bands,
+    bands: bandsOption,
     negativeStyle,
     // color
     colorScale,
@@ -35,6 +35,9 @@ export function render(
     xTicksAmount,
     xTicksOuter,
   } = visualOptions
+
+  // a whole number of bands, at least one (the field accepts any number)
+  const bands = Math.max(1, Math.round(bandsOption) || 1)
 
   // Margin convention
   const margin = {

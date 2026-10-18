@@ -87,6 +87,13 @@ describe('formatNumberText', () => {
     expect(formatNumberText('0.2', 'point', 2)).toBe('0.20')
     expect(formatNumberText('24.425', 'comma', 0)).toBe('24')
   })
+  it('adds decimals to whole numbers on axes, but not to years', () => {
+    expect(formatNumberText('10', 'point', 2, { pad: true })).toBe('10.00')
+    expect(formatNumberText('0', 'comma', 1, { pad: true })).toBe('0,0')
+    expect(formatNumberText('2024', 'point', 2, { pad: true })).toBeNull()
+    expect(formatNumberText('150', 'point', 1, { pad: true })).toBe('150.0')
+    expect(formatNumberText('150', 'point', 'auto', { pad: true })).toBeNull()
+  })
   it('leaves integers, years and other texts alone', () => {
     expect(formatNumberText('2024', 'comma', 2)).toBeNull()
     expect(formatNumberText('38', 'comma', 1)).toBeNull()
