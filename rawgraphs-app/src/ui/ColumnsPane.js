@@ -405,21 +405,22 @@ export default function ColumnsPane({
             )
           })}
         </ul>
-        <div className={S.sideActions}>
-          <button type="button" className={S.link} onClick={ops.addColumn}>
-            + {t('col.add')}
-          </button>
-          {chart && (
-            <>
-              <button type="button" className={S.link} onClick={onAuto}>
-                ↻ {t('edit.auto')}
-              </button>
-              <button type="button" className={S.link} onClick={() => setMapping({})}>
-                {t('edit.clear')}
-              </button>
-            </>
-          )}
-        </div>
+      </div>
+      {/* outside the scrolling list: the actions stay in view whatever the number of columns */}
+      <div className={S.sideActions}>
+        <button type="button" className={S.link} onClick={ops.addColumn}>
+          + {t('col.add')}
+        </button>
+        {chart && (
+          <>
+            <button type="button" className={S.link} onClick={onAuto}>
+              ↻ {t('edit.auto')}
+            </button>
+            <button type="button" className={S.link} onClick={() => setMapping({})}>
+              {t('edit.clear')}
+            </button>
+          </>
+        )}
       </div>
     </>
   )

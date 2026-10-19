@@ -876,12 +876,16 @@
   font-size: var(--ig-fs-xs);
 }
 
+// the foot of the columns pane: it does not scroll with the list
 .sideActions {
+  flex: none;
   flex-wrap: wrap;
   row-gap: 4px;
   display: flex;
   gap: var(--ig-space-3);
-  margin-top: var(--ig-space-3);
+  padding: 10px var(--ig-space-3);
+  border-top: 1px solid var(--ig-border);
+  background: var(--ig-surface);
 }
 
 .canvasArea {
