@@ -239,6 +239,11 @@ $navy: #0f2233;
       color: var(--ig-text);
     }
   }
+  .homeTabIcon {
+    width: 1.4em;
+    height: 1.4em;
+    vertical-align: -0.3em;
+  }
   .homeTabOn {
     background: var(--ig-surface);
     color: var(--ig-accent);

@@ -32,6 +32,39 @@ const isProject = (text) => {
 const GALLERY_ROWS = 3
 const TABS =['file', 'paste', 'sample']
 
+// drawn rather than typed: text glyphs come from different fonts and end up in different sizes
+const TAB_ICONS = {
+  file: (
+    <>
+      <path d="M12 16V4" />
+      <path d="m7 9 5-5 5 5" />
+      <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+    </>
+  ),
+  paste: (
+    <>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4V3h6v1" />
+      <path d="M9 11h6M9 15h6" />
+    </>
+  ),
+  sample: <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.2 2.7 1-5.9-4.3-4.1 5.9-.8z" />,
+}
+const TabIcon = ({ id }) => (
+  <svg
+    className={S.homeTabIcon}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {TAB_ICONS[id]}
+  </svg>
+)
+
 const isTyping = (el) => {
   const tag = (el && el.tagName ? el.tagName : '').toLowerCase()
   return tag === 'input' || tag === 'textarea' || tag === 'select' || (el && el.isContentEditable)
@@ -180,7 +213,7 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSa
               className={tab === id ? S.homeTabOn : undefined}
               onClick={() => setTab(id)}
             >
-              {{ file: '⇪', paste: '⎘', sample: '★' }[id]} {t('home.' + id)}
+              <TabIcon id={id} /> {t('home.' + id)}
             </button>
           ))}
         </div>
