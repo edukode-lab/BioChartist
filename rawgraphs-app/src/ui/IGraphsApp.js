@@ -31,6 +31,7 @@ import {
 import TopBar from './TopBar'
 import Studio, { PaneHead } from './Studio'
 import { StartPanel, SourceBar } from './StartPanel'
+import { loadHomeTheme, saveHomeTheme } from '../igraphs/homeThemes'
 import ChartStep from './ChartStep'
 import ColumnsPane from './ColumnsPane'
 import FitNotice from './FitNotice'
@@ -96,6 +97,11 @@ export default function IGraphsApp() {
   const setLang = (l) => {
     setLangState(l)
     saveLang(l)
+  }
+  const [homeTheme, setHomeThemeState] = useState(loadHomeTheme)
+  const setHomeTheme = (id) => {
+    setHomeThemeState(id)
+    saveHomeTheme(id)
   }
 
   const profiles = useMemo(() => (data ? profileColumns(data.dataset, data.dataTypes) : null), [data])
@@ -662,6 +668,8 @@ export default function IGraphsApp() {
           onExport={chart ? () => setDialog({ kind: 'export' }) : null}
           onSave={chart ? saveProject : null}
           onNew={hasData ? reset : null}
+          homeTheme={hasData ? null : homeTheme}
+          setHomeTheme={setHomeTheme}
         />
         {hasData ? (
           <Studio
@@ -687,6 +695,7 @@ export default function IGraphsApp() {
                 picked={picked}
                 setPicked={setPicked}
                 loadError={parseMessage}
+                theme={homeTheme}
               />
             )}
           </main>

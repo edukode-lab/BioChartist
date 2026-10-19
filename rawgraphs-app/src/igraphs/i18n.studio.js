@@ -141,6 +141,15 @@ export const es = {
   'data.formatIssues.one': 'Encontramos 1 detalle de formato en tu tabla:',
   'data.formatFix': 'Ajustar formato…',
 
+  'home.theme': 'Fondo',
+  'home.themeTitle': 'Cambiar el fondo de la página de inicio',
+  'home.theme.waves': 'Ondas de datos',
+  'home.theme.grid': 'Papel milimetrado',
+  'home.theme.aurora': 'Aurora suave',
+  'home.theme.contour': 'Mapa topográfico',
+  'home.theme.network': 'Red de datos',
+  'home.theme.mosaic': 'Mosaico de calor',
+
   'home.title1': 'De tus datos a un',
   'home.title2': 'gráfico científico',
   'home.lead': 'Arrastra un archivo o pega celdas de Excel. Reconocemos la tabla y te proponemos el gráfico que mejor encaja.',
@@ -355,6 +364,15 @@ export const en = {
   'data.formatIssues': 'We found {n} format details in your table:',
   'data.formatIssues.one': 'We found 1 format detail in your table:',
   'data.formatFix': 'Adjust format…',
+
+  'home.theme': 'Background',
+  'home.themeTitle': 'Change the home page background',
+  'home.theme.waves': 'Data waves',
+  'home.theme.grid': 'Graph paper',
+  'home.theme.aurora': 'Soft aurora',
+  'home.theme.contour': 'Topographic map',
+  'home.theme.network': 'Data network',
+  'home.theme.mosaic': 'Heat mosaic',
 
   'home.title1': 'From your data to a',
   'home.title2': 'scientific chart',

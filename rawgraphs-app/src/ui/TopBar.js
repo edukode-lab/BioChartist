@@ -1,6 +1,64 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import S from './ui.module.scss'
 import { useT } from '../igraphs/i18n'
+import { HOME_THEMES } from '../igraphs/homeThemes'
+
+// picker for the home page background
+function ThemeMenu({ value, onChange }) {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e) => box.current && !box.current.contains(e.target) && setOpen(false)
+    const esc = (e) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', away)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  const current = HOME_THEMES.find((th) => th.id === value) || HOME_THEMES[0]
+  return (
+    <div className={S.themeMenu} ref={box}>
+      <button
+        type="button"
+        className={`${S.btn} ${S.themeBtn}`}
+        aria-haspopup="true"
+        aria-expanded={open}
+        title={t('home.themeTitle')}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className={S.themeSwatch} style={{ background: current.swatch }} aria-hidden="true" />
+        <span className={S.hideNarrow}>{t('home.theme')}</span>
+        <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <ul className={S.themeList} role="menu">
+          {HOME_THEMES.map((th) => (
+            <li key={th.id} role="none">
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={th.id === value}
+                className={th.id === value ? S.themeOn : undefined}
+                onClick={() => {
+                  onChange(th.id)
+                  setOpen(false)
+                }}
+              >
+                <span className={S.themeSwatch} style={{ background: th.swatch }} aria-hidden="true" />
+                {t(th.name)}
+                {th.id === value && <span className={S.themeCheck}>✓</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 export default function TopBar({
   lang,
@@ -15,6 +73,8 @@ export default function TopBar({
   onExport,
   onSave,
   onNew,
+  homeTheme,
+  setHomeTheme,
 }) {
   const t = useT()
   return (
@@ -63,6 +123,7 @@ export default function TopBar({
             </button>
           </div>
         )}
+        {homeTheme && <ThemeMenu value={homeTheme} onChange={setHomeTheme} />}
         <button type="button" className={`${S.btn} ${S.hideNarrow}`} onClick={onTemplates}>
           {t('tpl.short')}
         </button>

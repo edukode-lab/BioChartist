@@ -9,38 +9,36 @@ $navy: #0f2233;
 }
 
 // ---------------------------------------------------------------- hero
+// One band, several backgrounds (HeroBackdrop.js); the theme classes only set
+// the background and the text colours.
 .homeHero {
+  --hero-ink: #fff;
+  --hero-lead: #b9c8d4;
+  --hero-em-a: #7cc4e8;
+  --hero-em-b: #6fd6c3;
   position: relative;
   overflow: hidden;
   padding: 56px 24px 150px;
   text-align: center;
-  color: #fff;
-  background: radial-gradient(900px 420px at 50% -20%, #1d4d6b 0%, transparent 70%), $navy;
+  color: var(--hero-ink);
+  background: $navy;
 }
-.heroFloat {
+.heroBg {
   position: absolute;
-  width: 190px;
-  padding: 8px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
-  opacity: 0.85;
-
-  img {
-    display: block;
-    width: 100%;
-    height: 96px;
-    object-fit: contain;
-  }
-  @media (max-width: 1150px) {
-    display: none;
-  }
+  inset: 0;
+  pointer-events: none;
+}
+.heroSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .homeTitle {
   position: relative;
   z-index: 1;
   margin: 0 0 12px;
-  color: #fff; // a global h1 rule would otherwise paint it dark on the navy hero
+  color: var(--hero-ink); // a global h1 rule would otherwise paint it dark
   font-size: 44px;
   font-weight: 800;
   letter-spacing: -0.025em;
@@ -48,7 +46,7 @@ $navy: #0f2233;
 
   em {
     font-style: normal;
-    background: linear-gradient(90deg, #7cc4e8, #6fd6c3);
+    background: linear-gradient(90deg, var(--hero-em-a), var(--hero-em-b));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -62,9 +60,145 @@ $navy: #0f2233;
   z-index: 1;
   max-width: 620px;
   margin: 0 auto;
-  color: #b9c8d4;
+  color: var(--hero-lead);
   font-size: 16px;
   line-height: 1.55;
+}
+
+// light bands: dark text
+%heroLight {
+  --hero-ink: #0f2233;
+  --hero-lead: #3f4a5c;
+}
+.hero_waves {
+  background: radial-gradient(900px 420px at 50% -20%, #1d4d6b 0%, transparent 70%), $navy;
+}
+.hero_grid {
+  @extend %heroLight;
+  --hero-em-a: #2a6f97;
+  --hero-em-b: #1f9e8a;
+  background: linear-gradient(180deg, #e7f0f7 0%, #f2f6fa 70%, var(--ig-bg) 100%);
+}
+.heroPaper {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(42, 111, 151, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(42, 111, 151, 0.12) 1px, transparent 1px),
+    linear-gradient(rgba(42, 111, 151, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(42, 111, 151, 0.06) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  -webkit-mask-image: linear-gradient(180deg, #000 35%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 35%, transparent 100%);
+}
+.hero_aurora {
+  @extend %heroLight;
+  --hero-em-a: #4f46e5;
+  --hero-em-b: #06b6d4;
+  background: radial-gradient(560px 340px at 12% 30%, rgba(79, 70, 229, 0.3), transparent 70%),
+    radial-gradient(600px 360px at 90% 18%, rgba(6, 182, 212, 0.3), transparent 70%),
+    radial-gradient(560px 320px at 56% 115%, rgba(16, 185, 129, 0.26), transparent 70%),
+    radial-gradient(380px 240px at 38% -12%, rgba(245, 158, 11, 0.22), transparent 70%), var(--ig-bg);
+}
+.heroDots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(15, 34, 51, 0.16) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(180deg, #000 20%, transparent 95%);
+  mask-image: linear-gradient(180deg, #000 20%, transparent 95%);
+}
+.heroFade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 90px;
+  background: linear-gradient(180deg, transparent, var(--ig-bg));
+}
+.hero_contour {
+  @extend %heroLight;
+  --hero-em-a: #0f766e;
+  --hero-em-b: #2a6f97;
+  background: radial-gradient(700px 300px at 50% 0%, rgba(255, 255, 255, 0.7), transparent 70%), #efece1;
+}
+.hero_network {
+  --hero-lead: #aab2d6;
+  --hero-em-a: #a5b4fc;
+  --hero-em-b: #67e8f9;
+  background: radial-gradient(760px 340px at 50% -10%, rgba(99, 102, 241, 0.4), transparent 70%),
+    radial-gradient(520px 260px at 90% 100%, rgba(34, 211, 238, 0.16), transparent 70%), #0b1020;
+}
+.hero_mosaic {
+  --hero-lead: rgba(255, 255, 255, 0.86);
+  --hero-em-a: #fef3c7;
+  --hero-em-b: #ffffff;
+  background: linear-gradient(120deg, #1f5f86 0%, #2a6f97 45%, #1f9e8a 100%);
+}
+.heroMosaic {
+  // the cells fade out behind the title
+  -webkit-mask-image: radial-gradient(ellipse 46% 62% at 50% 38%, transparent 30%, #000 100%);
+  mask-image: radial-gradient(ellipse 46% 62% at 50% 38%, transparent 30%, #000 100%);
+}
+
+// ---------------------------------------------------------------- background picker (top bar)
+.themeMenu {
+  position: relative;
+}
+.themeBtn {
+  gap: 8px;
+}
+.themeSwatch {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(15, 34, 51, 0.2);
+  border-radius: 5px;
+}
+.themeList {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  min-width: 210px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--ig-surface);
+  border: 1px solid var(--ig-border);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(15, 34, 51, 0.18);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ig-text);
+    font-size: var(--ig-fs-sm);
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--ig-surface-2);
+    }
+  }
+  .themeOn {
+    background: var(--ig-accent-soft);
+    color: var(--ig-accent);
+    font-weight: 600;
+  }
+  .themeSwatch {
+    width: 28px;
+    height: 18px;
+  }
+}
+.themeCheck {
+  margin-left: auto;
 }
 
 // ---------------------------------------------------------------- data panel

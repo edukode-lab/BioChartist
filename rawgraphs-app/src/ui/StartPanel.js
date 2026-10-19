@@ -14,6 +14,7 @@ import { GOALS, chartInfo } from '../igraphs/chartGuide'
 import { hasTemplate } from '../igraphs/templates'
 import { SAMPLES, sampleName, samplesFor } from '../igraphs/samples'
 import PasteZone from './PasteZone'
+import HeroBackdrop from './HeroBackdrop'
 
 const EXCEL_EXT = /\.(xlsx|xlsm|xlsb|xls|ods)$/i
 const PROJECT_EXT = /\.(igraphs|rawgraphs|json)$/i
@@ -28,12 +29,6 @@ const isProject = (text) => {
   }
 }
 
-const HERO_CHARTS = [
-  ['rawgraphs.barchart', { left: '4%', top: 34, rotate: -8 }],
-  ['rawgraphs.boxplot', { left: '2%', top: 190, rotate: 6 }],
-  ['rawgraphs.linechart', { right: '4%', top: 26, rotate: 7 }],
-  ['rawgraphs.bubblechart', { right: '3%', top: 178, rotate: -5 }],
-]
 const TABS = ['file', 'paste', 'sample']
 
 const isTyping = (el) => {
@@ -41,7 +36,7 @@ const isTyping = (el) => {
   return tag === 'input' || tag === 'textarea' || tag === 'select' || (el && el.isContentEditable)
 }
 
-export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSample, picked, setPicked, loadError }) {
+export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSample, picked, setPicked, loadError, theme }) {
   const t = useT()
   const lang = useLang()
   const [tab, setTab] = useState('file')
@@ -149,19 +144,8 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSa
 
   return (
     <div className={S.home}>
-      <section className={S.homeHero}>
-        {HERO_CHARTS.map(([id, pos]) =>
-          byId[id] ? (
-            <div
-              key={id}
-              className={S.heroFloat}
-              aria-hidden="true"
-              style={{ left: pos.left, right: pos.right, top: pos.top, transform: `rotate(${pos.rotate}deg)` }}
-            >
-              <img src={byId[id].metadata.thumbnail} alt="" />
-            </div>
-          ) : null
-        )}
+      <section className={`${S.homeHero} ${S['hero_' + theme]}`}>
+        <HeroBackdrop theme={theme} />
         <h1 className={S.homeTitle}>
           {t('home.title1')} <em>{t('home.title2')}</em>
         </h1>
