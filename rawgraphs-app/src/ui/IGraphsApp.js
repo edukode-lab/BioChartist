@@ -22,6 +22,8 @@ import {
   dateTypeFor,
   deleteColumn,
   deleteRows,
+  duplicateRows,
+  insertColumn,
   remapColumns,
   renameColumn,
   setColumnType,
@@ -252,8 +254,9 @@ export default function IGraphsApp() {
       if (next === types) return
       commit(userData, next, retypeMapping(chart, mapping, col, next))
     },
-    deleteColumn: (col) => {
-      if (!window.confirm(t('col.confirmDelete', { name: col }))) return
+    /** `confirmed`: the caller already asked (the table's column menu does, in its own window) */
+    deleteColumn: (col, confirmed) => {
+      if (!confirmed && !window.confirm(t('col.confirmDelete', { name: col }))) return
       const res = deleteColumn(userData, currentTypes(), col)
       commit(res.rows, res.types, remapColumns(mapping, col, null))
       setSelectedCol(null)
@@ -263,6 +266,15 @@ export default function IGraphsApp() {
       commit(res.rows, res.types)
       setSelectedCol(res.name)
     },
+    insertColumn: (col, side) => {
+      const types = currentTypes()
+      const at = Object.keys(types).indexOf(col) + (side === 'right' ? 1 : 0)
+      const res = insertColumn(userData, types, t('col.newName'), at)
+      commit(res.rows, res.types)
+      setSelectedCol(res.name)
+    },
+    insertRows: (at) => commit(addRow(userData, Object.keys(currentTypes()), at), currentTypes()),
+    duplicateRows: (idx) => commit(duplicateRows(userData, idx), currentTypes()),
     editCategories: (col) => setDialog({ kind: 'category', col }),
   }
 
@@ -498,15 +510,22 @@ export default function IGraphsApp() {
       onToggle={toggle}
     >
       <SourceBar dataLoader={dataLoader} onReset={reset} summary="" />
-      <button type="button" className={S.btnSm} disabled={tableWin.open} onClick={() => setTableEditorOpen(true)} title={t('tableEditor.openHint')}>
-        {EDITOR_ICON} {t('tableEditor.open')}
-      </button>
       <button
         type="button"
         className={S.btnSm}
         onClick={() => setDialog({ kind: 'format', suggestion: fit && fit.reshape, initialKind: formatIssues.length ? 'clean' : null })}
       >
         ⇄ {t('reshape.button')}
+      </button>
+      <button
+        type="button"
+        className={`${S.zoomBtn} ${S.editorBtn}`}
+        disabled={tableWin.open}
+        onClick={() => setTableEditorOpen(true)}
+        title={t('tableEditor.openHint')}
+      >
+        {EDITOR_ICON}
+        {t('tableEditor.open')}
       </button>
     </PaneHead>
   )
@@ -565,6 +584,12 @@ export default function IGraphsApp() {
       onEditCells={ops.editCells}
       onDeleteRows={ops.deleteRows}
       onAddRow={ops.addRow}
+      onInsertRows={ops.insertRows}
+      onDuplicateRows={ops.duplicateRows}
+      onRenameColumn={ops.rename}
+      onSetType={ops.setType}
+      onInsertColumn={ops.insertColumn}
+      onDeleteColumn={(col) => ops.deleteColumn(col, true)}
     />
   )
   const tableWithNotices = grid && (

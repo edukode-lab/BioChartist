@@ -116,6 +116,7 @@ export const DEFAULT_STYLE = {
   shapeStrokeMatch: false, // the outline takes each shape's own colour
   shapeStrokeDarken: 0, // % darker than the shape's colour, for outlines that stand out from a soft fill
   patterns: false, // hatch patterns per category, for black-and-white print
+  patternsByCategory: null, // { category name: pattern id (see PATTERNS) } chosen one by one
   legendPosition: 'right', // right | bottom | top | inside (see legendPlace.js)
   title: '',
   subtitle: '',
@@ -227,41 +228,64 @@ export function cssToHex(c) {
   return parsed ? parsed.formatHex() : null
 }
 
-// hatch patterns, one per category; the first category stays plain
-const PATTERN_MARKS = [
-  null,
-  'M-2,2l4,-4M0,8l8,-8M6,10l4,-4',
-  'dots',
-  'M0,4H8',
-  'M-2,2l4,-4M0,8l8,-8M6,10l4,-4M-2,6l4,4M0,0l8,8M6,-2l4,4',
-  'M4,0V8',
-  'M-2,6l4,4M0,0l8,8M6,-2l4,4',
-  'M0,4H8M4,0V8',
+// Hatch patterns on an 8 × 8 tile, drawn in black or white over the category's colour: strokes (`d`),
+// dots (`dots` = radius) or two squares (`checks`).
+export const PATTERNS = [
+  { id: 'none' },
+  { id: 'diagUp', d: 'M-2,2l4,-4M0,8l8,-8M6,10l4,-4' },
+  { id: 'dots', dots: 1.5 },
+  { id: 'horizontal', d: 'M0,4H8' },
+  { id: 'crossDiag', d: 'M-2,2l4,-4M0,8l8,-8M6,10l4,-4M-2,6l4,4M0,0l8,8M6,-2l4,4' },
+  { id: 'vertical', d: 'M4,0V8' },
+  { id: 'diagDown', d: 'M-2,6l4,4M0,0l8,8M6,-2l4,4' },
+  { id: 'grid', d: 'M0,4H8M4,0V8' },
+  { id: 'bigDots', dots: 2.6 },
+  { id: 'checks', checks: true },
+  { id: 'zigzag', d: 'M0,6L2,2L4,6L6,2L8,6' },
 ]
+// what each category gets when none is chosen: the first one stays plain
+const PATTERN_ORDER = ['none', 'diagUp', 'dots', 'horizontal', 'crossDiag', 'vertical', 'diagDown', 'grid', 'bigDots', 'checks', 'zigzag']
+
+/** The pattern id of the i-th category: the one chosen for its name, else the next of the default order. */
+export const patternIdFor = (style, name, i) => {
+  const chosen = style && style.patternsByCategory && style.patternsByCategory[name]
+  return PATTERNS.some((p) => p.id === chosen) ? chosen : PATTERN_ORDER[i % PATTERN_ORDER.length]
+}
+
+/** The drawing of a pattern as plain shapes ({tag, attrs}), in the ink colour: the figure and the panel use the same one. */
+export function patternShapes(pattern, ink) {
+  if (!pattern || pattern.id === 'none') return []
+  if (pattern.dots) return [{ tag: 'circle', attrs: { cx: 4, cy: 4, r: pattern.dots, fill: ink, 'fill-opacity': 0.75 } }]
+  if (pattern.checks) {
+    return [
+      { tag: 'rect', attrs: { x: 0, y: 0, width: 4, height: 4, fill: ink, 'fill-opacity': 0.75 } },
+      { tag: 'rect', attrs: { x: 4, y: 4, width: 4, height: 4, fill: ink, 'fill-opacity': 0.75 } },
+    ]
+  }
+  return [{ tag: 'path', attrs: { d: pattern.d, stroke: ink, 'stroke-width': 1.3, 'stroke-opacity': 0.75, fill: 'none' } }]
+}
 let patternCount = 0
 
-function inkFor(hex) {
+export function inkFor(hex) {
   const c = rgb(hex || '#000')
   const lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255
   return lum > 0.55 ? '#000000' : '#ffffff'
 }
 
 /** <pattern> fills for each data colour, keyed like `target`. */
-function patternFills(svg, target, index) {
+function patternFills(svg, target, index, names, style) {
   const defs = el('defs', {})
   svg.insertBefore(defs, svg.firstChild)
   const run = ++patternCount
   const out = new Map()
   index.forEach((i, key) => {
     const color = target.get(key) || key
-    const kind = PATTERN_MARKS[i % PATTERN_MARKS.length]
-    if (!kind) return
+    const pattern = PATTERNS.find((x) => x.id === patternIdFor(style, names[i], i))
+    if (!pattern || pattern.id === 'none') return
     const id = `ig-pattern-${run}-${i}`
     const p = el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 8, height: 8 })
     p.appendChild(el('rect', { width: 8, height: 8, fill: color }))
-    const ink = inkFor(color)
-    if (kind === 'dots') p.appendChild(el('circle', { cx: 4, cy: 4, r: 1.5, fill: ink, 'fill-opacity': 0.75 }))
-    else p.appendChild(el('path', { d: kind, stroke: ink, 'stroke-width': 1.3, 'stroke-opacity': 0.75, fill: 'none' }))
+    patternShapes(pattern, inkFor(color)).forEach((sh) => p.appendChild(el(sh.tag, sh.attrs)))
     defs.appendChild(p)
     out.set(key, `url(#${id})`)
   })
@@ -312,7 +336,14 @@ function recolor(svg, s, pal, colorInfo) {
   const result = {
     categories: items.length || map.size,
     colors: base.length,
-    items: items.map((it, i) => ({ name: it.name, color: finals[i], default: cssToHex(it.color), custom: !!overrides[it.name] })),
+    items: items.map((it, i) => ({
+      name: it.name,
+      color: finals[i],
+      default: cssToHex(it.color),
+      custom: !!overrides[it.name],
+      pattern: patternIdFor(s, it.name, i),
+      patternCustom: !!(s.patternsByCategory && s.patternsByCategory[it.name]),
+    })),
   }
   if (!items.length && map.size > MAX_CATEGORIES) return { ...result, status: 'continuous' } // a gradient: leave alone
   if (map.size === 0) return { ...result, status: items.length ? 'ok' : 'none' }
@@ -333,7 +364,7 @@ function recolor(svg, s, pal, colorInfo) {
   })
   const opacity = Number(s.fillOpacity)
   const stroke = Number(s.shapeStroke) || 0
-  const fills = s.patterns ? patternFills(svg, target, index) : null
+  const fills = s.patterns ? patternFills(svg, target, index, items.map((it) => it.name), s) : null
   // with matching outlines, strokes (outlines, whiskers, lines), labels and the measurements drawn over
   // the shapes can be darker than the fill, so they stand out from a soft one
   const shade = s.shapeStrokeMatch && Number(s.shapeStrokeDarken) > 0 ? (c) => darken(c, Number(s.shapeStrokeDarken)) : (c) => c

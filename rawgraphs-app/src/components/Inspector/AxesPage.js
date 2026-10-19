@@ -5,6 +5,7 @@ import React from 'react'
 import S from './Inspector.module.scss'
 import { ColorField, Section, SegmentedField, SliderField, ToggleField } from './controls'
 import { useT } from '../../igraphs/i18n'
+import PatternList from './PatternList'
 import { strokeFor } from '../../igraphs/globalStyle'
 
 const setter = (setStyle) => (key) => (value) => setStyle((prev) => ({ ...prev, [key]: value }))
@@ -77,7 +78,7 @@ export function AxesSection({ style, setStyle, hasAxes }) {
   )
 }
 
-export function ShapesSection({ style, setStyle, hasRects, hasFills, chartId }) {
+export function ShapesSection({ style, setStyle, hasRects, hasFills, chartId, categories }) {
   const t = useT()
   const stroke = strokeFor(style, chartId)
   const set = setter(setStyle)
@@ -123,6 +124,7 @@ export function ShapesSection({ style, setStyle, hasRects, hasFills, chartId }) 
           )}
           <ToggleField label={t('shapes.patterns')} value={style.patterns} onChange={set('patterns')} />
           <p className={S.note}>{t('shapes.patternsHelp')}</p>
+          {style.patterns && categories && categories.length > 0 && <PatternList style={style} setStyle={setStyle} items={categories} />}
         </>
       )}
       {hasFills === false && <p className={S.note}>{t('shapes.noFills')}</p>}

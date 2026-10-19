@@ -112,6 +112,11 @@
   color: var(--ig-accent);
   border-color: var(--ig-accent);
   font-weight: 500;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 }
 
 .editor {

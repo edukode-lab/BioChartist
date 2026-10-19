@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { color as d3color } from 'd3'
-import { applyGlobalStyle, barBaseline, darken, DEFAULT_STYLE, extendPalette, fadeColor, PALETTES, paletteColors, roundedEndPath, STYLE_PRESETS, strokeFor } from './globalStyle'
+import { applyGlobalStyle, barBaseline, darken, DEFAULT_STYLE, extendPalette, fadeColor, PALETTES, paletteColors, patternIdFor, PATTERNS, roundedEndPath, STYLE_PRESETS, strokeFor } from './globalStyle'
 
 const NS = 'http://www.w3.org/2000/svg'
 
@@ -256,6 +256,23 @@ describe('shapes and numbers', () => {
     expect(f[0]).not.toMatch(/url/)
     expect(f[1]).toMatch(/^url\("?#ig-pattern-\d+-1"?\)$/)
     expect(svg.querySelectorAll('defs pattern')).toHaveLength(2)
+  })
+  it('uses the pattern chosen for a category, by its name', () => {
+    const { container, svg } = chart([rgb(1), rgb(2), rgb(3)])
+    const names = ['A', 'B', 'C']
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, patterns: true, patternsByCategory: { A: 'dots', B: 'none' } }, {}, { field: 'g', items: names.map((name, i) => ({ name, color: rgb(i + 1) })) })
+    const f = fills(svg)
+    expect(f[0]).toMatch(/url/) // A was plain by default: now dotted
+    expect(f[1]).not.toMatch(/url/) // B turned plain
+    expect(f[2]).toMatch(/url/)
+    expect(svg.querySelector('defs pattern circle')).toBeTruthy()
+  })
+  it('knows a pattern for every category, repeating after the last', () => {
+    expect(patternIdFor({}, 'x', 0)).toBe('none')
+    expect(patternIdFor({}, 'x', 1)).toBe('diagUp')
+    expect(patternIdFor({}, 'x', PATTERNS.length)).toBe('none')
+    expect(patternIdFor({ patternsByCategory: { x: 'grid' } }, 'x', 0)).toBe('grid')
+    expect(patternIdFor({ patternsByCategory: { x: 'nonsense' } }, 'x', 1)).toBe('diagUp')
   })
   it('writes numbers with a decimal comma', () => {
     const { container, svg } = chart([rgb(1)])

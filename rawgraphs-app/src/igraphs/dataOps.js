@@ -51,6 +51,56 @@ export function addColumn(rows, types, name) {
   return { rows: rows.map((r) => ({ ...r, [n]: '' })), types: { ...types, [n]: 'string' }, name: n }
 }
 
+/** A new empty column at a position (0 = first), the other columns keeping their order. */
+export function insertColumn(rows, types, name, at) {
+  let n = name
+  for (let i = 2; Object.prototype.hasOwnProperty.call(types, n); i++) n = `${name} ${i}`
+  const order = Object.keys(types)
+  const pos = Math.max(0, Math.min(order.length, at))
+  order.splice(pos, 0, n)
+  const build = (obj, fill) => Object.fromEntries(order.map((c) => [c, c === n ? fill : obj[c]]))
+  return { rows: rows.map((r) => build(r, '')), types: build(types, 'string'), name: n }
+}
+
+/** Each listed row is copied right below itself. */
+export function duplicateRows(rows, indexes) {
+  const dup = new Set(indexes)
+  const out = []
+  rows.forEach((r, i) => {
+    out.push(r)
+    if (dup.has(i)) out.push({ ...r })
+  })
+  return out
+}
+
+const fold = (text, matchCase) => (matchCase ? text : text.toLowerCase())
+
+/**
+ * Cells that contain (or, with wholeCell, equal) the text, in reading order.
+ * @param {string[]} columns  the columns to search
+ * @returns {{r: number, col: string}[]}
+ */
+export function findMatches(rows, columns, query, { matchCase = false, wholeCell = false } = {}) {
+  if (!query) return []
+  const q = fold(query, matchCase)
+  const hits = []
+  rows.forEach((row, r) => {
+    columns.forEach((col) => {
+      const text = fold(str(row[col]), matchCase)
+      if (wholeCell ? text === q : text.includes(q)) hits.push({ r, col })
+    })
+  })
+  return hits
+}
+
+/** The cell text with the match replaced (every occurrence, or all of it with wholeCell). */
+export function replaceInText(text, query, replacement, { matchCase = false, wholeCell = false } = {}) {
+  if (!query) return text
+  if (wholeCell) return fold(text, matchCase) === fold(query, matchCase) ? replacement : text
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return text.replace(new RegExp(escaped, matchCase ? 'g' : 'gi'), () => replacement)
+}
+
 export function setColumnType(types, column, type) {
   if (typeOf(types[column]) === type) return types
   return { ...types, [column]: type }

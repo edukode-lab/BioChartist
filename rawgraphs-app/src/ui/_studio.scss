@@ -507,6 +507,11 @@
   font-size: 12px;
   flex-wrap: wrap;
 }
+.btnOn {
+  background: var(--ig-accent-soft) !important;
+  border-color: var(--ig-accent) !important;
+  color: var(--ig-accent) !important;
+}
 .gridErrors {
   margin-left: auto;
   color: var(--ig-danger);
@@ -552,6 +557,7 @@
   td {
     cursor: cell;
     background: var(--ig-surface);
+    user-select: none; // dragging selects cells, not text
   }
 }
 .gridNum {
@@ -599,6 +605,110 @@ th.gridColOn {
 }
 td.gridActive {
   box-shadow: inset 0 0 0 2px var(--ig-accent);
+}
+// the other cells of a selected range
+.gridTable td.gridRange {
+  background: var(--ig-accent-soft);
+}
+// find and replace: every match, and the one the buttons act on
+.gridTable td.gridFound {
+  background: #fff3bf;
+}
+.gridTable td.gridFoundCur {
+  background: #ffd43b;
+}
+// the arrow that opens a column's menu
+.gridColBtn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  padding: 0 6px;
+  border: 0;
+  background: inherit;
+  color: var(--ig-text-3);
+  font-size: 11px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--ig-accent);
+  }
+}
+.gridTable th {
+  padding-right: 22px;
+}
+.findPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ig-border);
+  background: var(--ig-surface-2);
+  font-size: 12px;
+}
+.findRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  > .input {
+    width: 220px;
+  }
+}
+.findOpt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ig-text-2);
+  cursor: pointer;
+}
+.colMenu {
+  position: fixed;
+  z-index: 200;
+  width: 244px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: 10px;
+  background: var(--ig-surface);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.18);
+  font-size: 12.5px;
+}
+.colMenuLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ig-text-2);
+  font-weight: 600;
+
+  .input,
+  .select {
+    width: 100%;
+    font-weight: 400;
+  }
+}
+.colMenuError {
+  margin: -4px 0 0;
+  color: var(--ig-danger);
+}
+.colMenuItem {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ig-text);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--ig-surface-2);
+  }
+}
+.colMenuDanger {
+  color: var(--ig-danger);
 }
 .gridInput {
   width: calc(100% + 16px);

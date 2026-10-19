@@ -180,7 +180,7 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
     ),
     marks: (
       <>
-        <ShapesSection style={style} setStyle={setStyle} chartId={chart.metadata.id} hasRects={rendered ? rendered.hasRects : undefined} hasFills={rendered ? rendered.hasFills : undefined} />
+        <ShapesSection style={style} setStyle={setStyle} chartId={chart.metadata.id} categories={rendered && rendered.palette && rendered.palette.status !== 'continuous' ? rendered.palette.items : null} hasRects={rendered ? rendered.hasRects : undefined} hasFills={rendered ? rendered.hasFills : undefined} />
         {has('marks') && <Section title={t('insp.chartShapes')}>{options('marks')}</Section>}
       </>
     ),
