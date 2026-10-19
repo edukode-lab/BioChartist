@@ -166,6 +166,11 @@ const TEMPLATES = {
     // three groups summed in it
     map: { bars: [0], size: [2], series: [1], color: [0] },
   },
+  'igraphs.radialbarchart': {
+    cols: [['localidad', 'locality'], ['especies', 'species']],
+    rows: [['Sitio A', 187], ['Sitio B', 132], ['Sitio C', 167], ['Sitio D', 118], ['Sitio E', 96], ['Sitio F', 64]],
+    map: { bars: [0], size: [1], color: [0] },
+  },
   'rawgraphs.barchartstacked': {
     cols: [['localidad', 'locality'], ['aves', 'birds'], ['plantas', 'plants'], ['herpetos', 'herps']],
     rows: [['Sitio A', 37, 120, 28], ['Sitio B', 22, 95, 15], ['Sitio C', 18, 140, 9], ['Sitio D', 30, 88, 12]],

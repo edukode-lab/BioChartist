@@ -124,6 +124,9 @@ export const SAMPLES = [
   sample('Circle Packing - Most populated cities.tsv', 'rawgraphs.voronoitreemap',
     ['Ciudades más pobladas por continente', 'Most populated cities per continent'], 'Wikidata',
     { hierarchy: ['Continent', 'Country', 'City'], size: ['Population'], color: ['Continent'], label: ['City'] }),
+  sample('Bar chart - Netflix Original Series.tsv', 'igraphs.radialbarchart',
+    ['Episodios de Netflix por género', 'Netflix episodes by genre'], 'Wikipedia',
+    { bars: ['Genere'], size: ['Episodes'], color: ['Genere'] }),
 ]
 
 export const sampleName = (s, lang) => s.name[lang] || s.name.en
