@@ -877,6 +877,8 @@
 }
 
 .sideActions {
+  flex-wrap: wrap;
+  row-gap: 4px;
   display: flex;
   gap: var(--ig-space-3);
   margin-top: var(--ig-space-3);

@@ -1,7 +1,7 @@
 # Avance: estilo moderno y revisión por tipo de gráfico
 
 Registro para retomar el trabajo en otra sesión. Rama `personalizacion` (nada fusionado en `main`).
-Última etapa cerrada: **fase 17** (etiqueta `fase-17`). Lee primero este archivo, luego
+Última etapa cerrada: **fase 18** (etiqueta `fase-18`). Lee primero este archivo, luego
 `docs/PLAN-personalizacion.md` (fases y reglas) y `docs/REVISION-opciones-por-grafico.md` (registro por gráfico).
 
 ## Qué se pidió y qué se decidió
@@ -33,6 +33,7 @@ Otras preferencias del usuario:
 | 15 | `ed10a74`, `b82bb13` | Apiladas y violín con el estilo moderno (nombres que giran, títulos de eje fuera del gráfico, recorte de puntas); marco de panel solo con varios paneles; tema «Moderno suave» + paleta `indigo`; control «Oscurecer el contorno» (0 por defecto); barras marcadas con `ig-bar-mark` |
 | 16 | `95d3a17` | «Destacar una categoría» en Colores (`highlight`, `highlightRest`: resto en tono claro o gris) |
 | 17 | `6044fe0` | «Valores de los ejes» (`axisValues`: ambos/horiz./vert./no); bigotes y mediana siguen el grosor del contorno; «Puntos del color del grupo» y «Bigotes discontinuos» pasan a Formas |
+| 18 | (ver `git log fase-18`) | Panel izquierdo rediseñado («B: columna primero»): un solo panel **Columnas** en vez de Columnas + Variables del gráfico. Cada fila dice para qué se usa la columna (etiqueta de color por variable) y `Usar como ▾` abre un menú con las variables que le sirven (y por qué no las demás); tira «Partes del gráfico» con lo que falta (pulsar una parte marca las columnas válidas; también admite arrastrar); agregación («Varias filas en …») bajo la fila; orden numerado en variables con varias columnas. Editar nombre/tipo/categorías/eliminar pasa al ⋯ de cada fila. Se quita la ficha del gráfico y «Cambiar gráfico» del panel (siguen en la barra superior); el aviso de formato solo aparece si hay algo que corregir. Lógica pura en `igraphs/useAs.js` (+ pruebas); se elimina `MappingPanel.js` |
 
 Restaurar un punto: `git checkout fase-N` (o `git reset --hard fase-N` en la rama, solo si se quiere descartar lo posterior).
 Cada fase = commit + etiqueta anotada; `npm test` y `npx vite build` en verde antes de etiquetar.

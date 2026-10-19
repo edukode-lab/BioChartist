@@ -33,7 +33,6 @@ import Studio, { PaneHead } from './Studio'
 import { StartPanel, SourceBar } from './StartPanel'
 import ChartStep from './ChartStep'
 import ColumnsPane from './ColumnsPane'
-import MappingPanel from './MappingPanel'
 import FitNotice from './FitNotice'
 import DataGridEditor from './DataGridEditor'
 import { Canvas, EDITOR_ICON } from './Canvas'
@@ -111,7 +110,6 @@ export default function IGraphsApp() {
     () => (data && userData ? analyzeTable(userData, Object.keys(data.dataTypes), { mergedCols }) : []),
     [data, userData, mergedCols]
   )
-  const used = useMemo(() => new Set(Object.values(mapping).flatMap((m) => m.value || [])), [mapping])
 
   // New data replaces columns: keep the chart, but re-suggest its mapping.
   useEffect(() => {
@@ -367,58 +365,31 @@ export default function IGraphsApp() {
 
   // ------------------------------------------------------------ panes
   const columnsPane = data && profiles && (
-    <>
-      <PaneHead title={t('pane.columns')} extra={Object.keys(data.dataTypes).length} />
-      <ColumnsPane
-        data={data}
-        profiles={profiles}
-        selected={selectedCol}
-        setSelected={setSelectedCol}
-        used={used}
-        onDrag={setDragCol}
-        ops={ops}
-      />
-    </>
-  )
-
-  const variablesPane = (
-    <>
-      <PaneHead title={t('pane.variables')} />
-      <div className={S.paneBody}>
-        {chart && data && profiles ? (
-          <>
-            <div className={S.chartHead}>
-              <div className={S.cardName}>
-                <span style={{ fontSize: 15 }}>{info.name}</span>
-                <button type="button" className={S.link} onClick={() => setGalleryOpen(true)}>
-                  {t('edit.changeChart')}
-                </button>
-              </div>
-              <div className={S.cardPurpose}>{info.purpose}</div>
-            </div>
-            <MappingPanel
-              chart={chart}
-              data={data}
-              profiles={profiles}
-              mapping={mapping}
-              setMapping={setMapping}
-              dragCol={dragCol}
-              onAuto={() => setMapping(autoMapChart(chart, data, profiles).mapping)}
-              notice={
-                <FitNotice
-                  fit={fit}
-                  chart={chart}
-                  onReshape={(suggestion) => setDialog({ kind: 'format', suggestion })}
-                  onTemplate={() => setDialog({ kind: 'template', chartId: chart.metadata.id })}
-                />
-              }
-            />
-          </>
-        ) : (
-          <p className={S.paneHint}>{t('pane.noChart')}</p>
-        )}
-      </div>
-    </>
+    <ColumnsPane
+      chart={chart}
+      data={data}
+      profiles={profiles}
+      mapping={mapping}
+      setMapping={setMapping}
+      selected={selectedCol}
+      setSelected={setSelectedCol}
+      dragCol={dragCol}
+      onDrag={setDragCol}
+      ops={ops}
+      onAuto={() => setMapping(autoMapChart(chart, data, profiles).mapping)}
+      notice={
+        chart &&
+        fit &&
+        fit.status !== 'ok' && (
+          <FitNotice
+            fit={fit}
+            chart={chart}
+            onReshape={(suggestion) => setDialog({ kind: 'format', suggestion })}
+            onTemplate={() => setDialog({ kind: 'template', chartId: chart.metadata.id })}
+          />
+        )
+      }
+    />
   )
 
   const center =
@@ -635,7 +606,6 @@ export default function IGraphsApp() {
         {hasData ? (
           <Studio
             columns={columnsPane}
-            variables={variablesPane}
             center={center}
             inspector={inspector}
             table={table}
