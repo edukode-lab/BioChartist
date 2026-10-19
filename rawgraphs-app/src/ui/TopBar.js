@@ -73,10 +73,12 @@ export default function TopBar({
   onExport,
   onSave,
   onNew,
+  onOpen,
   homeTheme,
   setHomeTheme,
 }) {
   const t = useT()
+  const openInput = useRef(null)
   return (
     <header className={S.topbar}>
       <div className={S.brand}>
@@ -113,6 +115,24 @@ export default function TopBar({
       </div>
 
       <div className={S.topActions}>
+        {onOpen && (
+          <>
+            <button type="button" className={`${S.btn} ${S.hideNarrow}`} onClick={() => openInput.current && openInput.current.click()}>
+              {t('top.open')}
+            </button>
+            <input
+              ref={openInput}
+              type="file"
+              accept=".igraphs,.rawgraphs,.json"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files && e.target.files[0]
+                e.target.value = ''
+                if (file) onOpen(file)
+              }}
+            />
+          </>
+        )}
         {history && (
           <div className={S.undo} role="group" aria-label={t('top.history')}>
             <button type="button" disabled={!history.canUndo} onClick={history.undo} title={t('top.undo') + ' (Ctrl+Z)'}>
@@ -123,10 +143,10 @@ export default function TopBar({
             </button>
           </div>
         )}
-        {homeTheme && <ThemeMenu value={homeTheme} onChange={setHomeTheme} />}
         <button type="button" className={`${S.btn} ${S.hideNarrow}`} onClick={onTemplates}>
           {t('tpl.short')}
         </button>
+        {homeTheme && <ThemeMenu value={homeTheme} onChange={setHomeTheme} />}
         <div className={S.lang} role="group" aria-label={t('top.language')}>
           {['es', 'en'].map((l) => (
             <button key={l} type="button" className={l === lang ? S.langOn : ''} onClick={() => setLang(l)}>

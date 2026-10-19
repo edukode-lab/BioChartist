@@ -29,7 +29,8 @@ const isProject = (text) => {
   }
 }
 
-const TABS = ['file', 'paste', 'sample']
+const GALLERY_ROWS = 3
+const TABS =['file', 'paste', 'sample']
 
 const isTyping = (el) => {
   const tag = (el && el.tagName ? el.tagName : '').toLowerCase()
@@ -45,6 +46,19 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSa
   const [goal, setGoal] = useState('all')
   const projectInput = useRef(null)
   const panel = useRef(null)
+  // the gallery starts with its first rows; the rest is one click away
+  const gridRef = useRef(null)
+  const [cols, setCols] = useState(4)
+  const [showAll, setShowAll] = useState(false)
+  useEffect(() => {
+    const el = gridRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = () => setCols(Math.max(1, getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length))
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const byId = useMemo(() => Object.fromEntries(charts.map((c) => [c.metadata.id, c])), [charts])
   // messages written for the user are shown as they are; technical ones are introduced
   const errorText = (e) => (e && e.forUser ? e.message : t('data.parseError', { msg: (e && e.message) || String(e) }))
@@ -134,7 +148,10 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSa
     .map((chart) => ({ chart, info: chartInfo(chart, lang) }))
     .sort((a, b) => a.info.rank - b.info.rank || a.info.name.localeCompare(b.info.name, lang))
   const goals = GOALS.filter((g) => entries.some((e) => e.info.goals.includes(g)))
-  const shown = entries.filter((e) => goal === 'all' || e.info.goals.includes(goal))
+  const filtered = entries.filter((e) => goal === 'all' || e.info.goals.includes(goal))
+  const limit = cols * GALLERY_ROWS
+  const shown = showAll ? filtered : filtered.slice(0, limit)
+  const hiddenCount = filtered.length - shown.length
   const pickedInfo = picked ? chartInfo(picked, lang) : null
   // every dataset shipped with the app, in the gallery's order
   const order = new Map(entries.map((e, i) => [e.chart.metadata.id, i]))
@@ -272,7 +289,7 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSa
             </button>
           ))}
         </div>
-        <div className={S.homeGrid}>
+        <div className={S.homeGrid} ref={gridRef}>
           {shown.map(({ chart, info }) => {
             const id = chart.metadata.id
             const on = picked && picked.metadata.id === id
@@ -304,6 +321,13 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSa
             )
           })}
         </div>
+        {filtered.length > limit && (
+          <div className={S.homeMore}>
+            <button type="button" className={S.btn} aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+              {showAll ? t('home.showLess') : t('home.showAll', { n: hiddenCount })} <span aria-hidden="true">{showAll ? '▴' : '▾'}</span>
+            </button>
+          </div>
+        )}
       </section>
 
       <section className={S.homeGuide}>

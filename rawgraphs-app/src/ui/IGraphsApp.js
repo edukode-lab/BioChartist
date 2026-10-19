@@ -425,6 +425,15 @@ export default function IGraphsApp() {
     setGalleryOpen(false)
   }
 
+  // the top bar's «Open project»: a bad file is reported in a message
+  const openProjectFile = async (file) => {
+    try {
+      openProject(await file.text(), file.name)
+    } catch (e) {
+      window.alert(e && e.forUser ? e.message : t('data.parseError', { msg: (e && e.message) || String(e) }))
+    }
+  }
+
   const svg = rendered && rendered.rawViz && rendered.rawViz._node && rendered.rawViz._node.firstChild
   const info = chart ? chartInfo(chart, lang) : null
   const sheetInfo = excelInfo
@@ -668,6 +677,7 @@ export default function IGraphsApp() {
           onExport={chart ? () => setDialog({ kind: 'export' }) : null}
           onSave={chart ? saveProject : null}
           onNew={hasData ? reset : null}
+          onOpen={openProjectFile}
           homeTheme={hasData ? null : homeTheme}
           setHomeTheme={setHomeTheme}
         />
