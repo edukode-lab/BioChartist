@@ -248,7 +248,8 @@ const ChartOptionColorScale = ({
         defaultColor,
         locked,
       }
-      onChange(outScaleParams)
+      // an automatic set-up is not a change the user made (it is not an undo step)
+      onChange(outScaleParams, automatic ? { auto: true } : undefined)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [getDefaultUserValues, getUserValuesForFinalScale, defaultColor, onChange, locked, defaultValue]

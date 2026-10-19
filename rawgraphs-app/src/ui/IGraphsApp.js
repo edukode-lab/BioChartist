@@ -48,6 +48,9 @@ import ExportDialog, { downloadText } from './ExportDialog'
 // Test charts shipped with RAWGraphs are not useful to end users.
 const charts = baseCharts.filter((c) => c && c.metadata && !/test|empty/i.test(c.metadata.id || ''))
 const HISTORY = 40
+// changes to the look that come one after another (dragging a slider, a colour)
+// are a single undo step: a new step starts after this pause
+const LOOK_PAUSE = 600
 
 const usesUnknownColumns = (mapping, dataTypes) =>
   Object.values(mapping || {}).some((m) => (m.value || []).some((c) => !(c in dataTypes)))
@@ -66,7 +69,6 @@ export default function IGraphsApp() {
   const [editorOpen, setEditorOpen] = useState(false)
   const closeEditor = useCallback(() => setEditorOpen(false), [])
   const [jump, setJump] = useState(null) // {cat}: a click on the figure opens that panel page
-  const moveLabels = useCallback((labelOffsets) => setStyle((prev) => ({ ...prev, labelOffsets })), [])
   const onPick = useCallback((cat) => setJump({ cat }), [])
   const preview = useRef(null) // live preview window for a second screen
   const [selectedCol, setSelectedCol] = useState(null)
@@ -147,7 +149,10 @@ export default function IGraphsApp() {
   }, [data])
 
   // ------------------------------------------------------------ data loading
-  const clearHistory = () => setHistory({ undo: [], redo: [] })
+  const clearHistory = () => {
+    setHistory({ undo: [], redo: [] })
+    quiet(1500) // the new data takes a moment to arrive
+  }
   // anything loaded from outside starts a fresh undo history
   const dataLoader = useMemo(
     () => ({
@@ -174,7 +179,49 @@ export default function IGraphsApp() {
     latest.current = { types: data ? data.dataTypes : null }
   }, [data])
   const currentTypes = () => latest.current.types || data.dataTypes
-  const snapshot = () => ({ rows: userData, types: latest.current.types, mapping })
+  // the newest state, for handlers that a child kept from an older render
+  const live = useRef({})
+  live.current = { rows: userData, mapping, visualOptions, style, chart }
+  const snapshot = (look) => {
+    const s = live.current
+    return { rows: s.rows, types: latest.current.types, mapping: s.mapping, visualOptions: s.visualOptions, style: s.style, chart: s.chart, look }
+  }
+
+  // ------------------------------------------------------------ look edits (undoable)
+  // mapping, chart options and style go through these: each call that comes
+  // after a pause saves the state as it was, so it can be brought back
+  const lastLook = useRef(0)
+  // After a chart pick, a data load, an undo... the colour scales and other
+  // options adjust themselves from effects: that is not the user's doing, so
+  // for a moment nothing is recorded (it joins the step that caused it).
+  const quiet = (ms = LOOK_PAUSE) => {
+    lastLook.current = Date.now() + ms
+  }
+  const recordLook = useCallback(() => {
+    const now = Date.now()
+    const fresh = now - lastLook.current > LOOK_PAUSE
+    lastLook.current = now
+    if (!fresh) return
+    const snap = snapshot(true)
+    setHistory((h) => ({ undo: [...h.undo, snap].slice(-HISTORY), redo: [] }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const setMappingU = useCallback((v) => { recordLook(); setMapping(v) }, [recordLook])
+  const setVisualOptionsU = useCallback(
+    (v, meta) => {
+      if (!(meta && meta.auto)) recordLook()
+      setVisualOptions(v)
+    },
+    [recordLook]
+  )
+  const setStyleU = useCallback((v) => { recordLook(); setStyle(v) }, [recordLook])
+  const moveLabels = useCallback(
+    (labelOffsets) => {
+      recordLook()
+      setStyle((prev) => ({ ...prev, labelOffsets }))
+    },
+    [recordLook]
+  )
 
   // merged cells listed by the Excel file stop matching once the columns change
   const followMergedCells = (types, renamed) => {
@@ -190,6 +237,7 @@ export default function IGraphsApp() {
 
   const commit = (rows, types, nextMapping, renamed) => {
     setHistory((h) => ({ undo: [...h.undo, snapshot()].slice(-HISTORY), redo: [] }))
+    quiet()
     followMergedCells(types, renamed)
     latest.current = { types }
     loader.replaceData(rows, types)
@@ -199,10 +247,19 @@ export default function IGraphsApp() {
     const stack = history[from]
     if (!stack.length) return
     const prev = stack[stack.length - 1]
-    setHistory({ [from]: stack.slice(0, -1), [to]: [...history[to], snapshot()] })
-    latest.current = { types: prev.types }
-    loader.replaceData(prev.rows, prev.types)
-    setMapping(prev.mapping)
+    setHistory({ [from]: stack.slice(0, -1), [to]: [...history[to], snapshot(prev.look)] })
+    quiet()
+    // a step of the look alone leaves the table as it is
+    if (prev.rows !== userData || prev.types !== latest.current.types) {
+      latest.current = { types: prev.types }
+      loader.replaceData(prev.rows, prev.types)
+    }
+    // mapping and chart options belong to the chart they were made for
+    if (prev.chart === chart) {
+      setMapping(prev.mapping)
+      setVisualOptions(prev.visualOptions)
+    }
+    setStyle(prev.style)
   }
   const undo = () => restore('undo', 'redo')
   const redo = () => restore('redo', 'undo')
@@ -278,6 +335,9 @@ export default function IGraphsApp() {
 
   // ------------------------------------------------------------ chart
   const pickChart = useCallback((nextChart, nextMapping) => {
+    // the look of the previous chart cannot be brought back on this one
+    setHistory((h) => ({ undo: h.undo.filter((s) => !s.look), redo: h.redo.filter((s) => !s.look) }))
+    lastLook.current = Date.now() + LOOK_PAUSE
     setChart(nextChart)
     setMapping(nextMapping)
     setVisualOptions(defaultVisualOptions(nextChart, nextMapping))
@@ -370,13 +430,13 @@ export default function IGraphsApp() {
       data={data}
       profiles={profiles}
       mapping={mapping}
-      setMapping={setMapping}
+      setMapping={setMappingU}
       selected={selectedCol}
       setSelected={setSelectedCol}
       dragCol={dragCol}
       onDrag={setDragCol}
       ops={ops}
-      onAuto={() => setMapping(autoMapChart(chart, data, profiles).mapping)}
+      onAuto={() => setMappingU(autoMapChart(chart, data, profiles).mapping)}
       notice={
         chart &&
         fit &&
@@ -455,9 +515,9 @@ export default function IGraphsApp() {
       data={data}
       mapping={mapping}
       visualOptions={visualOptions}
-      setVisualOptions={setVisualOptions}
+      setVisualOptions={setVisualOptionsU}
       style={style}
-      setStyle={setStyle}
+      setStyle={setStyleU}
       rendered={rendered}
       onExport={onExport}
       jump={jump}

@@ -150,7 +150,7 @@ function WrapControlComponent({
   }, [type, props.dimension, domainFromChart, props.mappedData])
 
   const handleControlChange = useCallback(
-    (nextValue) => {
+    (nextValue, meta) => {
       setVisualOptions((visualOptions) => {
         let newValue = nextValue
         if (repeatIndex !== undefined) {
@@ -161,7 +161,7 @@ function WrapControlComponent({
           ...visualOptions,
           [optionId]: newValue,
         }
-      })
+      }, meta) // meta.auto: the control set itself up, the user did not change it
     },
     [optionId, repeatIndex, setVisualOptions]
   )

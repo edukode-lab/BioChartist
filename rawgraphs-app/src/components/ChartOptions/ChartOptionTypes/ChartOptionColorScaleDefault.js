@@ -29,20 +29,20 @@ const ChartOptionColorScaleDefault = ({
   const [defaultColor, setDefaultColor] = useState(colorFromValue)
 
   const handleChangeDefaultColor = useCallback(
-    (nextDefaultColor) => {
+    (nextDefaultColor, automatic) => {
       setDefaultColor(nextDefaultColor)
       const outScaleParams = {
         ...value,
         defaultColor: nextDefaultColor,
       }
-      onChange(outScaleParams)
+      onChange(outScaleParams, automatic ? { auto: true } : undefined)
     },
     [value, onChange]
   )
 
   useEffect(() => {
     if (defaultValue && defaultValue.defaultColor !== defaultColor) {
-      handleChangeDefaultColor(defaultValue.defaultColor)
+      handleChangeDefaultColor(defaultValue.defaultColor, true)
     }
   }, [defaultColor, defaultValue, handleChangeDefaultColor])
 

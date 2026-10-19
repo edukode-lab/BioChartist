@@ -92,7 +92,7 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
     setResetCount((n) => n + 1) // remount option editors so they show the defaults
   }
   const resetAll = () => {
-    // style and options are not in the undo history: ask first
+    // a lot changes at once: ask first (Ctrl+Z brings it back)
     if (!window.confirm(t('insp.resetAllConfirm'))) return
     setStyle((prev) => ({ ...DEFAULT_STYLE, ...Object.fromEntries(KEEP_ON_RESET.map((k) => [k, prev[k]])) }))
     setVisualOptions(defaultVisualOptions(chart, mapping))
