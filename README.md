@@ -1,22 +1,22 @@
 # iGraphs
 
-**From lab spreadsheets to scientific charts — locally, in your browser.**
+Browser-based tool for cleaning laboratory spreadsheet data and generating scientific charts.
 
-iGraphs turns the tables researchers actually have (Excel workbooks with title rows, merged cells, total rows and decimal commas) into publication-ready charts. Drop a file or paste cells from Excel, let iGraphs tidy the table, pick a chart and export it as SVG, PNG or JPG. It is built on top of [RAWGraphs](https://github.com/rawgraphs), and your data never leaves your computer.
+iGraphs processes tabular data as it is commonly recorded in laboratory spreadsheets, including Excel workbooks with title rows, merged cells, summary rows and decimal commas, and produces charts suitable for scientific reports. Data can be loaded from a file or pasted from Excel; the table is then normalized, a chart type is selected, and the result is exported as SVG, PNG or JPG. The application is built on [RAWGraphs](https://github.com/rawgraphs), and all processing is performed locally, without transmitting data to external servers.
 
 ![iGraphs home screen](docs/screenshots/home.png)
 
 ## Features
 
-- **Load anything tabular**: `.xlsx`, `.xls`, `.ods`, CSV/TSV, or cells pasted with Ctrl + V. Title rows are skipped, the header row is detected, and you can switch sheets or adjust the header row.
-- **Format assistant** that finds and fixes common spreadsheet problems, with a live preview before applying:
+- **Data import**: `.xlsx`, `.xls`, `.ods`, CSV/TSV, or cells pasted with Ctrl + V. Title rows are skipped and the header row is detected automatically; the sheet and header row can be adjusted manually.
+- **Format assistant** that detects and corrects common spreadsheet irregularities, with a preview before changes are applied:
   - empty rows and columns, two-row headers;
   - merged cells (read from the Excel file itself, so sparse columns are left alone);
   - "Total" / "Subtotal" rows and columns;
   - numbers written as text (decimal commas, thousands separators, units, `%`, `NA`).
 - **Reshape** the table: wide → long, long → wide (sum, mean, count or first value), and transpose.
-- **30+ chart types** from RAWGraphs (bar, box plot, line, scatter, Sankey, alluvial, treemap, violin, beeswarm, Gantt, matrix…), grouped by what you want to show, each with a template that shows how the table should look.
-- **Automatic mapping** of columns to chart variables, with checks that tell you when the table does not fit the chart.
+- **30+ chart types** from RAWGraphs (bar, box plot, line, scatter, Sankey, alluvial, treemap, violin, beeswarm, Gantt, matrix…), grouped by analytical purpose, each with a template describing the expected table structure.
+- **Automatic mapping** of columns to chart variables, with validation that reports when the table structure is incompatible with the selected chart.
 - **Style panel** with quick styles (scientific paper, presentation, black and white), titles, palettes, fonts and size; export to SVG, PNG or JPG and save projects.
 - **Spanish and English** interface.
 
