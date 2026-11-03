@@ -55,6 +55,15 @@ export const visualOptions = {
     group: 'chart',
   },
 
+  barWidth: {
+    type: 'number',
+    label: 'Bar width (% of its space, 0 = use the padding)',
+    default: 0,
+    min: 0,
+    max: 100,
+    group: 'chart',
+  },
+
   barsOrientation: {
     type: 'text',
     label: 'Bars orientation',

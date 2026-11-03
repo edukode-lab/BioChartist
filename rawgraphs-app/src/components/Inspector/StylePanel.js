@@ -77,6 +77,7 @@ export function TextSection({ style, setStyle }) {
     <Section title={t('style.text')}>
       <SelectField label={t('style.font')} value={style.fontFamily} onChange={set('fontFamily')} options={fonts} />
       <SliderField label={t('style.textSize')} value={style.fontScale} onChange={set('fontScale')} min={50} max={200} step={5} unit="%" />
+      <SliderField label={t('style.legendTextSize')} value={style.legendFontScale || 100} onChange={set('legendFontScale')} min={50} max={200} step={5} unit="%" />
       <ColorField
         label={t('style.textColor')}
         value={style.textColor}

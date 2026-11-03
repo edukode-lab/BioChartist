@@ -7,6 +7,7 @@ import { color as d3color, hcl, interpolateSpectral, interpolateTurbo, quantize,
 import { setRichText } from './richText'
 import { applyAxesStyle, formatNumberText } from './axesStyle'
 import { placeLegend } from './legendPlace'
+import { styleLegend } from './legendStyle'
 import { hideOverlappingTexts } from './labelFit'
 
 export const FONT_OPTIONS = [
@@ -118,6 +119,8 @@ export const DEFAULT_STYLE = {
   patterns: false, // hatch patterns per category, for black-and-white print
   patternsByCategory: null, // { category name: pattern id (see PATTERNS) } chosen one by one
   legendPosition: 'right', // right | bottom | top | inside (see legendPlace.js)
+  legendOrder: 'original', // original | az | za: order of the categories in the legend (see legendStyle.js)
+  legendSpacing: 0, // extra px between the categories of the legend
   title: '',
   subtitle: '',
   caption: '',
@@ -126,6 +129,7 @@ export const DEFAULT_STYLE = {
   textColor: '',
   fontFamily: '',
   fontScale: 100,
+  legendFontScale: 100, // legend text size, on top of fontScale
   borderShow: false,
   borderColor: '#c9ced6',
   borderWidth: 1,
@@ -545,8 +549,13 @@ function roundMarks(svg, radius, corners = 'all') {
   const asBars = new Set(base ? bars : [])
   data.forEach((r) => {
     if (!r.isConnected || asBars.has(r)) return
-    r.setAttribute('rx', String(radius))
-    r.setAttribute('ry', String(radius))
+    // one radius for both axes, at most half of the shorter side: a low segment gets round
+    // corners, not an ellipse
+    const rw = parseFloat(r.getAttribute('width'))
+    const rh = parseFloat(r.getAttribute('height'))
+    const k = rw > 0 && rh > 0 ? Math.min(radius, rw / 2, rh / 2) : radius
+    r.setAttribute('rx', String(k))
+    r.setAttribute('ry', String(k))
   })
 }
 
@@ -611,7 +620,8 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   const numbers = s.decimalMark !== 'point' || s.decimals !== 'auto'
   texts.forEach((t, i) => {
     if (s.fontFamily) t.style.fontFamily = s.fontFamily
-    if (s.fontScale !== 100) t.style.fontSize = `${(sizes[i] * s.fontScale) / 100}px`
+    const scale = (s.fontScale * (t.closest('#legend') ? s.legendFontScale || 100 : 100)) / 100
+    if (scale !== 100) t.style.fontSize = `${(sizes[i] * scale) / 100}px`
     // labels painted in their series' colour keep it
     if (s.textColor && !t.classList.contains('ig-colored')) t.style.fill = s.textColor
     // names shown in the figure only: the data and the colours keep the original
@@ -628,7 +638,7 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   if (s.showDataLabels === false) svg.querySelectorAll('[id="labels"], .ig-label').forEach((n) => n.setAttribute('display', 'none'))
   applyAxesStyle(svg, s)
   // bigger text or another font can make names overlap that did not before
-  if (s.fontScale !== 100 || s.axisFontScale !== 100 || s.fontFamily) hideOverlappingTexts(svg)
+  if (s.fontScale !== 100 || s.legendFontScale !== 100 || s.axisFontScale !== 100 || s.fontFamily) hideOverlappingTexts(svg)
   roundMarks(svg, Number(s.barRadius) || 0, s.barCorners)
   if (!s.textColor) {
     const bg = svg.querySelector('#background')
@@ -648,7 +658,8 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
       l.style.strokeWidth = String(line > 0 ? line * 1.7 : 2.5)
     })
   }
-  placeLegend(svg, s.legendPosition, options)
+  styleLegend(svg, s.legendOrder, s.legendSpacing)
+  placeLegend(svg, s.legendPosition, { ...options, legendSpacing: s.legendSpacing })
 
   // 2. header / footer blocks
   const { w, h } = readSize(svg)

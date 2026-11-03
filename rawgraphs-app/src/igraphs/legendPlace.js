@@ -20,7 +20,7 @@ function bbox(node, fallback) {
 const textWidth = (t) => bbox(t, { width: (t.textContent || '').length * 6 }).width
 
 /** Lays the cells of one legend block in rows no wider than maxWidth. @returns its height */
-function flowBlock(block, maxWidth) {
+function flowBlock(block, maxWidth, extra = 0) {
   const cells = block.querySelector('.legendCells')
   let rows = 0
   let rowH = 20
@@ -29,12 +29,12 @@ function flowBlock(block, maxWidth) {
     let row = 0
     const list = Array.from(cells.children).filter((n) => n.classList && n.classList.contains('cell'))
     // circles of a size legend are taller than a colour swatch
-    rowH = Math.max(20, ...list.map((c) => bbox(c, { height: 15 }).height + 6))
+    rowH = Math.max(20, ...list.map((c) => bbox(c, { height: 15 }).height + 6)) + extra / 2
     list.forEach((cell) => {
       const text = cell.querySelector('text')
       const shape = cell.querySelector('rect, circle, path')
       const shapeW = shape ? bbox(shape, { width: 15 }).width || 15 : 15
-      const w = shapeW + 5 + (text ? textWidth(text) : 0) + 16
+      const w = shapeW + 5 + (text ? textWidth(text) : 0) + 16 + extra
       if (x > 0 && x + w > maxWidth) {
         x = 0
         row++
@@ -50,11 +50,11 @@ function flowBlock(block, maxWidth) {
 }
 
 /** Category legends in rows, size and colour blocks stacked. @returns the height used */
-function flowCells(legend, maxWidth) {
+function flowCells(legend, maxWidth, extra = 0) {
   let y = 0
   legend.querySelectorAll('.legendSize, .legendColor').forEach((block) => {
     block.setAttribute('transform', `translate(0,${y})`)
-    y += flowBlock(block, maxWidth) + 10
+    y += flowBlock(block, maxWidth, extra) + 10
   })
   return Math.max(0, y - 10)
 }
@@ -97,7 +97,7 @@ export function placeLegend(svg, position, options = {}) {
     return
   }
 
-  const flowed = flowCells(legend, width - left - right)
+  const flowed = flowCells(legend, width - left - right, Number(options.legendSpacing) || 0)
   // the title sits above y = 0: measure the real box when the browser can
   const box = bbox(legend, { y: 0, height: flowed })
   const used = box.height

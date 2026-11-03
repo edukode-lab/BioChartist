@@ -46,9 +46,12 @@ export function render(
     // chart options
     stacksOrder,
     stacksPadding,
+    barWidth,
     SortXAxisBy,
     barsOrientation,
     showPercent,
+    percentScale,
+    legendTitle,
     showValues,
     // series options
     columnsNumber,
@@ -223,7 +226,9 @@ export function render(
     const tickFormat = niceScale.tickFormat(10)
     const tickWidth =
       d3.max(niceScale.ticks(10), (t) =>
-        textWidth(showPercent ? t + '%' : tickFormat(t))
+        textWidth(
+          showPercent ? (percentScale === 'proportion' ? d3.format('.2f')(t / 100) : t + '%') : tickFormat(t)
+        )
       ) || 0
     const extraLeft = horizontal
       ? Math.max(0, widest + 14 - margin.left)
@@ -302,10 +307,16 @@ export function render(
       .scaleBand()
       .range([0, horizontal ? serieHeight : serieWidth])
       .domain(stacksDomain)
-      .padding(
+    // a set bar width (% of the space of each bar) replaces the padding in pixels
+    if (barWidth > 0) {
+      const gap = 1 - Math.min(100, barWidth) / 100
+      stacksScale.paddingInner(gap).paddingOuter(gap / 2)
+    } else {
+      stacksScale.padding(
         stacksPadding /
           ((horizontal ? serieHeight : serieWidth) / stacksDomain.length) //convert padding from px to percentage
       )
+    }
 
     const sizeScale = d3
       .scaleLinear()
@@ -384,7 +395,9 @@ export function render(
     }
 
     const valueAxis = (axis) =>
-      showPercent ? axis.tickFormat((v) => v + '%') : axis
+      showPercent
+        ? axis.tickFormat((v) => (percentScale === 'proportion' ? d3.format('.2f')(v / 100) : v + '%'))
+        : axis
 
     if (horizontal) {
       selection
@@ -467,7 +480,7 @@ export function render(
 
     const chartLegend = legend().legendWidth(legendWidth)
 
-    chartLegend.addColor('Colors', colorScale)
+    chartLegend.addColor(legendTitle || 'Colors', colorScale)
 
     legendLayer.call(chartLegend)
   }

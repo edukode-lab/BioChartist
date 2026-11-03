@@ -37,6 +37,7 @@ export function render(
     marginLeft,
     // chart options
     padding,
+    barWidth,
     barsOrientation,
     sortBarsBy,
     // series options
@@ -217,11 +218,17 @@ export function render(
       .scaleBand()
       .range([0, horizontalBars ? seriesHeight : seriesWidth])
       .domain(barsDomain)
+    // a set bar width (% of the space of each bar) replaces the padding in pixels
+    if (barWidth > 0) {
+      const gap = 1 - Math.min(100, barWidth) / 100
+      barScale.paddingInner(gap).paddingOuter(gap / 2)
+    } else {
       //convert padding from px to percentage
-      .padding(
+      barScale.padding(
         padding /
           ((horizontalBars ? seriesHeight : seriesWidth) / barsDomain.length)
       )
+    }
 
     // bars start at zero, or their lengths would not be proportional to the values
     const [seriesMin, seriesMax] = d3.extent(d.data[1], (d) => d.size)

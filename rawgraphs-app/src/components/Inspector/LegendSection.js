@@ -1,13 +1,15 @@
 // Where the legend goes (see igraphs/legendPlace.js).
 import React from 'react'
 import S from './Inspector.module.scss'
-import { Section, Segmented } from './controls'
+import { Section, Segmented, SegmentedField, SliderField } from './controls'
 import { useT } from '../../igraphs/i18n'
 import { LEGEND_POSITIONS } from '../../igraphs/legendPlace'
+import { LEGEND_ORDERS } from '../../igraphs/legendStyle'
 
 export default function LegendSection({ style, setStyle, legendOn }) {
   const t = useT()
   const options = LEGEND_POSITIONS.map((v) => ({ value: v, label: t('legend.pos.' + v) }))
+  const orders = LEGEND_ORDERS.map((v) => ({ value: v, label: t('legend.order.' + v) }))
   return (
     <Section title={t('legend.position')}>
       <Segmented
@@ -15,6 +17,22 @@ export default function LegendSection({ style, setStyle, legendOn }) {
         value={style.legendPosition || 'right'}
         onChange={(v) => setStyle((prev) => ({ ...prev, legendPosition: v }))}
         options={options}
+      />
+      <div style={{ height: 14 }} />
+      <SegmentedField
+        label={t('legend.order')}
+        value={style.legendOrder || 'original'}
+        onChange={(v) => setStyle((prev) => ({ ...prev, legendOrder: v }))}
+        options={orders}
+      />
+      <SliderField
+        label={t('legend.spacing')}
+        value={Number(style.legendSpacing) || 0}
+        onChange={(v) => setStyle((prev) => ({ ...prev, legendSpacing: v }))}
+        min={-12}
+        max={30}
+        step={1}
+        unit=" px"
       />
       {!legendOn && <p className={S.note}>{t('legend.off')}</p>}
     </Section>

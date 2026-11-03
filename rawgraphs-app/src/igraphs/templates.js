@@ -101,6 +101,16 @@ function sharedBins() {
   return rows
 }
 
+// body length of an insect at three sites: each one with its own mean and spread
+function bodyLengths() {
+  const rand = rng(41)
+  const rows = []
+  ;[['Sitio A', 9.5, 1.3], ['Sitio B', 12, 1.6], ['Sitio C', 14.5, 2]].forEach(([site, mean, sd]) => {
+    for (let i = 0; i < 60; i++) rows.push([site, r1(normal(rand, mean, sd))])
+  })
+  return rows
+}
+
 function morphometrics() {
   const rand = rng(11)
   const rows = []
@@ -256,6 +266,11 @@ const TEMPLATES = {
     cols: [['tratamiento', 'treatment'], ['replica', 'replicate'], ['altura_cm', 'height_cm']],
     rows: treatments(),
     map: { value: [2], group: [0], color: [0] },
+  },
+  'igraphs.histogram': {
+    cols: [['sitio', 'site'], ['longitud_mm', 'length_mm']],
+    rows: bodyLengths(),
+    map: { value: [1], group: [0], color: [0] },
   },
   'igraphs.venn': {
     cols: [['sitio', 'site'], ['bin', 'bin']],

@@ -77,6 +77,9 @@ export function translateNotes(node, lang) {
     }
     t.textContent = text
   })
+  node.querySelectorAll('text.ig-hist-ylabel').forEach((t) => {
+    t.textContent = translate(lang, 'hist.y.' + t.getAttribute('data-measure'))
+  })
   node.querySelectorAll('text.ig-venn-message').forEach((t) => {
     t.textContent = translate(lang, 'note.venn', { found: t.getAttribute('data-found') })
   })

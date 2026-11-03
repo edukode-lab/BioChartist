@@ -56,11 +56,11 @@ export function optionCategory(id, def = {}) {
 /** Style keys (see DEFAULT_STYLE) edited on each page. */
 export const STYLE_KEYS = {
   colors: ['palette', 'paletteReverse', 'customColors', 'colorsByCategory', 'highlight', 'highlightRest', 'fillOpacity', 'background'],
-  text: ['title', 'subtitle', 'caption', 'titleSize', 'titleAlign', 'textColor', 'fontFamily', 'fontScale', 'labels', 'categoryOrder', 'panelLabel', 'panelLabelSize', 'showDataLabels'],
+  text: ['title', 'subtitle', 'caption', 'titleSize', 'titleAlign', 'textColor', 'fontFamily', 'fontScale', 'legendFontScale', 'labels', 'categoryOrder', 'panelLabel', 'panelLabelSize', 'showDataLabels'],
   size: ['padding', 'borderShow', 'borderColor', 'borderWidth'],
   axes: ['axisLines', 'axisTicks', 'axisValues', 'axisWidth', 'axisColor', 'axisFontScale', 'axisTextColor', 'axisGrid', 'gridColor', 'gridDash', 'decimalMark', 'decimals'],
   marks: ['barRadius', 'barCorners', 'shapeStroke', 'shapeStrokeColor', 'shapeStrokeMatch', 'shapeStrokeDarken', 'patterns', 'patternsByCategory'],
-  legend: ['legendPosition'],
+  legend: ['legendPosition', 'legendOrder', 'legendSpacing'],
 }
 
 // Options that only mean something when a variable is chosen. The charts declare some of

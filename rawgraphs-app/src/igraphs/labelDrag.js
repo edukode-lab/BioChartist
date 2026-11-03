@@ -1,5 +1,5 @@
-// Moving the texts of a figure by hand. A moved text is remembered as an offset
-// (in svg units) under a key made of its words and how many identical texts came
+// Moving and turning the texts of a figure by hand. A moved text is remembered as an offset
+// (in svg units, plus an angle in degrees when it was turned) under a key made of its words and how many identical texts came
 // before it, so the offset survives re-drawing the chart and is saved with the
 // project (style.labelOffsets).
 
@@ -22,11 +22,34 @@ export function textKeys(svg) {
   return keys
 }
 
-/** Moves one text by (dx, dy) from where the chart drew it. */
-export function setOffset(node, dx, dy) {
+// the middle of a text where the chart drew it, in the space its parent draws in; null when the
+// browser cannot measure it
+function middleOf(node, base) {
+  try {
+    node.setAttribute('transform', base)
+    const box = node.getBBox()
+    const svg = node.ownerSVGElement
+    const toParent = node.parentNode.getCTM().inverse().multiply(node.getCTM())
+    const point = svg.createSVGPoint()
+    point.x = box.x + box.width / 2
+    point.y = box.y + box.height / 2
+    const c = point.matrixTransform(toParent)
+    return { x: c.x, y: c.y }
+  } catch (e) {
+    return null
+  }
+}
+
+/** Moves one text by (dx, dy) from where the chart drew it, and turns it `rot` degrees around its middle. */
+export function setOffset(node, dx, dy, rot = 0) {
   if (!node.hasAttribute(BASE)) node.setAttribute(BASE, node.getAttribute('transform') || '')
   const base = node.getAttribute(BASE)
-  node.setAttribute('transform', `translate(${dx},${dy})${base ? ' ' + base : ''}`)
+  let turn = ''
+  if (rot) {
+    const m = middleOf(node, base)
+    turn = m ? ` rotate(${rot},${m.x},${m.y})` : ` rotate(${rot})`
+  }
+  node.setAttribute('transform', `translate(${dx},${dy})${turn}${base ? ' ' + base : ''}`)
 }
 
 /** Puts the saved offsets on a freshly drawn figure. */
@@ -34,17 +57,18 @@ export function applyOffsets(svg, offsets) {
   if (!svg || !offsets) return
   textKeys(svg).forEach((key, node) => {
     const o = offsets[key]
-    if (o && (o.dx || o.dy)) setOffset(node, o.dx, o.dy)
+    if (o && (o.dx || o.dy || o.rot)) setOffset(node, o.dx, o.dy, o.rot)
   })
 }
 
 /** The offset a text has now, 0 when never moved. */
 function current(offsets, key) {
-  return (offsets && offsets[key]) || { dx: 0, dy: 0 }
+  return { dx: 0, dy: 0, rot: 0, ...((offsets && offsets[key]) || {}) }
 }
 
 /**
- * Starts a drag when the pointer goes down on a movable text.
+ * Starts a drag when the pointer goes down on a movable text. With Alt held the drag turns the
+ * text around its middle (Shift: in steps of 15°) instead of moving it.
  * @param {PointerEvent} e
  * @param {SVGElement} svg
  * @param {number} scale        screen pixels per svg unit
@@ -62,13 +86,25 @@ export function startDrag(e, svg, scale, offsets, onDone) {
   const x0 = e.clientX
   const y0 = e.clientY
   let moved = false
+  const turning = e.altKey
+  // the middle of the text on the screen, the pivot of a turn
+  const rect = node.getBoundingClientRect()
+  const cx = rect.left + rect.width / 2
+  const cy = rect.top + rect.height / 2
+  const angle0 = Math.atan2(y0 - cy, x0 - cx)
+  const rotation = (ev) => {
+    let deg = start.rot + ((Math.atan2(ev.clientY - cy, ev.clientX - cx) - angle0) * 180) / Math.PI
+    if (ev.shiftKey) deg = Math.round(deg / 15) * 15
+    return Math.round(deg * 10) / 10
+  }
 
   const move = (ev) => {
     const px = ev.clientX - x0
     const py = ev.clientY - y0
     if (!moved && Math.hypot(px, py) < 3) return
     moved = true
-    setOffset(node, start.dx + px / scale, start.dy + py / scale)
+    if (turning) setOffset(node, start.dx, start.dy, rotation(ev))
+    else setOffset(node, start.dx + px / scale, start.dy + py / scale, start.rot)
   }
   const up = (ev) => {
     window.removeEventListener('pointermove', move)
@@ -78,11 +114,26 @@ export function startDrag(e, svg, scale, offsets, onDone) {
     const eat = (c) => c.stopPropagation()
     window.addEventListener('click', eat, { capture: true, once: true })
     setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 0)
+    if (turning) {
+      onDone({ ...(offsets || {}), [key]: { dx: start.dx, dy: start.dy, rot: rotation(ev) } })
+      return
+    }
     const dx = Math.round((start.dx + (ev.clientX - x0) / scale) * 10) / 10
     const dy = Math.round((start.dy + (ev.clientY - y0) / scale) * 10) / 10
-    onDone({ ...(offsets || {}), [key]: { dx, dy } })
+    onDone({ ...(offsets || {}), [key]: { dx, dy, rot: start.rot } })
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)
+  return true
+}
+
+/** Alt + double-click on a text puts it back where the chart drew it. @returns whether it did */
+export function resetLabel(e, svg, offsets, onDone) {
+  if (!e.altKey || !svg) return false
+  const node = e.target.closest && e.target.closest('text')
+  const key = node && svg.contains(node) ? textKeys(svg).get(node) : null
+  if (!key || !offsets || !offsets[key]) return false
+  const { [key]: gone, ...rest } = offsets
+  onDone(rest)
   return true
 }

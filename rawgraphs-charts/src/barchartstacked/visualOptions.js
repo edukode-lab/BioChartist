@@ -73,6 +73,35 @@ export const visualOptions = {
     group: 'chart',
   },
 
+  barWidth: {
+    type: 'number',
+    label: 'Bar width (% of its space, 0 = use the padding)',
+    default: 0,
+    min: 0,
+    max: 100,
+    group: 'chart',
+  },
+
+  percentScale: {
+    type: 'text',
+    label: 'Scale in 100 % mode',
+    group: 'chart',
+    options: [
+      { label: 'Percentage (0–100 %)', value: 'percent' },
+      { label: 'Proportion (0–1)', value: 'proportion' },
+    ],
+    default: 'percent',
+    disabled: { showPercent: false },
+  },
+
+  legendTitle: {
+    type: 'text',
+    label: 'Legend title',
+    default: 'Colors',
+    group: 'artboard',
+    disabled: { showLegend: false },
+  },
+
   showValues: {
     type: 'boolean',
     label: 'Show values on the parts',

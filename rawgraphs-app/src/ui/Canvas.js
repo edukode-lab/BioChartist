@@ -4,7 +4,7 @@ import { useLang, useT } from '../igraphs/i18n'
 import { renderChart } from '../igraphs/render'
 import { missingDimensions } from '../igraphs/autoMap'
 import { dimensionName } from '../igraphs/dimensionHelp'
-import { applyOffsets, startDrag } from '../igraphs/labelDrag'
+import { applyOffsets, resetLabel, startDrag } from '../igraphs/labelDrag'
 import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../igraphs/figurePick'
 
 // The chart is drawn at its real size and scaled down with a CSS transform to
@@ -172,7 +172,10 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         }
         onDoubleClick={(e) => {
           // on a text the double-click belongs to dragging; elsewhere it toggles Fit / 100%
-          if (e.target.closest && e.target.closest('text')) return
+          if (e.target.closest && e.target.closest('text')) {
+            if (onMoveLabels) resetLabel(e, ref.current && ref.current.querySelector('svg'), offsets, onMoveLabels)
+            return
+          }
           setZoom(fit && (fitUp ? scale !== 1 : scale < 1) ? 1 : 'fit')
         }}
         onClick={
