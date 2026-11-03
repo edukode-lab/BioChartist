@@ -26,6 +26,12 @@ const BY_ID = {
   yMin: 'axes',
   yMax: 'axes',
   xOrigin: 'axes',
+  xManual: 'axes',
+  xMin: 'axes',
+  xMax: 'axes',
+  valueManual: 'axes',
+  valueMin: 'axes',
+  valueMax: 'axes',
   showYAxis: 'axes',
   xAxisPosition: 'axes',
 }

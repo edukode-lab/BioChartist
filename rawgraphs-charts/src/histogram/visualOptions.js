@@ -93,6 +93,33 @@ export const visualOptions = {
   xMin: { type: 'number', label: 'X minimum', default: 0, group: 'chart', disabled: { xManual: false } },
   xMax: { type: 'number', label: 'X maximum', default: 100, group: 'chart', disabled: { xManual: false } },
 
+  yManual: {
+    type: 'boolean',
+    label: 'Set Y range manually',
+    default: false,
+    group: 'chart',
+  },
+
+  yMin: {
+    type: 'number',
+    label: 'Y minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      yManual: false,
+    },
+  },
+
+  yMax: {
+    type: 'number',
+    label: 'Y maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      yManual: false,
+    },
+  },
+
   showLegend: { type: 'boolean', label: 'Show legend', default: false, group: 'artboard' },
   legendWidth: {
     type: 'number',

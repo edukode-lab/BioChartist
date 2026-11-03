@@ -2,6 +2,7 @@ import * as d3 from 'd3'
 import { legend, dateFormats } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
+import { manualRange } from '../charts-utils'
 
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
 const formatValue = (v) =>
@@ -39,6 +40,9 @@ export function render(
     padding,
     barWidth,
     barsOrientation,
+    valueManual,
+    valueMin,
+    valueMax,
     sortBarsBy,
     // series options
     columnsNumber,
@@ -240,10 +244,14 @@ export function render(
         ? (d3.max(d.data[1], (b) => textWidth(formatValue(b.size))) || 0) + 8
         : 0
 
+    // a range typed by hand cuts the bars at its ends (the axis does not start at 0 then)
+    const valueRange = manualRange(valueManual, valueMin, valueMax)
     const sizeScale = d3
       .scaleLinear()
-      .domain(useSameScale ? sizeDomain : seriesDomain)
-      .nice()
+      .domain(valueRange || (useSameScale ? sizeDomain : seriesDomain))
+    if (valueRange) sizeScale.clamp(true)
+    else sizeScale.nice()
+    sizeScale
       .range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0])
 
     const bars = selection

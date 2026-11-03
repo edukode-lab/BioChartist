@@ -1,6 +1,7 @@
 import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
+import { manualRange } from '../charts-utils'
 
 // BioChartist: histogram of one measurement, one set of bars per group
 
@@ -65,6 +66,9 @@ export function render(
     xManual,
     xMin,
     xMax,
+    yManual,
+    yMin,
+    yMax,
     showLegend,
     legendWidth,
     colorScale,
@@ -145,7 +149,11 @@ export function render(
   const curveTop = showDensity ? d3.max(groups, (g) => d3.max(g.curve, (p) => p.y)) || 0 : 0
 
   const xScale = d3.scaleLinear().domain([edges[0], edges[edges.length - 1]]).range([0, chartWidth])
-  const yScale = d3.scaleLinear().domain([0, Math.max(top, curveTop) * 1.05]).range([chartHeight, 0]).nice()
+  // a range typed by hand cuts the bars and the curves at its ends
+  const yRange = manualRange(yManual, yMin, yMax)
+  const yScale = d3.scaleLinear().domain(yRange || [0, Math.max(top, curveTop) * 1.05]).range([chartHeight, 0])
+  if (yRange) yScale.clamp(true)
+  else yScale.nice()
 
   svg.append('g').attr('id', 'y axis').call(d3.axisLeft(yScale).ticks(6))
     .append('text')

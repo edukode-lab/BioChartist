@@ -112,6 +112,34 @@ export const visualOptions = {
     requiredDimensions: ['y'],
   },
 
+  yManual: {
+    type: 'boolean',
+    label: 'Set Y range manually',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['y'],
+  },
+
+  yMin: {
+    type: 'number',
+    label: 'Y minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      yManual: false,
+    },
+  },
+
+  yMax: {
+    type: 'number',
+    label: 'Y maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      yManual: false,
+    },
+  },
+
   columnsNumber: {
     type: 'number',
     label: 'Number of columns',

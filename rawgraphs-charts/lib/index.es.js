@@ -838,6 +838,127 @@ const mapData$x = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
+// BioChartist: the range typed by hand for an axis, or null when the chart picks it
+const manualRange = (manual, min, max) => manual && Number.isFinite(min) && Number.isFinite(max) && min !== max ? [Math.min(min, max), Math.max(min, max)] : null;
+
+// Remove duplicate tick values when concatenating scale ticks with domains.
+// Coerces to number to work consistently with time scales.
+const getUniqueTicks = values => {
+  const seen = new Set();
+  return values.filter(value => {
+    const key = +value;
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+};
+
+// Hides the labels that would be written over another one, keeping the ones
+// with the highest priority. Works on the drawn text (screen boxes), so it needs
+// the chart to be in the page; when it is not, every label stays.
+const hideOverlappingLabels = (nodes, priority = () => 0, gap = 2, obstacles = [] // texts that stay (axis labels): the others give way to them
+) => {
+  const items = Array.from(nodes).map(node => ({
+    node,
+    box: node.getBoundingClientRect(),
+    rank: priority(node)
+  })).filter(i => i.box.width > 0 && i.box.height > 0).sort((a, b) => b.rank - a.rank);
+  const kept = Array.from(obstacles).map(node => node.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
+  items.forEach(i => {
+    const hit = kept.some(k => i.box.left < k.right + gap && i.box.right + gap > k.left && i.box.top < k.bottom + gap && i.box.bottom + gap > k.top);
+    if (hit) i.node.setAttribute('display', 'none');else kept.push(i.box);
+  });
+};
+
+// Compute tick values for continuous scales with optional outer ticks.
+const getAxisTickValues = ({
+  scale,
+  auto = true,
+  amount,
+  outer = false,
+  count // automatic ticks: about this many (a narrow axis gets fewer)
+}) => {
+  const hasTicks = typeof scale.ticks === 'function';
+  if (auto) {
+    return hasTicks ? scale.ticks(count) : scale.domain?.() ?? [];
+  }
+  if (outer) {
+    const ticks = hasTicks ? scale.ticks(amount) : scale.domain?.() ?? [];
+    const domain = scale.domain?.() ?? [];
+    return getUniqueTicks(ticks.concat(domain));
+  }
+  return hasTicks ? scale.ticks(amount) : scale.domain?.() ?? [];
+};
+
+// Reusable bottom axis for temporal charts, including baseline handling and label.
+const createXAxis = ({
+  xScale,
+  yScale,
+  serieHeight,
+  serieWidth,
+  yDomain,
+  xTicksAuto,
+  xTicksAmount,
+  xTicksOuter,
+  label,
+  showLabel = true,
+  axisLabelStyles = {},
+  tickSizeOuter,
+  position = 'bottom',
+  labelOffset // when given, the title is centred this far below the axis line
+}) => {
+  const tickValues = getAxisTickValues({
+    scale: xScale,
+    auto: xTicksAuto ?? true,
+    amount: xTicksAmount,
+    outer: xTicksOuter ?? false,
+    // at most 10, and no more than fit with a label every 60 px
+    count: serieWidth ? Math.max(2, Math.min(10, Math.floor(serieWidth / (xScale.domain()[0] instanceof Date ? 100 : 60)))) : undefined
+  });
+  const axis = d3.axisBottom(xScale).tickValues(tickValues);
+  if (tickSizeOuter !== undefined) {
+    axis.tickSizeOuter(tickSizeOuter);
+  }
+  return g => g.attr('transform', `translate(0,${position === 'top' ? 0 : yDomain[0] >= 0 ? serieHeight : yScale(0)})`).call(position === 'top' ? d3.axisTop(xScale).tickValues(tickValues) : axis).call(selection => {
+    if (!label) return;
+    const below = position !== 'top';
+    selection.append('text').attr('x', below ? serieWidth / 2 : position === 'top' ? 0 : serieWidth).attr('y', below ? labelOffset + (yDomain[0] >= 0 ? 0 : serieHeight - yScale(0)) : null).attr('dy', below ? null : -5).attr('text-anchor', below ? 'middle' : position === 'top' ? 'start' : 'end').attr('display', showLabel ? null : 'none').text(label).styles(axisLabelStyles);
+  });
+};
+
+// Reusable left axis for continuous charts with optional label.
+const createYAxis = ({
+  yScale,
+  xOffset = 0,
+  yTicksAuto = true,
+  yTicksAmount,
+  yTicksOuter = false,
+  label,
+  showLabel = true,
+  axisLabelStyles = {},
+  tickSizeOuter,
+  labelAbove // when given, the title sits this far above the top of the axis
+}) => {
+  const tickValues = getAxisTickValues({
+    scale: yScale,
+    auto: yTicksAuto ?? true,
+    amount: yTicksAmount,
+    outer: yTicksOuter ?? false,
+    // at most 10, and no more than fit with a label every 30 px
+    count: Math.max(2, Math.min(10, Math.floor(Math.abs(yScale.range()[0] - yScale.range()[1]) / 30)))
+  });
+  const axis = d3.axisLeft(yScale).tickValues(tickValues);
+  if (tickSizeOuter !== undefined) {
+    axis.tickSizeOuter(tickSizeOuter);
+  }
+  return g => g.attr('transform', `translate(${xOffset},0)`).call(axis).call(selection => {
+    if (!label) return;
+    selection.append('text').attr('x', labelAbove !== undefined ? 0 : 4).attr('y', labelAbove !== undefined ? labelAbove : null).attr('text-anchor', 'start').attr('dominant-baseline', labelAbove !== undefined ? null : 'hanging').attr('display', showLabel ? null : 'none').text(label).styles(axisLabelStyles);
+  });
+};
+
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
 const formatValue$5 = v => Number.isInteger(v) ? d3.format(',')(v) : d3.format(',.2~f')(v);
 
@@ -865,6 +986,9 @@ function render$y(svgNode, data, visualOptions, mapping, originalData, styles) {
     padding,
     barWidth,
     barsOrientation,
+    valueManual,
+    valueMin,
+    valueMax,
     sortBarsBy,
     // series options
     columnsNumber,
@@ -1001,7 +1125,12 @@ function render$y(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // values written at the end of horizontal bars need room on the right
     const valueRoom = showValues && horizontalBars ? (d3.max(d.data[1], b => textWidth$f(formatValue$5(b.size))) || 0) + 8 : 0;
-    const sizeScale = d3.scaleLinear().domain(useSameScale ? sizeDomain : seriesDomain).nice().range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0]);
+
+    // a range typed by hand cuts the bars at its ends (the axis does not start at 0 then)
+    const valueRange = manualRange(valueManual, valueMin, valueMax);
+    const sizeScale = d3.scaleLinear().domain(valueRange || (useSameScale ? sizeDomain : seriesDomain));
+    if (valueRange) sizeScale.clamp(true);else sizeScale.nice();
+    sizeScale.range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0]);
     selection.append('g').attr('class', 'bars').selectAll('rect').data(d => d.data[1]).join('rect').attr('class', 'ig-bar-mark').attr('id', d => d.series + ' - ' + d.bars).attr('x', d => {
       return horizontalBars ? sizeScale(Math.min(0, d.size)) : barScale(d.bars);
     }).attr('y', d => {
@@ -1110,6 +1239,30 @@ const visualOptions$y = {
     min: 0,
     max: 100,
     group: 'chart'
+  },
+  valueManual: {
+    type: 'boolean',
+    label: 'Set Value range manually',
+    default: false,
+    group: 'chart'
+  },
+  valueMin: {
+    type: 'number',
+    label: 'Value minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      valueManual: false
+    }
+  },
+  valueMax: {
+    type: 'number',
+    label: 'Value maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      valueManual: false
+    }
   },
   barsOrientation: {
     type: 'text',
@@ -1742,6 +1895,9 @@ function render$w(svgNode, data, visualOptions, mapping, originalData, styles) {
     barsOrientation,
     showPercent,
     percentScale,
+    valueManual,
+    valueMin,
+    valueMax,
     legendTitle,
     showValues,
     // series options
@@ -1905,7 +2061,12 @@ function render$w(svgNode, data, visualOptions, mapping, originalData, styles) {
       stacksScale.padding(stacksPadding / ((horizontal ? serieHeight : serieWidth) / stacksDomain.length) //convert padding from px to percentage
       );
     }
-    const sizeScale = d3.scaleLinear().domain(useSameScale ? sizeDomain : localDomain).nice().range(horizontal ? [0, serieWidth] : [serieHeight, 0]);
+
+    // a range typed by hand cuts the bars at its ends (not in the 100 % mode, whose axis is fixed)
+    const valueRange = showPercent ? null : manualRange(valueManual, valueMin, valueMax);
+    const sizeScale = d3.scaleLinear().domain(valueRange || (useSameScale ? sizeDomain : localDomain));
+    if (valueRange) sizeScale.clamp(true);else sizeScale.nice();
+    sizeScale.range(horizontal ? [0, serieWidth] : [serieHeight, 0]);
 
     // the ends of a part along the value axis
     const lo = e => sizeScale(e[0]);
@@ -2026,6 +2187,30 @@ const visualOptions$w = {
     label: 'Show as percentage (100 %)',
     default: false,
     group: 'chart'
+  },
+  valueManual: {
+    type: 'boolean',
+    label: 'Set Value range manually',
+    default: false,
+    group: 'chart'
+  },
+  valueMin: {
+    type: 'number',
+    label: 'Value minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      valueManual: false
+    }
+  },
+  valueMax: {
+    type: 'number',
+    label: 'Value maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      valueManual: false
+    }
   },
   barWidth: {
     type: 'number',
@@ -2218,124 +2403,6 @@ const mapData$u = function (data, mapping, dataTypes, dimensions) {
     size: mapping.size.value ? d[mapping.size.value] : 1,
     label: mapping.label.value ? mapping.label.value.map(l => d[l]) : null
   }));
-};
-
-// Remove duplicate tick values when concatenating scale ticks with domains.
-// Coerces to number to work consistently with time scales.
-const getUniqueTicks = values => {
-  const seen = new Set();
-  return values.filter(value => {
-    const key = +value;
-    if (seen.has(key)) {
-      return false;
-    }
-    seen.add(key);
-    return true;
-  });
-};
-
-// Hides the labels that would be written over another one, keeping the ones
-// with the highest priority. Works on the drawn text (screen boxes), so it needs
-// the chart to be in the page; when it is not, every label stays.
-const hideOverlappingLabels = (nodes, priority = () => 0, gap = 2, obstacles = [] // texts that stay (axis labels): the others give way to them
-) => {
-  const items = Array.from(nodes).map(node => ({
-    node,
-    box: node.getBoundingClientRect(),
-    rank: priority(node)
-  })).filter(i => i.box.width > 0 && i.box.height > 0).sort((a, b) => b.rank - a.rank);
-  const kept = Array.from(obstacles).map(node => node.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
-  items.forEach(i => {
-    const hit = kept.some(k => i.box.left < k.right + gap && i.box.right + gap > k.left && i.box.top < k.bottom + gap && i.box.bottom + gap > k.top);
-    if (hit) i.node.setAttribute('display', 'none');else kept.push(i.box);
-  });
-};
-
-// Compute tick values for continuous scales with optional outer ticks.
-const getAxisTickValues = ({
-  scale,
-  auto = true,
-  amount,
-  outer = false,
-  count // automatic ticks: about this many (a narrow axis gets fewer)
-}) => {
-  const hasTicks = typeof scale.ticks === 'function';
-  if (auto) {
-    return hasTicks ? scale.ticks(count) : scale.domain?.() ?? [];
-  }
-  if (outer) {
-    const ticks = hasTicks ? scale.ticks(amount) : scale.domain?.() ?? [];
-    const domain = scale.domain?.() ?? [];
-    return getUniqueTicks(ticks.concat(domain));
-  }
-  return hasTicks ? scale.ticks(amount) : scale.domain?.() ?? [];
-};
-
-// Reusable bottom axis for temporal charts, including baseline handling and label.
-const createXAxis = ({
-  xScale,
-  yScale,
-  serieHeight,
-  serieWidth,
-  yDomain,
-  xTicksAuto,
-  xTicksAmount,
-  xTicksOuter,
-  label,
-  showLabel = true,
-  axisLabelStyles = {},
-  tickSizeOuter,
-  position = 'bottom',
-  labelOffset // when given, the title is centred this far below the axis line
-}) => {
-  const tickValues = getAxisTickValues({
-    scale: xScale,
-    auto: xTicksAuto ?? true,
-    amount: xTicksAmount,
-    outer: xTicksOuter ?? false,
-    // at most 10, and no more than fit with a label every 60 px
-    count: serieWidth ? Math.max(2, Math.min(10, Math.floor(serieWidth / (xScale.domain()[0] instanceof Date ? 100 : 60)))) : undefined
-  });
-  const axis = d3.axisBottom(xScale).tickValues(tickValues);
-  if (tickSizeOuter !== undefined) {
-    axis.tickSizeOuter(tickSizeOuter);
-  }
-  return g => g.attr('transform', `translate(0,${position === 'top' ? 0 : yDomain[0] >= 0 ? serieHeight : yScale(0)})`).call(position === 'top' ? d3.axisTop(xScale).tickValues(tickValues) : axis).call(selection => {
-    if (!label) return;
-    const below = position !== 'top';
-    selection.append('text').attr('x', below ? serieWidth / 2 : position === 'top' ? 0 : serieWidth).attr('y', below ? labelOffset + (yDomain[0] >= 0 ? 0 : serieHeight - yScale(0)) : null).attr('dy', below ? null : -5).attr('text-anchor', below ? 'middle' : position === 'top' ? 'start' : 'end').attr('display', showLabel ? null : 'none').text(label).styles(axisLabelStyles);
-  });
-};
-
-// Reusable left axis for continuous charts with optional label.
-const createYAxis = ({
-  yScale,
-  xOffset = 0,
-  yTicksAuto = true,
-  yTicksAmount,
-  yTicksOuter = false,
-  label,
-  showLabel = true,
-  axisLabelStyles = {},
-  tickSizeOuter,
-  labelAbove // when given, the title sits this far above the top of the axis
-}) => {
-  const tickValues = getAxisTickValues({
-    scale: yScale,
-    auto: yTicksAuto ?? true,
-    amount: yTicksAmount,
-    outer: yTicksOuter ?? false,
-    // at most 10, and no more than fit with a label every 30 px
-    count: Math.max(2, Math.min(10, Math.floor(Math.abs(yScale.range()[0] - yScale.range()[1]) / 30)))
-  });
-  const axis = d3.axisLeft(yScale).tickValues(tickValues);
-  if (tickSizeOuter !== undefined) {
-    axis.tickSizeOuter(tickSizeOuter);
-  }
-  return g => g.attr('transform', `translate(${xOffset},0)`).call(axis).call(selection => {
-    if (!label) return;
-    selection.append('text').attr('x', labelAbove !== undefined ? 0 : 4).attr('y', labelAbove !== undefined ? labelAbove : null).attr('text-anchor', 'start').attr('dominant-baseline', labelAbove !== undefined ? null : 'hanging').attr('display', showLabel ? null : 'none').text(label).styles(axisLabelStyles);
-  });
 };
 
 // width of a text in the axis font, to know before drawing whether labels collide
@@ -3244,6 +3311,12 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     background,
     xOrigin,
     yOrigin,
+    xManual,
+    xMin,
+    xMax,
+    yManual,
+    yMin,
+    yMax,
     maxDiameter,
     keepInsideAxes = true,
     showStroke,
@@ -3397,12 +3470,18 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     // The bubbles are as big as maxRadius: with room of that size on each side none of them
     // crosses an axis (the axis lines are redrawn full length below)
     const inset = keepInsideAxes ? Math.min(maxRadius, seriesWidth / 4, seriesHeight / 4) : 0;
-    xScale.domain(xDomain).rangeRound([inset, seriesWidth - inset]).nice();
+
+    // a range typed by hand (numbers only): the bubbles outside it sit on its edge
+    const xRange = mapping.x.dataType.type === 'date' ? null : manualRange(xManual, xMin, xMax);
+    const yRange = mapping.y.dataType.type === 'date' ? null : manualRange(yManual, yMin, yMax);
+    xScale.domain(xRange || xDomain).rangeRound([inset, seriesWidth - inset]);
+    if (xRange) xScale.clamp(true);else xScale.nice();
 
     // y scale
 
     const yScale = mapping.y.dataType.type === 'date' ? d3.scaleTime() : d3.scaleLinear();
-    yScale.domain(yDomain).rangeRound([seriesHeight - inset, inset]).nice();
+    yScale.domain(yRange || yDomain).rangeRound([seriesHeight - inset, inset]);
+    if (yRange) yScale.clamp(true);else yScale.nice();
 
     // create axis functions
     // x axis
@@ -3590,6 +3669,56 @@ const visualOptions$t = {
     default: false,
     group: 'chart',
     requiredDimensions: ['x', 'y']
+  },
+  xManual: {
+    type: 'boolean',
+    label: 'Set X range manually',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['x', 'y']
+  },
+  xMin: {
+    type: 'number',
+    label: 'X minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      xManual: false
+    }
+  },
+  xMax: {
+    type: 'number',
+    label: 'X maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      xManual: false
+    }
+  },
+  yManual: {
+    type: 'boolean',
+    label: 'Set Y range manually',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['x', 'y']
+  },
+  yMin: {
+    type: 'number',
+    label: 'Y minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      yManual: false
+    }
+  },
+  yMax: {
+    type: 'number',
+    label: 'Y maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      yManual: false
+    }
   },
   keepInsideAxes: {
     type: 'boolean',
@@ -7592,6 +7721,9 @@ function render$i(svgNode, data, visualOptions, mapping, originalData, styles) {
     showPoints,
     dotsDiameter,
     yOrigin,
+    yManual,
+    yMin,
+    yMax,
     // ticks options
     xTicksAuto,
     xTicksAmount,
@@ -7718,7 +7850,11 @@ function render$i(svgNode, data, visualOptions, mapping, originalData, styles) {
     }
 
     // define the y scale
-    const yScale = d3.scaleLinear().domain(yDomain).nice().range([serieHeight, 0]);
+    const yRange = manualRange(yManual, yMin, yMax);
+    const yScale = d3.scaleLinear().domain(yRange || yDomain);
+    // typed by hand: the lines are cut at the ends of the range
+    if (yRange) yScale.clamp(true);else yScale.nice();
+    yScale.range([serieHeight, 0]);
 
     // define the line path function
     const line = d3.line().x(function (d) {
@@ -7939,6 +8075,31 @@ const visualOptions$i = {
     default: false,
     group: 'chart',
     requiredDimensions: ['y']
+  },
+  yManual: {
+    type: 'boolean',
+    label: 'Set Y range manually',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['y']
+  },
+  yMin: {
+    type: 'number',
+    label: 'Y minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      yManual: false
+    }
+  },
+  yMax: {
+    type: 'number',
+    label: 'Y maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      yManual: false
+    }
   },
   columnsNumber: {
     type: 'number',
@@ -13901,6 +14062,9 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
     xManual,
     xMin,
     xMax,
+    yManual,
+    yMin,
+    yMax,
     showLegend,
     legendWidth,
     colorScale
@@ -13980,7 +14144,10 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
   const top = d3.max(groups, g => d3.max(g.bars, b => b.y1)) || 1;
   const curveTop = showDensity ? d3.max(groups, g => d3.max(g.curve, p => p.y)) || 0 : 0;
   const xScale = d3.scaleLinear().domain([edges[0], edges[edges.length - 1]]).range([0, chartWidth]);
-  const yScale = d3.scaleLinear().domain([0, Math.max(top, curveTop) * 1.05]).range([chartHeight, 0]).nice();
+  // a range typed by hand cuts the bars and the curves at its ends
+  const yRange = manualRange(yManual, yMin, yMax);
+  const yScale = d3.scaleLinear().domain(yRange || [0, Math.max(top, curveTop) * 1.05]).range([chartHeight, 0]);
+  if (yRange) yScale.clamp(true);else yScale.nice();
   svg.append('g').attr('id', 'y axis').call(d3.axisLeft(yScale).ticks(6)).append('text').attr('class', 'ig-hist-ylabel').attr('data-measure', yMeasure).styles(styles.axisLabel).attr('x', 0).attr('y', -10).attr('text-anchor', 'start').text(yMeasure === 'proportion' ? 'Proportion' : yMeasure === 'density' ? 'Density' : 'Count');
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3.axisBottom(xScale).ticks(Math.max(2, Math.min(10, Math.floor(chartWidth / 70))))).append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 36).attr('text-anchor', 'middle').text(mapping.value.value);
   const clipId = 'ig-hist-clip-' + Math.random().toString(36).slice(2, 8);
@@ -14168,6 +14335,30 @@ const visualOptions$4 = {
     group: 'chart',
     disabled: {
       xManual: false
+    }
+  },
+  yManual: {
+    type: 'boolean',
+    label: 'Set Y range manually',
+    default: false,
+    group: 'chart'
+  },
+  yMin: {
+    type: 'number',
+    label: 'Y minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      yManual: false
+    }
+  },
+  yMax: {
+    type: 'number',
+    label: 'Y maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      yManual: false
     }
   },
   showLegend: {

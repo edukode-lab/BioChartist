@@ -2,7 +2,7 @@ import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles'
-import { createXAxis, createYAxis, hideOverlappingLabels } from '../charts-utils'
+import { createXAxis, createYAxis, hideOverlappingLabels, manualRange } from '../charts-utils'
 
 // width of a text in the label font, to leave room for it before drawing
 function textWidth(text, font = '10px sans-serif') {
@@ -39,6 +39,9 @@ export function render(
     showPoints,
     dotsDiameter,
     yOrigin,
+    yManual,
+    yMin,
+    yMax,
     // ticks options
     xTicksAuto,
     xTicksAmount,
@@ -224,11 +227,12 @@ export function render(
     }
 
     // define the y scale
-    const yScale = d3
-      .scaleLinear()
-      .domain(yDomain)
-      .nice()
-      .range([serieHeight, 0])
+    const yRange = manualRange(yManual, yMin, yMax)
+    const yScale = d3.scaleLinear().domain(yRange || yDomain)
+    // typed by hand: the lines are cut at the ends of the range
+    if (yRange) yScale.clamp(true)
+    else yScale.nice()
+    yScale.range([serieHeight, 0])
 
     // define the line path function
     const line = d3

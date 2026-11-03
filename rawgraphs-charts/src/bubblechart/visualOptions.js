@@ -64,6 +64,62 @@ export const visualOptions = {
     requiredDimensions: ['x', 'y'],
   },
 
+  xManual: {
+    type: 'boolean',
+    label: 'Set X range manually',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['x', 'y'],
+  },
+
+  xMin: {
+    type: 'number',
+    label: 'X minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      xManual: false,
+    },
+  },
+
+  xMax: {
+    type: 'number',
+    label: 'X maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      xManual: false,
+    },
+  },
+
+  yManual: {
+    type: 'boolean',
+    label: 'Set Y range manually',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['x', 'y'],
+  },
+
+  yMin: {
+    type: 'number',
+    label: 'Y minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      yManual: false,
+    },
+  },
+
+  yMax: {
+    type: 'number',
+    label: 'Y maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      yManual: false,
+    },
+  },
+
   keepInsideAxes: {
     type: 'boolean',
     label: 'Keep bubbles inside the axes',

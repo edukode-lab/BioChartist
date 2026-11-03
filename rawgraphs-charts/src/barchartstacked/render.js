@@ -2,6 +2,7 @@ import * as d3 from 'd3'
 import { legend, dateFormats } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
+import { manualRange } from '../charts-utils'
 
 // a part's value as written on it: whole numbers as they are, others with up to 2 decimals
 const formatValue = (v) =>
@@ -51,6 +52,9 @@ export function render(
     barsOrientation,
     showPercent,
     percentScale,
+    valueManual,
+    valueMin,
+    valueMax,
     legendTitle,
     showValues,
     // series options
@@ -318,10 +322,14 @@ export function render(
       )
     }
 
+    // a range typed by hand cuts the bars at its ends (not in the 100 % mode, whose axis is fixed)
+    const valueRange = showPercent ? null : manualRange(valueManual, valueMin, valueMax)
     const sizeScale = d3
       .scaleLinear()
-      .domain(useSameScale ? sizeDomain : localDomain)
-      .nice()
+      .domain(valueRange || (useSameScale ? sizeDomain : localDomain))
+    if (valueRange) sizeScale.clamp(true)
+    else sizeScale.nice()
+    sizeScale
       .range(horizontal ? [0, serieWidth] : [serieHeight, 0])
 
     // the ends of a part along the value axis

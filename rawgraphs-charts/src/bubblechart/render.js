@@ -2,7 +2,7 @@ import * as d3 from 'd3'
 import { legend, dateFormats, labelsOcclusion } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
-import { createXAxis, createYAxis } from '../charts-utils'
+import { createXAxis, createYAxis, manualRange } from '../charts-utils'
 
 export function render(
   svgNode,
@@ -18,6 +18,12 @@ export function render(
     background,
     xOrigin,
     yOrigin,
+    xManual,
+    xMin,
+    xMax,
+    yManual,
+    yMin,
+    yMax,
     maxDiameter,
     keepInsideAxes = true,
     showStroke,
@@ -240,14 +246,21 @@ export function render(
     // crosses an axis (the axis lines are redrawn full length below)
     const inset = keepInsideAxes ? Math.min(maxRadius, seriesWidth / 4, seriesHeight / 4) : 0
 
-    xScale.domain(xDomain).rangeRound([inset, seriesWidth - inset]).nice()
+    // a range typed by hand (numbers only): the bubbles outside it sit on its edge
+    const xRange = mapping.x.dataType.type === 'date' ? null : manualRange(xManual, xMin, xMax)
+    const yRange = mapping.y.dataType.type === 'date' ? null : manualRange(yManual, yMin, yMax)
+    xScale.domain(xRange || xDomain).rangeRound([inset, seriesWidth - inset])
+    if (xRange) xScale.clamp(true)
+    else xScale.nice()
 
     // y scale
 
     const yScale =
       mapping.y.dataType.type === 'date' ? d3.scaleTime() : d3.scaleLinear()
 
-    yScale.domain(yDomain).rangeRound([seriesHeight - inset, inset]).nice()
+    yScale.domain(yRange || yDomain).rangeRound([seriesHeight - inset, inset])
+    if (yRange) yScale.clamp(true)
+    else yScale.nice()
 
     // create axis functions
     // x axis
