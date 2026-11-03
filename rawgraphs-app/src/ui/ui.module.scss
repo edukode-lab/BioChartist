@@ -466,7 +466,11 @@
   color: var(--ig-text);
   font-size: var(--ig-fs-sm);
   max-width: 100%;
+  transition: border-color 0.12s;
 
+  &:hover:not(:disabled) {
+    border-color: var(--ig-accent);
+  }
   &:focus {
     outline: 2px solid var(--ig-accent-soft);
     border-color: var(--ig-accent);

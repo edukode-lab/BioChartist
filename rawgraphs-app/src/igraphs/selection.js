@@ -286,7 +286,8 @@ export function styleKeys(svg, offsets, keys, patch) {
       if (v === null) delete next[field]
       else next[field] = v
     })
-    applyLook(node, next)
+    // a field taken away is wiped now; the redraw that follows paints it again as the theme says
+    applyLook(node, next, true)
     out[key] = next
   })
   return out

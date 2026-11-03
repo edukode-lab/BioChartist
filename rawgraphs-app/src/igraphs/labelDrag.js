@@ -105,13 +105,20 @@ export function setOffset(node, dx, dy, rot = 0) {
   node.setAttribute('transform', `translate(${dx},${dy})${turn}${base ? ' ' + base : ''}`)
 }
 
-/** The own look of a part (colour, outline, opacity), written on it; a field that is unset is left as the chart drew it. */
-export function applyLook(node, o) {
-  const set = (prop, v) => (node.style[prop] = v === undefined || v === null || v === '' ? '' : String(v))
+/**
+ * The own look of a part (colour, outline, opacity), written on it. A field the part has no own value for is left
+ * as it is (the theme painted it), unless `clear` asks to wipe it, which is what takes an own look away.
+ */
+export function applyLook(node, o, clear = false) {
+  const has = (v) => v !== undefined && v !== null && v !== ''
+  const set = (prop, v) => {
+    if (has(v)) node.style[prop] = String(v)
+    else if (clear) node.style[prop] = ''
+  }
   set('fill', o.fill)
   set('stroke', o.stroke)
   set('strokeWidth', o.strokeWidth)
-  set('opacity', o.opacity === undefined || o.opacity === null ? '' : o.opacity / 100)
+  set('opacity', has(o.opacity) ? o.opacity / 100 : undefined)
 }
 
 /** Puts the saved offsets on a freshly drawn figure. */

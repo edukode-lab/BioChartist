@@ -1227,6 +1227,24 @@ td.gridActive {
   font-size: 12px;
   cursor: pointer;
   color: var(--ig-text-2);
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+
+  &:hover:not(:disabled) {
+    background: var(--ig-accent-soft);
+    border-color: var(--ig-accent);
+    color: var(--ig-accent);
+  }
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ig-accent);
+    outline-offset: 1px;
+  }
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
 }
 .zoomOn {
   background: var(--ig-accent-soft);
@@ -1292,5 +1310,52 @@ td.gridActive {
     border: 1px solid var(--ig-border-strong);
     border-radius: var(--ig-radius-sm);
     background: transparent;
+  }
+}
+
+// the editor's own controls answer to the pointer: hover, press and keyboard focus
+.turnInput {
+  transition: border-color 0.12s, box-shadow 0.12s;
+
+  &:hover:not(:disabled) {
+    border-color: var(--ig-accent);
+  }
+  &:focus-visible {
+    outline: none;
+    border-color: var(--ig-accent);
+    box-shadow: 0 0 0 2px var(--ig-accent-soft);
+  }
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+.turnBox label {
+  transition: color 0.12s;
+
+  &:hover {
+    color: var(--ig-accent);
+  }
+  input[type='color'] {
+    transition: border-color 0.12s, box-shadow 0.12s;
+  }
+  &:hover input[type='color']:not(:disabled) {
+    border-color: var(--ig-accent);
+    box-shadow: 0 0 0 2px var(--ig-accent-soft);
+  }
+  input[type='color']:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+.editorVision {
+  cursor: pointer;
+  transition: color 0.12s;
+
+  &:hover {
+    color: var(--ig-accent);
+  }
+  select:hover,
+  input[type='checkbox']:hover {
+    border-color: var(--ig-accent);
   }
 }

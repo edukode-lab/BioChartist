@@ -83,6 +83,8 @@ const MenuItem = ({ icon, label, disabled, onClick }) => (
     style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '5px 8px', border: 0, background: 'transparent', textAlign: 'left', fontSize: 12, color: disabled ? '#9aa3af' : '#1f2937', cursor: disabled ? 'default' : 'pointer', borderRadius: 4 }}
     onMouseEnter={(e) => !disabled && (e.currentTarget.style.background = '#eef2f7')}
     onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+    onFocus={(e) => !disabled && (e.currentTarget.style.background = '#eef2f7')}
+    onBlur={(e) => (e.currentTarget.style.background = 'transparent')}
   >
     <Icon name={icon} />
     {label}
@@ -656,7 +658,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                 e.stopPropagation()
                 startGroupDrag(e, svgNow(), scale, offsets, selected, onMoveLabels, snap ? grid : 0)
               }}
-              style={{ position: 'absolute', left: whole.left + whole.width - 1, top: whole.top + whole.height - 1, width: 12, height: 12, background: '#2563eb', border: '2px solid #fff', borderRadius: 3, cursor: 'move', boxSizing: 'border-box' }}
+              style={{ position: 'absolute', left: whole.left + whole.width - 1, top: whole.top + whole.height - 1, width: 12, height: 12, background: '#2563eb', border: '2px solid #fff', borderRadius: 3, cursor: 'move', boxSizing: 'border-box', transition: 'transform 0.12s' }}
+              onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.3)')}
+              onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
             />
           </>
         )}
