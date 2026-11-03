@@ -17,6 +17,8 @@ const NAME_HINTS = {
   color: /(group|grupo|type|tipo|class|clase|categor|family|familia|region|status|estado)/i,
   series: /(group|grupo|type|tipo|species|especie|class|clase)/i,
   bars: /(group|grupo|type|tipo|categor|species|especie|family|familia|region|localidad)/i,
+  set: /(set|conjunto|sitio|site|localidad|locality|grupo|group|zona|habitat|ecosistema|ecosystem|region|muestreo)/i,
+  element: /(species|especie|\bbin\b|otu|asv|taxon|taxa|tax[oó]n|elemento|element|gene|gen\b|id\b)/i,
   sample: /(sample|muestra|trampa|trap|unidad|unit|parcela|plot|quadrat|cuadrante|transect|evento|event|r[eé]plica|replic)/i,
   species: /(species|especie|\bbin\b|otu|asv|taxon|taxa|tax[oó]n|morfo|haplot|g[eé]nero|genus)/i,
 }

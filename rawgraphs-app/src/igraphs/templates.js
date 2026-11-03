@@ -85,6 +85,22 @@ function survey() {
   return rows
 }
 
+// elements (BINs) found at four sites; some are shared, most belong to one or two sites
+function sharedBins() {
+  const rand = rng(31)
+  const sites = ['Sitio A', 'Sitio B', 'Sitio C', 'Sitio D']
+  const rows = []
+  for (let b = 1; b <= 150; b++) {
+    const bin = `BIN-${String(b).padStart(3, '0')}`
+    // a species is found in a site with a probability that falls for the rarer BINs
+    const p = 0.15 + 0.5 * Math.pow(1 - b / 150, 2)
+    sites.forEach((site, k) => {
+      if (rand() < p * (0.7 + 0.1 * k)) rows.push([site, bin])
+    })
+  }
+  return rows
+}
+
 function morphometrics() {
   const rand = rng(11)
   const rows = []
@@ -240,6 +256,11 @@ const TEMPLATES = {
     cols: [['tratamiento', 'treatment'], ['replica', 'replicate'], ['altura_cm', 'height_cm']],
     rows: treatments(),
     map: { value: [2], group: [0], color: [0] },
+  },
+  'igraphs.venn': {
+    cols: [['sitio', 'site'], ['bin', 'bin']],
+    rows: sharedBins(),
+    map: { set: [0], element: [1], color: [0] },
   },
   'igraphs.rarefaction': {
     cols: [['sitio', 'site'], ['trampa', 'trap'], ['bin', 'bin']],

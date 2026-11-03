@@ -6,7 +6,7 @@ import S from './ui.module.scss'
 import I from '../components/Inspector/Inspector.module.scss'
 import { useT } from '../igraphs/i18n'
 import { defaultVisualOptions } from '../igraphs/render'
-import { CONTENT_KEYS, DEFAULT_STYLE } from '../igraphs/globalStyle'
+import { CONTENT_KEYS, DEFAULT_STYLE, styleDefault } from '../igraphs/globalStyle'
 import {
   changedCategories,
   optionsByCategory,
@@ -86,7 +86,7 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
   const resetCategory = (c) => {
     // the texts the user typed are content, not style: a reset keeps them
     const keys = (STYLE_KEYS[c] || []).filter((k) => !KEEP_ON_RESET.includes(k))
-    if (keys.length) setStyle((prev) => ({ ...prev, ...Object.fromEntries(keys.map((k) => [k, DEFAULT_STYLE[k]])) }))
+    if (keys.length) setStyle((prev) => ({ ...prev, ...Object.fromEntries(keys.map((k) => [k, styleDefault(k, chart && chart.metadata.id)])) }))
     const ids = (byCategory[c] || []).filter((id) => config[id].type !== 'colorScale')
     if (ids.length) setVisualOptions((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, defaults[id]])) }))
     setResetCount((n) => n + 1) // remount option editors so they show the defaults
@@ -94,7 +94,11 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
   const resetAll = () => {
     // a lot changes at once: ask first (Ctrl+Z brings it back)
     if (!window.confirm(t('insp.resetAllConfirm'))) return
-    setStyle((prev) => ({ ...DEFAULT_STYLE, ...Object.fromEntries(KEEP_ON_RESET.map((k) => [k, prev[k]])) }))
+    setStyle((prev) => ({
+      ...DEFAULT_STYLE,
+      fillOpacity: styleDefault('fillOpacity', chart && chart.metadata.id),
+      ...Object.fromEntries(KEEP_ON_RESET.map((k) => [k, prev[k]])),
+    }))
     setVisualOptions(defaultVisualOptions(chart, mapping))
     setResetCount((n) => n + 1)
   }

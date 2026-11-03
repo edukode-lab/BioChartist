@@ -103,6 +103,13 @@ export const OPTION_LABELS_ES = {
   'Bootstrap resamples': 'Remuestreos bootstrap',
   'Marker size': 'Tamaño del marcador',
   'Different marker shape per curve': 'Un marcador de forma distinta por curva',
+  'Outline width': 'Grosor del contorno',
+  'Numbers show': 'Los números muestran',
+  'Hide empty regions': 'Ocultar las regiones vacías',
+  'Numbers size': 'Tamaño de los números',
+  'Show the numbers': 'Mostrar los números',
+  'Show set names': 'Mostrar los nombres de los conjuntos',
+  'Show the total of each set': 'Mostrar el total de cada conjunto',
   'Show sample coverage': 'Mostrar la cobertura de muestreo',
   'Show method note': 'Mostrar la nota del método',
   'Line width': 'Grosor de línea',
@@ -187,6 +194,9 @@ export const OPTION_LABELS_ES = {
 }
 
 export const OPTION_VALUES_ES = {
+  Count: 'Cantidad',
+  'Percentage of all elements': 'Porcentaje del total de elementos',
+  'Count and percentage': 'Cantidad y porcentaje',
   'Standard deviation (SD)': 'Desviación estándar (DE)',
   'Standard error (SE)': 'Error estándar (EE)',
   '95% confidence interval': 'Intervalo de confianza del 95 % (IC 95 %)',

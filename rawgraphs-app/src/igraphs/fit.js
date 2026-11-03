@@ -15,6 +15,7 @@ const NEEDS_LONG = new Set([
   'rawgraphs.boxplot',
   'igraphs.meanerror',
   'igraphs.rarefaction',
+  'igraphs.venn',
   'rawgraphs.violinplot',
   'rawgraphs.beeswarm',
   'rawgraphs.linechart',

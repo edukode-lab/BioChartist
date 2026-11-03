@@ -77,6 +77,9 @@ export function translateNotes(node, lang) {
     }
     t.textContent = text
   })
+  node.querySelectorAll('text.ig-venn-message').forEach((t) => {
+    t.textContent = translate(lang, 'note.venn', { found: t.getAttribute('data-found') })
+  })
   node.querySelectorAll('text.ig-rare-note').forEach((t) => {
     const n = t.getAttribute('data-units')
     const reps = Number(t.getAttribute('data-reps'))

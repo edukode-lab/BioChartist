@@ -381,7 +381,12 @@ function recolor(svg, s, pal, colorInfo) {
     }
     if (prop !== 'fill') return
     if (fills && fills.has(key)) el.style.fill = fills.get(key)
-    if (opacity < 100) el.style.fillOpacity = String(opacity / 100)
+    // 100 % is the chart's own look: a shape the chart already draws see-through (a confidence band)
+    // gets the slider on top of its own opacity instead of losing it
+    if (opacity < 100) {
+      const own = parseFloat(el.getAttribute('fill-opacity'))
+      el.style.fillOpacity = String(((Number.isNaN(own) ? 1 : own) * opacity) / 100)
+    }
     if (stroke) {
       el.style.stroke = s.shapeStrokeMatch ? shade(target.get(key) || key) : s.shapeStrokeColor || '#ffffff'
       el.style.strokeWidth = String(stroke)
@@ -570,7 +575,13 @@ export function fadeColor(hex, mode = 'light') {
  * @returns {{palette: object|null}} what happened to the palette, if one was chosen
  */
 // charts whose shapes get a thin outline unless the style says otherwise
-const CHART_STROKE = { 'rawgraphs.bubblechart': 0.5 }
+const CHART_STROKE = { 'rawgraphs.bubblechart': 0.5, 'igraphs.venn': 1.5 }
+// charts whose shapes overlap start with a see-through fill, so the overlaps show
+const CHART_OPACITY = { 'igraphs.venn': 40 }
+
+/** The default of a style key for a chart: the global one unless the chart starts differently. */
+export const styleDefault = (key, chartId) =>
+  key === 'fillOpacity' && CHART_OPACITY[chartId] ? CHART_OPACITY[chartId] : DEFAULT_STYLE[key]
 
 /** The outline width (px) a chart is drawn with: the style's own, else the chart's default. */
 export const strokeFor = (style, chartId) => {

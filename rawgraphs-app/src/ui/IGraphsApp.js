@@ -7,7 +7,7 @@ import { LangContext, defaultLang, saveLang, translate } from '../igraphs/i18n'
 import { profileColumns } from '../igraphs/columnProfile'
 import { autoMapChart, buildDimensionMapping, retypeMapping } from '../igraphs/autoMap'
 import { defaultVisualOptions } from '../igraphs/render'
-import { DEFAULT_STYLE } from '../igraphs/globalStyle'
+import { DEFAULT_STYLE, styleDefault } from '../igraphs/globalStyle'
 import { getExcelSession, setExcelSession, subscribeExcelSession } from '../igraphs/excelSession'
 import { chartInfo } from '../igraphs/chartGuide'
 import { diagnoseFit } from '../igraphs/fit'
@@ -338,6 +338,17 @@ export default function IGraphsApp() {
     duplicateRows: (idx) => commit(duplicateRows(userData, idx), currentTypes()),
     editCategories: (col) => setDialog({ kind: 'category', col }),
   }
+
+  // a chart whose shapes overlap starts with its own fill opacity: follow it while the user has not
+  // moved the slider, so the control always shows what the figure is drawn with
+  const baseOpacity = useRef(DEFAULT_STYLE.fillOpacity)
+  const chartId = chart && chart.metadata.id
+  useEffect(() => {
+    const next = styleDefault('fillOpacity', chartId)
+    const was = baseOpacity.current
+    baseOpacity.current = next
+    if (next !== was) setStyle((prev) => (Number(prev.fillOpacity) === was ? { ...prev, fillOpacity: next } : prev))
+  }, [chartId])
 
   // ------------------------------------------------------------ chart
   const pickChart = useCallback((nextChart, nextMapping) => {

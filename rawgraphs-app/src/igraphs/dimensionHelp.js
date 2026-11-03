@@ -15,7 +15,7 @@ const NAMES = {
     lines: 'Líneas', rank: 'Posición', dimensions: 'Medidas', axes: 'Ejes', arcs: 'Arcos',
     connectedBy: 'Unir puntos por', startDate: 'Fecha de inicio', endDate: 'Fecha de fin',
     date: 'Fecha', sample: 'Unidades de muestreo', species: 'Especies / taxones',
-    count: 'Abundancia (opcional)',
+    count: 'Abundancia (opcional)', set: 'Conjuntos', element: 'Elementos',
   },
   en: {},
 }
@@ -51,6 +51,8 @@ const HELP = {
     date: 'El día de cada valor.',
     sample: 'Cada valor distinto es una unidad de muestreo (trampa, parcela, evento…). Se cuenta cuántas hay.',
     species: 'La especie, BIN u OTU encontrada en cada registro. Una fila por especie en cada unidad de muestreo.',
+    set: 'Cada valor distinto es un conjunto (un sitio, un grupo…). Se aceptan de 2 a 4.',
+    element: 'Lo que se compara entre conjuntos (especie, BIN, gen…). Una fila por elemento en cada conjunto.',
     count: 'Si la tabla trae abundancias, las filas con 0 se ignoran. Sin esta columna, cada fila cuenta como presencia.',
   },
   en: {
@@ -83,6 +85,8 @@ const HELP = {
     date: 'The day of each value.',
     sample: 'Each distinct value is one sampling unit (trap, plot, event…). They are counted.',
     species: 'The species, BIN or OTU found in each record. One row per species in each sampling unit.',
+    set: 'Each distinct value is one set (a site, a group…). 2 to 4 are accepted.',
+    element: 'What is compared across sets (species, BIN, gene…). One row per element in each set.',
     count: 'If the table has abundances, rows with 0 are ignored. Without this column every row counts as a presence.',
   },
 }
