@@ -46,6 +46,7 @@ import FormatDialog from './FormatDialog'
 import CategoryDialog from './CategoryDialog'
 import ExportDialog from './ExportDialog'
 import { askFile } from './saveFile'
+import { fillTurnedOnRanges } from '../igraphs/axisRange'
 
 // Test charts shipped with RAWGraphs are not useful to end users.
 const charts = baseCharts.filter((c) => c && c.metadata && !/test|empty/i.test(c.metadata.id || ''))
@@ -215,10 +216,16 @@ export default function IGraphsApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const setMappingU = useCallback((v) => { recordLook(); setMapping(v) }, [recordLook])
+  const drawnSvg = useRef(null) // the figure on screen, to read its axes
   const setVisualOptionsU = useCallback(
     (v, meta) => {
       if (!(meta && meta.auto)) recordLook()
-      setVisualOptions(v)
+      // a range turned on by hand starts from the one the figure has now
+      const drawn = drawnSvg.current
+      setVisualOptions((prev) => {
+        const next = typeof v === 'function' ? v(prev) : v
+        return next && typeof next === 'object' ? fillTurnedOnRanges(prev, next, drawn) : next
+      })
     },
     [recordLook]
   )
@@ -495,6 +502,7 @@ export default function IGraphsApp() {
   }
 
   const svg = rendered && rendered.rawViz && rendered.rawViz._node && rendered.rawViz._node.firstChild
+  drawnSvg.current = svg
   const info = chart ? chartInfo(chart, lang) : null
   const sheetInfo = excelInfo
 

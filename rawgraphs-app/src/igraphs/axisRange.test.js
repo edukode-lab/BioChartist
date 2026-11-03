@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { barchart, histogram, linechart } from '@rawgraphs/rawgraphs-charts'
 import { renderChart } from './render'
+import { currentRange, fillTurnedOnRanges } from './axisRange'
 
 const rows = [
   { g: 'a', v: 10 },
@@ -39,5 +40,19 @@ describe('axis range typed by hand', () => {
 
   it('the line chart is exported', () => {
     expect(linechart).toBeTruthy()
+  })
+
+  it('proposes the range the figure has now when the range is turned on', () => {
+    const mapping = { bars: { value: ['g'], mappedType: 'string' }, size: { value: ['v'], mappedType: 'number' } }
+    const node = document.createElement('div')
+    renderChart(node, { chart: barchart, data: { dataset: rows, dataTypes: types }, mapping, visualOptions: {} })
+    const svg = node.querySelector('svg')
+    const [lo, hi] = currentRange(svg, 'value')
+    expect(lo).toBe(0)
+    expect(hi).toBeGreaterThanOrEqual(50)
+    const next = fillTurnedOnRanges({ valueManual: false }, { valueManual: true, valueMin: 0, valueMax: 100 }, svg)
+    expect(next.valueMax).toBe(hi)
+    // already on: the numbers typed are left alone
+    expect(fillTurnedOnRanges({ valueManual: true }, { valueManual: true, valueMin: 3, valueMax: 9 }, svg).valueMax).toBe(9)
   })
 })
