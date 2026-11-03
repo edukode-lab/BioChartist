@@ -4,7 +4,8 @@ import { useLang, useT } from '../igraphs/i18n'
 import { renderChart } from '../igraphs/render'
 import { missingDimensions } from '../igraphs/autoMap'
 import { dimensionName } from '../igraphs/dimensionHelp'
-import { applyOffsets, resetLabel, startDrag } from '../igraphs/labelDrag'
+import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../igraphs/labelDrag'
+import { hideKeys, rectsOf, startGroupDrag, startMarquee } from '../igraphs/selection'
 import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../igraphs/figurePick'
 
 // The chart is drawn at its real size and scaled down with a CSS transform to
@@ -13,6 +14,13 @@ const PAPER_PAD = 12
 const STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6]
 const nextStep = (scale, dir) =>
   dir > 0 ? STEPS.find((z) => z > scale * 1.01) || STEPS[STEPS.length - 1] : [...STEPS].reverse().find((z) => z < scale / 1.01) || STEPS[0]
+
+// one cell of the alignment grid: dotted grey lines on its top and left edges
+const gridTile = (size) => {
+  const line = 'stroke="#9aa3af" stroke-opacity="0.7" stroke-width="1" stroke-dasharray="1.5 3"'
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><line x1="0.5" y1="0" x2="0.5" y2="${size}" ${line}/><line x1="0" y1="0.5" x2="${size}" y2="0.5" ${line}/></svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}
 
 export const EDITOR_ICON = (
   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
@@ -26,9 +34,11 @@ export const EDITOR_ICON = (
  * @param {function} onPick  called with a panel category when a part of the figure is clicked
  * @param {function} onMoveLabels  called with the new style.labelOffsets after a text is dragged; enables dragging
  * @param {boolean} fitUp  Fit may enlarge a small figure to fill the pane (the full-window editor)
+ * @param {number} grid  step of the alignment grid in figure units (0 = none); screen only, never exported
+ * @param {boolean} snap  a selection moved with the pointer sticks to the grid
  * @param {string} vision  colour-vision preview (figurePick CVD_MODES); screen only, never exported
  */
-export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, onMoveLabels, fitUp = false, vision = 'none' }) {
+export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, onMoveLabels, fitUp = false, vision = 'none', grid = 0, snap = false }) {
   const t = useT()
   const lang = useLang()
   const ref = useRef(null)
@@ -39,6 +49,13 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const [zoom, setZoom] = useState('fit') // 'fit' or a fixed scale
   const [palette, setPalette] = useState(null)
   const missing = missingDimensions(chart, mapping)
+  const paper = useRef(null)
+  const [selected, setSelected] = useState([])
+  const [marquee, setMarquee] = useState(null) // screen rectangle while dragging
+  const [marks, setMarks] = useState([]) // boxes around the selected parts, relative to the paper
+  const [panning, setPanning] = useState(false)
+  const [sheet, setSheet] = useState(null) // where the figure sits inside the paper (for the grid)
+  const [whole, setWhole] = useState(null) // the box around the whole selection (it carries the handle)
 
   useEffect(() => {
     if (missing.length) {
@@ -102,6 +119,132 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
 
   scaleNow.current = scale
   const offsets = style && style.labelOffsets
+  const svgNow = () => ref.current && ref.current.querySelector('svg')
+
+  // boxes around the selected parts, measured again after every drawing
+  useEffect(() => {
+    const svg = svgNow()
+    const p = paper.current
+    if (!svg || !p) return setSheet(null)
+    const a = svg.getBoundingClientRect()
+    const o = p.getBoundingClientRect()
+    setSheet({ left: a.left - o.left, top: a.top - o.top, width: a.width, height: a.height })
+  }, [svgSize, scale, box]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const measureMarks = () => {
+    const svg = svgNow()
+    const p = paper.current
+    if (!svg || !p || !selected.length) {
+      setMarks([])
+      setWhole(null)
+      return
+    }
+    const o = p.getBoundingClientRect()
+    const boxes = rectsOf(svg, selected).map((r) => ({ key: r.key, left: r.left - o.left, top: r.top - o.top, width: r.width, height: r.height }))
+    if (!boxes.length) {
+      setMarks([])
+      setWhole(null)
+      return
+    }
+    const l = Math.min(...boxes.map((b) => b.left))
+    const tp = Math.min(...boxes.map((b) => b.top))
+    const r = Math.max(...boxes.map((b) => b.left + b.width))
+    const bt = Math.max(...boxes.map((b) => b.top + b.height))
+    setWhole({ left: l - 4, top: tp - 4, width: r - l + 8, height: bt - tp + 8 })
+    // too many to tell apart: only the box around the whole selection
+    setMarks(boxes.length > 30 ? [] : boxes)
+  }
+  useEffect(measureMarks, [selected, svgSize, scale]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the offsets after the last key press, before the state (and the redraw that follows) catches up
+  const live = useRef(null)
+  useEffect(() => {
+    live.current = null
+  }, [style && style.labelOffsets])
+
+  // Delete hides the selected parts, Escape drops the selection
+  useEffect(() => {
+    if (!selected.length || !onMoveLabels) return undefined
+    const onKey = (e) => {
+      const el = e.target
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      const step = e.shiftKey ? 10 : 1
+      const arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
+      if (e.key === 'Escape') setSelected([])
+      else if (arrows[e.key]) {
+        // the arrow keys move the selection a pixel at a time (Shift: ten)
+        e.preventDefault()
+        const [mx, my] = arrows[e.key]
+        const next = { ...(live.current || (style && style.labelOffsets)) }
+        const nodes = itemKeys(svgNow())
+        const byKey = new Map(Array.from(nodes, ([node, k]) => [k, node]))
+        selected.forEach((k) => {
+          const c = { dx: 0, dy: 0, rot: 0, ...(next[k] || {}) }
+          next[k] = { ...c, dx: c.dx + mx, dy: c.dy + my }
+          // show it now; the chart is drawn again a moment later with the saved offsets
+          if (byKey.get(k)) setOffset(byKey.get(k), next[k].dx, next[k].dy, next[k].rot)
+        })
+        live.current = next
+        measureMarks()
+        onMoveLabels(next)
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault()
+        onMoveLabels(hideKeys(style && style.labelOffsets, selected))
+        setSelected([])
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selected, onMoveLabels, style])
+
+  // a zoomed figure larger than the pane is dragged by hand
+  const room = 2 * (PAPER_PAD + 20)
+  const overflowing = !!svgSize && !!box && (svgSize.w * scale + room > box.w + 1 || svgSize.h * scale + room + 30 > box.h + 1)
+
+  const startPan = (e) => {
+    const el = area.current
+    const x0 = e.clientX
+    const y0 = e.clientY
+    const left = el.scrollLeft
+    const top = el.scrollTop
+    setPanning(true)
+    const move = (ev) => {
+      el.scrollLeft = left - (ev.clientX - x0)
+      el.scrollTop = top - (ev.clientY - y0)
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setPanning(false)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
+  const onDown = (e) => {
+    const svg = svgNow()
+    if (!svg) return
+    const node = e.target.closest && e.target.closest('text, rect, circle, ellipse, path, line, polygon, polyline')
+    const key = node && svg.contains(node) ? itemKeys(svg).get(node) : null
+    // a part of the selection: the whole selection goes with it
+    if (key && selected.includes(key) && !e.altKey && startGroupDrag(e, svg, scale, offsets, selected, onMoveLabels, snap ? grid : 0)) return
+    if (!e.altKey && !e.shiftKey && selected.length && key) setSelected([])
+    if (startDrag(e, svg, scale, offsets, onMoveLabels)) return
+    // empty space (the background, the paper): a rectangle selects what it covers
+    if (overflowing && !key && !e.ctrlKey && e.button === 0) {
+      e.preventDefault()
+      startPan(e)
+      return
+    }
+    // (when the figure overflows, the rectangle needs Ctrl: a plain drag pans)
+    if (!key || e.shiftKey) {
+      const p = paper.current.getBoundingClientRect()
+      startMarquee(e, svg, selected, {
+        onBox: (r) => setMarquee(r && { left: r.left - p.left, top: r.top - p.top, width: r.right - r.left, height: r.bottom - r.top }),
+        onSelect: setSelected,
+      })
+    }
+  }
   const moved = !!offsets && Object.keys(offsets).length > 0
 
   return (
@@ -158,18 +301,18 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         </svg>
       )}
       <div
+        ref={paper}
         className={`${S.canvasPaper} ${S.canvasSheet} ${onPick ? S.pickable : ''} ${onMoveLabels ? S.draggable : ''}`}
         style={{
+          position: 'relative',
+          userSelect: onMoveLabels ? 'none' : undefined, // dragging selects parts of the figure, not the browser's text
+          cursor: panning ? 'grabbing' : overflowing ? 'grab' : 'default',
           display: hidden ? 'none' : 'block',
           width: svgSize ? svgSize.w * scale + 2 * PAPER_PAD : undefined,
           height: svgSize ? svgSize.h * scale + 2 * PAPER_PAD : undefined,
           filter: vision === 'grayscale' ? 'grayscale(1)' : CVD_MATRICES[vision] ? `url(#ig-cvd-${vision})` : undefined,
         }}
-        onPointerDown={
-          onMoveLabels
-            ? (e) => startDrag(e, ref.current && ref.current.querySelector('svg'), scale, offsets, onMoveLabels)
-            : undefined
-        }
+        onPointerDown={onMoveLabels ? onDown : undefined}
         onDoubleClick={(e) => {
           // on a text the double-click belongs to dragging; elsewhere it toggles Fit / 100%
           if (e.target.closest && e.target.closest('text')) {
@@ -196,6 +339,48 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
             transformOrigin: '0 0',
           }}
         />
+        {grid > 0 && sheet && (
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: sheet.left,
+              top: sheet.top,
+              width: sheet.width,
+              height: sheet.height,
+              pointerEvents: 'none',
+              // a soft grey dotted line along the top and left edge of each cell
+              backgroundImage: gridTile(grid * scale),
+              backgroundSize: `${grid * scale}px ${grid * scale}px`,
+            }}
+          />
+        )}
+        {whole && (
+          <>
+            <div
+              style={{ position: 'absolute', left: whole.left, top: whole.top, width: whole.width, height: whole.height, border: '1px solid rgba(37,99,235,0.5)', pointerEvents: 'none' }}
+            />
+            <div
+              title={t('canvas.handle')}
+              onPointerDown={(e) => {
+                e.stopPropagation()
+                startGroupDrag(e, svgNow(), scale, offsets, selected, onMoveLabels, snap ? grid : 0)
+              }}
+              style={{ position: 'absolute', left: whole.left + whole.width - 1, top: whole.top + whole.height - 1, width: 12, height: 12, background: '#2563eb', border: '2px solid #fff', borderRadius: 3, cursor: 'move', boxSizing: 'border-box' }}
+            />
+          </>
+        )}
+        {marks.map((m) => (
+          <div
+            key={m.key}
+            style={{ position: 'absolute', left: m.left, top: m.top, width: m.width, height: m.height, outline: '1.5px dashed #2563eb', outlineOffset: 1, pointerEvents: 'none' }}
+          />
+        ))}
+        {marquee && (
+          <div
+            style={{ position: 'absolute', left: marquee.left, top: marquee.top, width: marquee.width, height: marquee.height, border: '1px solid #2563eb', background: 'rgba(37,99,235,0.1)', pointerEvents: 'none' }}
+          />
+        )}
       </div>
     </div>
   )

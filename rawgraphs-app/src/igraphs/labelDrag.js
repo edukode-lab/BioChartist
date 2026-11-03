@@ -22,6 +22,22 @@ export function textKeys(svg) {
   return keys
 }
 
+const SHAPES = 'rect, circle, ellipse, path, line, polygon, polyline'
+const SKIP = 'defs, clipPath, #background, .ig-legend-back'
+
+/** @returns {Map<Element, string>} key of every text and shape of the figure (shapes: ~tag:n) */
+export function itemKeys(svg) {
+  const keys = new Map(textKeys(svg))
+  const seen = {}
+  svg.querySelectorAll(SHAPES).forEach((n) => {
+    if (n.closest(SKIP)) return
+    const tag = n.tagName.toLowerCase()
+    seen[tag] = (seen[tag] || 0) + 1
+    keys.set(n, `~${tag}:${seen[tag]}`)
+  })
+  return keys
+}
+
 // the middle of a text where the chart drew it, in the space its parent draws in; null when the
 // browser cannot measure it
 function middleOf(node, base) {
@@ -55,9 +71,11 @@ export function setOffset(node, dx, dy, rot = 0) {
 /** Puts the saved offsets on a freshly drawn figure. */
 export function applyOffsets(svg, offsets) {
   if (!svg || !offsets) return
-  textKeys(svg).forEach((key, node) => {
+  itemKeys(svg).forEach((key, node) => {
     const o = offsets[key]
-    if (o && (o.dx || o.dy || o.rot)) setOffset(node, o.dx, o.dy, o.rot)
+    if (!o) return
+    if (o.dx || o.dy || o.rot) setOffset(node, o.dx, o.dy, o.rot)
+    if (o.hide) node.setAttribute('display', 'none')
   })
 }
 

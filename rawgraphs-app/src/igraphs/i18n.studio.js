@@ -223,7 +223,8 @@ export const es = {
   'canvas.zoomIn': 'Acercar',
   'canvas.zoomOut': 'Alejar',
   'canvas.resetLabels': 'Restablecer etiquetas',
-  'canvas.dragHint': 'Arrastra un texto para moverlo · Alt + arrastrar: girarlo (Mayús: de 15° en 15°) · Alt + doble clic: restablecerlo · doble clic: ajustar / 100 % · Ctrl + rueda: zoom',
+  'canvas.handle': 'Arrastra para mover la selección',
+  'canvas.dragHint': 'Arrastra en un espacio vacío para seleccionar con un rectángulo (Mayús: añadir; con zoom, Ctrl + arrastrar, porque arrastrar desplaza la figura) y arrastra la selección o su asa para moverla, o usa las flechas (Mayús: de 10 en 10) · Supr: ocultar lo seleccionado · Arrastra un texto para moverlo · Alt + arrastrar: girarlo (Mayús: de 15° en 15°) · Alt + doble clic: restablecerlo · doble clic: ajustar / 100 % · Ctrl + rueda: zoom',
   'chart.tryAnyway': 'Usar de todos modos',
 }
 
@@ -450,6 +451,7 @@ export const en = {
   'canvas.zoomIn': 'Zoom in',
   'canvas.zoomOut': 'Zoom out',
   'canvas.resetLabels': 'Reset labels',
-  'canvas.dragHint': 'Drag a text to move it · Alt + drag: turn it (Shift: in 15° steps) · Alt + double-click: reset it · double-click: fit / 100% · Ctrl + wheel: zoom',
+  'canvas.handle': 'Drag to move the selection',
+  'canvas.dragHint': 'Drag on empty space to select with a rectangle (Shift: add; when zoomed in, Ctrl + drag, because a plain drag pans the figure) and drag the selection or its handle to move it, or use the arrow keys (Shift: by 10) · Delete: hide the selection · Drag a text to move it · Alt + drag: turn it (Shift: in 15° steps) · Alt + double-click: reset it · double-click: fit / 100% · Ctrl + wheel: zoom',
   'chart.tryAnyway': 'Use anyway',
 }
