@@ -77,7 +77,7 @@ export default function FigureEditor({ chartName, canvas, inspector, onClose, on
       </header>
       {vision !== 'none' && <p className={S.editorVisionNote}>{t('editor.visionNote', { mode: t('vision.' + vision) })}</p>}
       <div className={S.editorBody}>
-        <main className={S.editorStage}>{React.cloneElement(canvas, { vision, grid, snap })}</main>
+        <main className={S.editorStage}>{React.cloneElement(canvas, { vision, grid, snap, rotate: true })}</main>
         <aside className={S.editorSide}>{inspector}</aside>
       </div>
     </div>

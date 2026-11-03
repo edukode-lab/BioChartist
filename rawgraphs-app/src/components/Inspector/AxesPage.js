@@ -3,7 +3,7 @@
 // that has d3 axes or data shapes (see igraphs/axesStyle.js).
 import React from 'react'
 import S from './Inspector.module.scss'
-import { ColorField, Section, SegmentedField, SliderField, ToggleField } from './controls'
+import { ColorField, Section, SegmentedField, SelectField, SliderField, TextField, ToggleField } from './controls'
 import { useT } from '../../igraphs/i18n'
 import PatternList from './PatternList'
 import { strokeFor } from '../../igraphs/globalStyle'
@@ -28,8 +28,8 @@ export function AxesSection({ style, setStyle, hasAxes }) {
       {hasAxes !== false && (
         <>
           <Section title={t('axes.lines')}>
-            <SegmentedField label={t('axes.show')} value={style.axisLines} onChange={set('axisLines')} options={shown} />
-            <SegmentedField label={t('axes.values')} value={style.axisValues} onChange={set('axisValues')} options={valuesOptions} />
+            <SelectField label={t('axes.show')} value={style.axisLines} onChange={set('axisLines')} options={shown} />
+            <SelectField label={t('axes.values')} value={style.axisValues} onChange={set('axisValues')} options={valuesOptions} />
             <ToggleField label={t('axes.ticks')} value={style.axisTicks !== false} onChange={set('axisTicks')} />
             <SliderField
               label={t('axes.width')}
@@ -49,6 +49,9 @@ export function AxesSection({ style, setStyle, hasAxes }) {
               clearLabel={t('style.clear')}
             />
             <SliderField label={t('axes.fontScale')} value={style.axisFontScale} onChange={set('axisFontScale')} min={50} max={200} step={5} unit="%" />
+            <TextField label={t('axes.titleX')} value={style.axisTitleX || ''} placeholder={t('axes.titleAuto')} onChange={set('axisTitleX')} />
+            <TextField label={t('axes.titleY')} value={style.axisTitleY || ''} placeholder={t('axes.titleAuto')} onChange={set('axisTitleY')} />
+            <SliderField label={t('axes.titleScale')} value={style.axisTitleScale || 100} onChange={set('axisTitleScale')} min={50} max={250} step={5} unit="%" />
             <ColorField
               label={t('axes.textColor')}
               value={style.axisTextColor}
@@ -59,10 +62,11 @@ export function AxesSection({ style, setStyle, hasAxes }) {
             />
           </Section>
           <Section title={t('axes.gridTitle')}>
-            <SegmentedField label={t('axes.grid')} value={style.axisGrid} onChange={set('axisGrid')} options={grid} />
+            <SelectField label={t('axes.grid')} value={style.axisGrid} onChange={set('axisGrid')} options={grid} />
             {style.axisGrid !== 'none' && (
               <>
                 <SegmentedField label={t('axes.dash')} value={style.gridDash} onChange={set('gridDash')} options={dash} />
+                <SliderField label={t('axes.gridWidth')} value={Number(style.gridWidth) || 1} onChange={set('gridWidth')} min={0.5} max={4} step={0.5} unit=" px" />
                 <ColorField label={t('axes.gridColor')} value={style.gridColor} onChange={set('gridColor')} />
               </>
             )}
@@ -71,7 +75,7 @@ export function AxesSection({ style, setStyle, hasAxes }) {
       )}
       <Section title={t('axes.numbers')}>
         <SegmentedField label={t('axes.decimalMark')} value={style.decimalMark} onChange={set('decimalMark')} options={marks} />
-        <SegmentedField label={t('axes.decimals')} value={style.decimals} onChange={set('decimals')} options={decimals} />
+        <SelectField label={t('axes.decimals')} value={style.decimals} onChange={set('decimals')} options={decimals} />
         <p className={S.note}>{t('axes.numbersHelp')}</p>
       </Section>
     </>

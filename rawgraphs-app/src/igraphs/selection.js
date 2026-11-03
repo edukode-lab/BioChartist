@@ -140,3 +140,45 @@ export function hideKeys(offsets, keys) {
   })
   return out
 }
+
+/**
+ * Turns the selected parts by `delta` degrees around the middle of the selection (a single part
+ * turns around its own middle). Each part keeps its own move and angle, so it is saved like a move.
+ * @returns the new offsets
+ */
+export function rotateKeys(svg, scale, offsets, keys, delta) {
+  const nodes = new Map()
+  itemKeys(svg).forEach((key, node) => keys.includes(key) && node.getAttribute('display') !== 'none' && nodes.set(key, node))
+  if (!nodes.size || !delta) return offsets
+  const origin = svg.getBoundingClientRect()
+  const centers = new Map()
+  nodes.forEach((node, key) => {
+    const r = node.getBoundingClientRect()
+    centers.set(key, { x: (r.left + r.width / 2 - origin.left) / scale, y: (r.top + r.height / 2 - origin.top) / scale })
+  })
+  const all = Array.from(nodes.values()).map((n) => n.getBoundingClientRect())
+  const pivot = {
+    x: (Math.min(...all.map((b) => b.left)) / 2 + Math.max(...all.map((b) => b.right)) / 2 - origin.left) / scale,
+    y: (Math.min(...all.map((b) => b.top)) / 2 + Math.max(...all.map((b) => b.bottom)) / 2 - origin.top) / scale,
+  }
+  const rad = (delta * Math.PI) / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+  const out = { ...(offsets || {}) }
+  nodes.forEach((node, key) => {
+    const s = current(offsets, key)
+    const c = centers.get(key)
+    const moved = {
+      x: pivot.x + (c.x - pivot.x) * cos - (c.y - pivot.y) * sin,
+      y: pivot.y + (c.x - pivot.x) * sin + (c.y - pivot.y) * cos,
+    }
+    const round = (v) => Math.round(v * 10) / 10
+    let rot = (s.rot + delta) % 360
+    if (rot > 180) rot -= 360
+    if (rot <= -180) rot += 360
+    const next = { ...s, dx: round(s.dx + moved.x - c.x), dy: round(s.dy + moved.y - c.y), rot: round(rot) }
+    setOffset(node, next.dx, next.dy, next.rot)
+    out[key] = next
+  })
+  return out
+}

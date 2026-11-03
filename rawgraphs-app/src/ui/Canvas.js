@@ -5,7 +5,8 @@ import { renderChart } from '../igraphs/render'
 import { missingDimensions } from '../igraphs/autoMap'
 import { dimensionName } from '../igraphs/dimensionHelp'
 import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../igraphs/labelDrag'
-import { hideKeys, rectsOf, startGroupDrag, startMarquee } from '../igraphs/selection'
+import { hideKeys, rectsOf, rotateKeys, startGroupDrag, startMarquee } from '../igraphs/selection'
+import { findAxes } from '../igraphs/axesStyle'
 import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../igraphs/figurePick'
 
 // The chart is drawn at its real size and scaled down with a CSS transform to
@@ -33,12 +34,14 @@ export const EDITOR_ICON = (
  * @param {function} onOpenEditor  shows a button that opens the figure editor
  * @param {function} onPick  called with a panel category when a part of the figure is clicked
  * @param {function} onMoveLabels  called with the new style.labelOffsets after a text is dragged; enables dragging
+ * @param {function} onRenameText  called with {orig, axis, text} when a text is edited on the canvas (double-click)
  * @param {boolean} fitUp  Fit may enlarge a small figure to fill the pane (the full-window editor)
  * @param {number} grid  step of the alignment grid in figure units (0 = none); screen only, never exported
+ * @param {boolean} rotate  shows the turn controls for the selection (the figure editor)
  * @param {boolean} snap  a selection moved with the pointer sticks to the grid
  * @param {string} vision  colour-vision preview (figurePick CVD_MODES); screen only, never exported
  */
-export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, onMoveLabels, fitUp = false, vision = 'none', grid = 0, snap = false }) {
+export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, onMoveLabels, onRenameText, fitUp = false, vision = 'none', grid = 0, snap = false, rotate = false }) {
   const t = useT()
   const lang = useLang()
   const ref = useRef(null)
@@ -55,6 +58,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const [marquee, setMarquee] = useState(null) // screen rectangle while dragging
   const [marks, setMarks] = useState([]) // boxes around the selected parts, relative to the paper
   const [panning, setPanning] = useState(false)
+  const [editing, setEditing] = useState(null) // a text being written over the figure
   const [sheet, setSheet] = useState(null) // where the figure sits inside the paper (for the grid)
   const [whole, setWhole] = useState(null) // the box around the whole selection (it carries the handle)
 
@@ -223,6 +227,47 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     window.addEventListener('pointerup', up)
   }
 
+  // turns the selection (the angle is the one of its first part)
+  const angle = selected.length ? Math.round(((offsets && offsets[selected[0]]) || {}).rot || 0) : 0
+  const angleNow = () => Math.round(((live.current || offsets || {})[selected[0]] || {}).rot || 0)
+  const [draft, setDraft] = useState(null) // what is being typed in the angle box
+  useEffect(() => setDraft(null), [selected])
+  const turn = (delta) => {
+    const svg = svgNow()
+    if (!svg || !selected.length || !delta) return
+    const next = rotateKeys(svg, scale, live.current || offsets, selected, delta)
+    live.current = next
+    measureMarks()
+    onMoveLabels(next)
+  }
+
+  const startEdit = (node) => {
+    const svg = svgNow()
+    const p = paper.current
+    if (!svg || !p || !svg.contains(node)) return
+    // a number written on a tick is no name to edit
+    if (node.closest('.tick') && /^[-−+]?[\d.,%\s]+$/.test(node.textContent.trim())) return
+    const r = node.getBoundingClientRect()
+    const o = p.getBoundingClientRect()
+    const axis = findAxes(svg).find((a) => a.g === node.parentNode)
+    const size = (parseFloat(getComputedStyle(node).fontSize) || 12) * scale
+    setEditing({
+      left: r.left - o.left - 4,
+      top: r.top - o.top - 2,
+      width: Math.max(90, r.width + 24),
+      height: Math.max(r.height + 4, size * 1.5),
+      size,
+      orig: node.getAttribute('data-ig-orig') || node.textContent.trim(),
+      axis: axis && !node.closest('.tick') ? (axis.vertical ? 'y' : 'x') : null,
+      value: node.textContent.trim(),
+    })
+  }
+  const finishEdit = (save) => {
+    const ed = editing
+    setEditing(null)
+    if (save && ed && ed.value !== undefined) onRenameText({ orig: ed.orig, axis: ed.axis, text: ed.value })
+  }
+
   const onDown = (e) => {
     const svg = svgNow()
     if (!svg) return
@@ -267,10 +312,44 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     <div ref={area} className={`${S.canvasArea} ${S.canvasFit}`}>
       {svgSize && !hidden && (
         <div className={S.zoomBar}>
-          {onMoveLabels && moved && (
-            <button type="button" className={S.zoomBtn} onClick={() => onMoveLabels(null)}>
+          {onMoveLabels && (
+            // always in its place (hidden until something is moved), so the other buttons never shift under the pointer
+            <button
+              type="button"
+              className={S.zoomBtn}
+              style={{ marginRight: 'auto', visibility: moved ? 'visible' : 'hidden' }}
+              tabIndex={moved ? 0 : -1}
+              onClick={() => onMoveLabels(null)}
+            >
               {t('canvas.resetLabels')}
             </button>
+          )}
+          {rotate && onMoveLabels && (
+            <span className={S.turnBox}>
+              <button type="button" className={S.zoomBtn} disabled={!selected.length} title={t('canvas.turnLeft')} onClick={() => turn(-90)}>
+                ⟲
+              </button>
+              <button type="button" className={S.zoomBtn} disabled={!selected.length} title={t('canvas.turnRight')} onClick={() => turn(90)}>
+                ⟳
+              </button>
+              <input
+                type="number"
+                className={S.turnInput}
+                disabled={!selected.length}
+                value={draft !== null ? draft : selected.length ? angle : ''}
+                title={t('canvas.turnAngle')}
+                aria-label={t('canvas.turnAngle')}
+                onChange={(e) => {
+                  // the figure follows every keystroke
+                  setDraft(e.target.value)
+                  const v = parseFloat(e.target.value)
+                  if (Number.isFinite(v)) turn(v - angleNow())
+                }}
+                onBlur={() => setDraft(null)}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              />
+              <span>°</span>
+            </span>
           )}
           <button type="button" className={S.zoomBtn} title={t('canvas.zoomOut')} onClick={() => setZoom(nextStep(scale, -1))}>
             −
@@ -330,9 +409,11 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         }}
         onPointerDown={onMoveLabels ? onDown : undefined}
         onDoubleClick={(e) => {
-          // on a text the double-click belongs to dragging; elsewhere it toggles Fit / 100%
-          if (e.target.closest && e.target.closest('text')) {
-            if (onMoveLabels) resetLabel(e, ref.current && ref.current.querySelector('svg'), offsets, onMoveLabels)
+          // on a text: Alt resets its place, otherwise it is edited; elsewhere it toggles Fit / 100%
+          const textNode = e.target.closest && e.target.closest('text')
+          if (textNode) {
+            if (onMoveLabels && e.altKey) resetLabel(e, ref.current && ref.current.querySelector('svg'), offsets, onMoveLabels)
+            else if (onRenameText) startEdit(textNode)
             return
           }
           setZoom(fit && (fitUp ? scale !== 1 : scale < 1) ? 1 : 'fit')
@@ -396,6 +477,23 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
             style={{ position: 'absolute', left: m.left, top: m.top, width: m.width, height: m.height, outline: '1.5px dashed #2563eb', outlineOffset: 1, pointerEvents: 'none' }}
           />
         ))}
+        {editing && (
+          <input
+            autoFocus
+            value={editing.value}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+            onBlur={() => finishEdit(true)}
+            onKeyDown={(e) => {
+              e.stopPropagation()
+              if (e.key === 'Enter') finishEdit(true)
+              else if (e.key === 'Escape') finishEdit(false)
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            style={{ position: 'absolute', left: editing.left, top: editing.top, width: editing.width, height: editing.height, fontSize: editing.size, padding: '0 4px', border: '1.5px solid #2563eb', borderRadius: 3, outline: 'none', background: '#fff', color: '#111', boxSizing: 'border-box', userSelect: 'text' }}
+          />
+        )}
         {marquee && (
           <div
             style={{ position: 'absolute', left: marquee.left, top: marquee.top, width: marquee.width, height: marquee.height, border: '1px solid #2563eb', background: 'rgba(37,99,235,0.1)', pointerEvents: 'none' }}

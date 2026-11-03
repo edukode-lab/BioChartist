@@ -2,6 +2,8 @@
 // "tick" groups): line width and colour, gridlines, tick label size, and the
 // way numbers are written (decimal mark, decimals). Applied to the drawn SVG.
 
+import { setRichText } from './richText'
+
 const NS = 'http://www.w3.org/2000/svg'
 const num = (v) => parseFloat(v) || 0
 
@@ -93,7 +95,7 @@ function drawGrid(axes, s) {
     const layer = parent.ownerDocument.createElementNS(NS, 'g')
     layer.setAttribute('class', 'ig-grid')
     layer.setAttribute('stroke', s.gridColor || '#e3e6eb')
-    layer.setAttribute('stroke-width', '1')
+    layer.setAttribute('stroke-width', String(Number(s.gridWidth) || 1))
     if (DASH[s.gridDash]) layer.setAttribute('stroke-dasharray', DASH[s.gridDash])
     a.ticks.forEach((t) => {
       const [x, y] = translateOf(t)
@@ -126,6 +128,7 @@ export function applyAxesStyle(svg, s) {
   const width = Number(s.axisWidth) || 0
   const color = s.axisColor || ''
   const scale = Number(s.axisFontScale) || 100
+  const titleScale = Number(s.axisTitleScale) || 100
   const lineMode = s.axisLines || 'all'
   const ticksOn = s.axisTicks !== false
   axes.forEach((a) => {
@@ -162,6 +165,21 @@ export function applyAxesStyle(svg, s) {
       const text = t.querySelector('text')
       if (text && s.axisTextColor) text.style.fill = s.axisTextColor
     })
+    const own = a.vertical ? s.axisTitleY : s.axisTitleX
+    if (own && own.trim()) {
+      Array.from(a.g.children)
+        .filter((c) => c.nodeName === 'text')
+        .forEach((t) => setRichText(t, own.trim()))
+    }
+    if (titleScale !== 100) {
+      // the axis title: a text of the axis group that is no tick
+      Array.from(a.g.children)
+        .filter((c) => c.nodeName === 'text')
+        .forEach((t) => {
+          const size = parseFloat(t.style.fontSize) || parseFloat(getComputedStyle(t).fontSize) || 10
+          t.style.fontSize = `${(size * titleScale) / 100}px`
+        })
+    }
     if (scale !== 100) {
       a.ticks.forEach((t) => {
         const text = t.querySelector('text')

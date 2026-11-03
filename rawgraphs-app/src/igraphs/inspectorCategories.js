@@ -58,7 +58,7 @@ export const STYLE_KEYS = {
   colors: ['palette', 'paletteReverse', 'customColors', 'colorsByCategory', 'highlight', 'highlightRest', 'fillOpacity', 'background'],
   text: ['title', 'subtitle', 'caption', 'titleSize', 'titleAlign', 'textColor', 'fontFamily', 'fontScale', 'legendFontScale', 'labels', 'categoryOrder', 'panelLabel', 'panelLabelSize', 'showDataLabels'],
   size: ['padding', 'borderShow', 'borderColor', 'borderWidth'],
-  axes: ['axisLines', 'axisTicks', 'axisValues', 'axisWidth', 'axisColor', 'axisFontScale', 'axisTextColor', 'axisGrid', 'gridColor', 'gridDash', 'decimalMark', 'decimals'],
+  axes: ['axisLines', 'axisTicks', 'axisValues', 'axisWidth', 'axisColor', 'axisFontScale', 'axisTitleScale', 'axisTitleX', 'axisTitleY', 'axisTextColor', 'axisGrid', 'gridColor', 'gridWidth', 'gridDash', 'decimalMark', 'decimals'],
   marks: ['barRadius', 'barCorners', 'shapeStroke', 'shapeStrokeColor', 'shapeStrokeMatch', 'shapeStrokeDarken', 'patterns', 'patternsByCategory'],
   legend: ['legendPosition', 'legendTitle', 'legendOrder', 'legendSpacing'],
 }

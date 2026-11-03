@@ -221,6 +221,20 @@ export default function IGraphsApp() {
     [recordLook]
   )
   const setStyleU = useCallback((v) => { recordLook(); setStyle(v) }, [recordLook])
+  // a text edited on the canvas: an axis title is the axis' own, any other name goes to the figure's names
+  const renameText = useCallback(
+    ({ orig, axis, text }) => {
+      recordLook()
+      setStyle((prev) => {
+        if (axis) return { ...prev, [axis === 'y' ? 'axisTitleY' : 'axisTitleX']: text.trim() }
+        const next = { ...(prev.labels || {}) }
+        if (text.trim() && text.trim() !== orig) next[orig] = text.trim()
+        else delete next[orig]
+        return { ...prev, labels: Object.keys(next).length ? next : null }
+      })
+    },
+    [recordLook]
+  )
   const moveLabels = useCallback(
     (labelOffsets) => {
       recordLook()
@@ -501,6 +515,7 @@ export default function IGraphsApp() {
         onOpenEditor={() => setEditorOpen(true)}
         onPick={onPick}
         onMoveLabels={moveLabels}
+        onRenameText={renameText}
       />
     )
 
@@ -742,6 +757,7 @@ export default function IGraphsApp() {
                 fitUp
                 onPick={onPick}
                 onMoveLabels={moveLabels}
+        onRenameText={renameText}
               />
             }
           />

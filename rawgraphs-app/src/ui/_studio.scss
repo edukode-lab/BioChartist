@@ -1261,3 +1261,19 @@ td.gridActive {
   border: 1px solid var(--ig-border);
   border-radius: var(--ig-radius-sm);
 }
+
+.turnBox {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 6px;
+  font-size: var(--ig-fs-sm);
+  color: var(--ig-text-2);
+}
+.turnInput {
+  width: 58px;
+  padding: 2px 4px;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: var(--ig-radius-sm);
+  font-size: var(--ig-fs-sm);
+}

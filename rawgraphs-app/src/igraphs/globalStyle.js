@@ -103,12 +103,16 @@ export const DEFAULT_STYLE = {
   axisWidth: 0, // px; 0 = as the chart draws it
   axisColor: '',
   axisFontScale: 100, // % size of tick labels
+  axisTitleScale: 100, // % size of the axis titles
+  axisTitleX: '', // own title of the horizontal axis ('' = the chart's)
+  axisTitleY: '', // own title of the vertical axis
   axisGrid: 'none', // none | y (horizontal lines) | x (vertical lines) | both
   axisLines: 'all', // which axis lines are drawn: all | x (horizontal ones) | y (vertical ones) | none
   axisTicks: true, // the small marks at each value
   axisValues: 'all', // whose values (the numbers or names) are written: all | x (horizontal axis only) | y (vertical axis only) | none
   axisTextColor: '', // colour of the values on the axes; '' = the text colour
   gridColor: '#e3e6eb',
+  gridWidth: 1, // px
   gridDash: 'solid', // solid | dashed | dotted
   decimalMark: 'point', // point | comma
   decimals: 'auto', // auto | 0 | 1 | 2 | 3
@@ -628,7 +632,10 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
     // names shown in the figure only: the data and the colours keep the original
     if (!t.childElementCount) {
       const key = t.textContent.trim()
-      if (labels[key]) setRichText(t, labels[key])
+      if (labels[key]) {
+        t.setAttribute('data-ig-orig', key)
+        setRichText(t, labels[key])
+      }
       else if (numbers) {
         const formatted = formatNumberText(key, s.decimalMark, s.decimals, { pad: !!t.closest('.tick') })
         if (formatted !== null) t.textContent = formatted
@@ -639,7 +646,7 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   if (s.showDataLabels === false) svg.querySelectorAll('[id="labels"], .ig-label').forEach((n) => n.setAttribute('display', 'none'))
   applyAxesStyle(svg, s)
   // bigger text or another font can make names overlap that did not before
-  if (s.fontScale !== 100 || s.legendFontScale !== 100 || s.axisFontScale !== 100 || s.fontFamily) hideOverlappingTexts(svg)
+  if (s.fontScale !== 100 || s.legendFontScale !== 100 || s.axisFontScale !== 100 || s.axisTitleScale !== 100 || s.fontFamily) hideOverlappingTexts(svg)
   roundMarks(svg, Number(s.barRadius) || 0, s.barCorners)
   if (!s.textColor) {
     const bg = svg.querySelector('#background')
