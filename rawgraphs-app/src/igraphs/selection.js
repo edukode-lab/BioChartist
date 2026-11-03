@@ -3,7 +3,7 @@
 // parts of that kind; moves and hidden parts are saved under that key in style.labelOffsets, next
 // to the moved texts (see labelDrag.js).
 
-import { itemKeys, setOffset } from './labelDrag'
+import { applyLook, itemKeys, setOffset } from './labelDrag'
 
 const current = (offsets, key) => ({ dx: 0, dy: 0, rot: 0, ...((offsets && offsets[key]) || {}) })
 
@@ -178,6 +178,115 @@ export function rotateKeys(svg, scale, offsets, keys, delta) {
     if (rot <= -180) rot += 360
     const next = { ...s, dx: round(s.dx + moved.x - c.x), dy: round(s.dy + moved.y - c.y), rot: round(rot) }
     setOffset(node, next.dx, next.dy, next.rot)
+    out[key] = next
+  })
+  return out
+}
+
+const ALIGN_MODES = ['left', 'centerX', 'right', 'top', 'middle', 'bottom', 'distributeX', 'distributeY']
+export { ALIGN_MODES }
+
+/**
+ * Lines up the selected parts by their edges or middles, or spreads them with equal gaps.
+ * @param {string} mode one of ALIGN_MODES
+ * @returns the new offsets
+ */
+export function alignKeys(svg, scale, offsets, keys, mode) {
+  const nodes = new Map()
+  itemKeys(svg).forEach((key, node) => keys.includes(key) && node.getAttribute('display') !== 'none' && nodes.set(key, node))
+  if (nodes.size < 2) return offsets
+  const origin = svg.getBoundingClientRect()
+  const boxes = new Map()
+  nodes.forEach((node, key) => {
+    const r = node.getBoundingClientRect()
+    const left = (r.left - origin.left) / scale
+    const top = (r.top - origin.top) / scale
+    boxes.set(key, { left, top, right: left + r.width / scale, bottom: top + r.height / scale })
+  })
+  const all = Array.from(boxes.values())
+  const minL = Math.min(...all.map((b) => b.left))
+  const maxR = Math.max(...all.map((b) => b.right))
+  const minT = Math.min(...all.map((b) => b.top))
+  const maxB = Math.max(...all.map((b) => b.bottom))
+  const move = new Map() // key -> [dx, dy]
+  if (mode === 'distributeX' || mode === 'distributeY') {
+    if (nodes.size < 3) return offsets
+    const x = mode === 'distributeX'
+    const start = (b) => (x ? b.left : b.top)
+    const size = (b) => (x ? b.right - b.left : b.bottom - b.top)
+    const order = Array.from(boxes.entries()).sort((a, b) => start(a[1]) + size(a[1]) / 2 - (start(b[1]) + size(b[1]) / 2))
+    const first = start(order[0][1])
+    const last = start(order[order.length - 1][1]) + size(order[order.length - 1][1])
+    const gap = (last - first - order.reduce((s, [, b]) => s + size(b), 0)) / (order.length - 1)
+    let at = first
+    order.forEach(([key, b]) => {
+      const d = at - start(b)
+      move.set(key, x ? [d, 0] : [0, d])
+      at += size(b) + gap
+    })
+  } else {
+    boxes.forEach((b, key) => {
+      let dx = 0
+      let dy = 0
+      if (mode === 'left') dx = minL - b.left
+      else if (mode === 'right') dx = maxR - b.right
+      else if (mode === 'centerX') dx = (minL + maxR) / 2 - (b.left + b.right) / 2
+      else if (mode === 'top') dy = minT - b.top
+      else if (mode === 'bottom') dy = maxB - b.bottom
+      else if (mode === 'middle') dy = (minT + maxB) / 2 - (b.top + b.bottom) / 2
+      move.set(key, [dx, dy])
+    })
+  }
+  const round = (v) => Math.round(v * 10) / 10
+  const out = { ...(offsets || {}) }
+  move.forEach(([dx, dy], key) => {
+    const s = current(offsets, key)
+    const next = { ...s, dx: round(s.dx + dx), dy: round(s.dy + dy) }
+    setOffset(nodes.get(key), next.dx, next.dy, next.rot)
+    out[key] = next
+  })
+  return out
+}
+
+const hex = (css) => {
+  const m = /rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(css || '')
+  return m ? '#' + [m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('') : null
+}
+
+/** The colours, outline and opacity a part has now (the first of the selection), as the pickers show them. */
+export function looksOf(svg, key) {
+  let node = null
+  itemKeys(svg).forEach((k, n) => k === key && (node = n))
+  if (!node) return null
+  const cs = getComputedStyle(node)
+  const op = parseFloat(cs.opacity)
+  return {
+    fill: hex(cs.fill) || '#888888',
+    stroke: hex(cs.stroke) || '#ffffff',
+    strokeWidth: parseFloat(cs.strokeWidth) || 0,
+    opacity: Number.isFinite(op) ? Math.round(op * 100) : 100,
+  }
+}
+
+const LOOK_FIELDS = ['fill', 'stroke', 'strokeWidth', 'opacity']
+
+/**
+ * Gives the selected parts their own colour, outline or opacity. A field set to null goes back to what the chart drew.
+ * @param {object} patch  any of fill, stroke, strokeWidth, opacity
+ * @returns the new offsets
+ */
+export function styleKeys(svg, offsets, keys, patch) {
+  const nodes = new Map()
+  itemKeys(svg).forEach((key, node) => keys.includes(key) && nodes.set(key, node))
+  const out = { ...(offsets || {}) }
+  nodes.forEach((node, key) => {
+    const next = { ...current(offsets, key) }
+    Object.entries(patch).forEach(([field, v]) => {
+      if (!LOOK_FIELDS.includes(field)) return
+      if (v === null) delete next[field]
+      else next[field] = v
+    })
+    applyLook(node, next)
     out[key] = next
   })
   return out

@@ -5,7 +5,7 @@ import { renderChart } from '../igraphs/render'
 import { missingDimensions } from '../igraphs/autoMap'
 import { dimensionName } from '../igraphs/dimensionHelp'
 import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../igraphs/labelDrag'
-import { hideKeys, rectsOf, rotateKeys, startGroupDrag, startMarquee } from '../igraphs/selection'
+import { ALIGN_MODES, alignKeys, hideKeys, looksOf, rectsOf, rotateKeys, styleKeys, startGroupDrag, startMarquee } from '../igraphs/selection'
 import { findAxes } from '../igraphs/axesStyle'
 import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../igraphs/figurePick'
 
@@ -23,6 +23,72 @@ const gridTile = (size) => {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
+// small drawings of the buttons: lines on half pixels, so they stay sharp at 16 px
+const ICONS = {
+  left: 'M2.5 1.5v13 M4.5 3.5h9v3h-9z M4.5 9.5h5v3h-5z',
+  centerX: 'M8.5 1.5v13 M2.5 3.5h12v3h-12z M4.5 9.5h8v3h-8z',
+  right: 'M13.5 1.5v13 M2.5 3.5h9v3h-9z M6.5 9.5h5v3h-5z',
+  top: 'M1.5 2.5h13 M3.5 4.5h3v9h-3z M9.5 4.5h3v5h-3z',
+  middle: 'M1.5 8.5h13 M3.5 2.5h3v12h-3z M9.5 4.5h3v8h-3z',
+  bottom: 'M1.5 13.5h13 M3.5 2.5h3v9h-3z M9.5 6.5h3v5h-3z',
+  distributeX: 'M2.5 1.5v13 M13.5 1.5v13 M6.5 3.5h4v9h-4z',
+  distributeY: 'M1.5 2.5h13 M1.5 13.5h13 M3.5 6.5h9v4h-9z',
+  align: 'M2.5 1.5v13 M4.5 3.5h9v3h-9z M4.5 9.5h5v3h-5z',
+  group: 'M1.5 1.5h13v13h-13z M4.5 4.5h3v3h-3z M8.5 8.5h3v3h-3z',
+  ungroup: 'M2.5 2.5h5v5h-5z M8.5 8.5h5v5h-5z',
+}
+const Icon = ({ name }) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges" aria-hidden="true">
+    <path d={ICONS[name]} />
+  </svg>
+)
+
+// a button that opens a small list of actions under it
+function MenuButton({ icon, label, disabled, open, onOpen, children }) {
+  return (
+    <span style={{ position: 'relative', display: 'inline-block' }}>
+      <button
+        type="button"
+        className={S.zoomBtn}
+        disabled={disabled}
+        title={label}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={onOpen}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+      >
+        <Icon name={icon} />
+        <span aria-hidden="true" style={{ fontSize: 9 }}>▾</span>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{ position: 'absolute', top: '100%', right: 0, zIndex: 20, marginTop: 4, minWidth: 220, padding: 4, background: '#fff', border: '1px solid #cfd5dd', borderRadius: 6, boxShadow: '0 6px 20px rgba(0,0,0,0.15)' }}
+        >
+          {children}
+        </div>
+      )}
+    </span>
+  )
+}
+const MenuItem = ({ icon, label, disabled, onClick }) => (
+  <button
+    type="button"
+    role="menuitem"
+    disabled={disabled}
+    onClick={onClick}
+    style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '5px 8px', border: 0, background: 'transparent', textAlign: 'left', fontSize: 12, color: disabled ? '#9aa3af' : '#1f2937', cursor: disabled ? 'default' : 'pointer', borderRadius: 4 }}
+    onMouseEnter={(e) => !disabled && (e.currentTarget.style.background = '#eef2f7')}
+    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+  >
+    <Icon name={icon} />
+    {label}
+  </button>
+)
+
 export const EDITOR_ICON = (
   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
     <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
@@ -35,13 +101,14 @@ export const EDITOR_ICON = (
  * @param {function} onPick  called with a panel category when a part of the figure is clicked
  * @param {function} onMoveLabels  called with the new style.labelOffsets after a text is dragged; enables dragging
  * @param {function} onRenameText  called with {orig, axis, text} when a text is edited on the canvas (double-click)
+ * @param {function} onGroups  called with the new style.groups (lists of part keys that move together)
  * @param {boolean} fitUp  Fit may enlarge a small figure to fill the pane (the full-window editor)
  * @param {number} grid  step of the alignment grid in figure units (0 = none); screen only, never exported
  * @param {boolean} rotate  shows the turn controls for the selection (the figure editor)
  * @param {boolean} snap  a selection moved with the pointer sticks to the grid
  * @param {string} vision  colour-vision preview (figurePick CVD_MODES); screen only, never exported
  */
-export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, onMoveLabels, onRenameText, fitUp = false, vision = 'none', grid = 0, snap = false, rotate = false }) {
+export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, onMoveLabels, onRenameText, onGroups, fitUp = false, vision = 'none', grid = 0, snap = false, rotate = false }) {
   const t = useT()
   const lang = useLang()
   const ref = useRef(null)
@@ -58,6 +125,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const [marquee, setMarquee] = useState(null) // screen rectangle while dragging
   const [marks, setMarks] = useState([]) // boxes around the selected parts, relative to the paper
   const [panning, setPanning] = useState(false)
+  const [menu, setMenu] = useState(null) // which toolbar menu is open: 'align' | 'group'
   const [editing, setEditing] = useState(null) // a text being written over the figure
   const [sheet, setSheet] = useState(null) // where the figure sits inside the paper (for the grid)
   const [whole, setWhole] = useState(null) // the box around the whole selection (it carries the handle)
@@ -268,6 +336,59 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     if (save && ed && ed.value !== undefined) onRenameText({ orig: ed.orig, axis: ed.axis, text: ed.value })
   }
 
+  const restyle = (patch) => {
+    const svg = svgNow()
+    if (!svg || !selected.length) return
+    const next = styleKeys(svg, live.current || offsets, selected, patch)
+    live.current = next
+    onMoveLabels(next)
+  }
+  const look = selected.length && rotate ? looksOf(svgNow(), selected[0]) : null
+
+  // the groups: lists of part keys that are selected and moved as one
+  const groups = (style && style.groups) || []
+  const expand = (keys) => {
+    const out = new Set(keys)
+    groups.forEach((g) => g.some((k) => out.has(k)) && g.forEach((k) => out.add(k)))
+    return Array.from(out)
+  }
+  const inGroup = selected.some((k) => groups.some((g) => g.includes(k)))
+  const oneGroup = groups.some((g) => g.length === selected.length && selected.every((k) => g.includes(k)))
+  const group = () => {
+    if (selected.length < 2 || !onGroups) return
+    // a part belongs to one group: it leaves the others, and a group left with one part is dissolved
+    const rest = groups.map((g) => g.filter((k) => !selected.includes(k))).filter((g) => g.length > 1)
+    onGroups([...rest, selected.slice()])
+    setMenu(null)
+  }
+  const ungroup = () => {
+    if (!onGroups) return
+    const rest = groups.filter((g) => !g.some((k) => selected.includes(k)))
+    onGroups(rest.length ? rest : null)
+    setMenu(null)
+  }
+  useEffect(() => {
+    if (!menu) return undefined
+    const close = () => setMenu(null)
+    const onKey = (e) => e.key === 'Escape' && setMenu(null)
+    window.addEventListener('pointerdown', close)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menu])
+
+  const align = (mode) => {
+    const svg = svgNow()
+    if (!svg || selected.length < 2) return
+    setMenu(null)
+    const next = alignKeys(svg, scale, live.current || offsets, selected, mode)
+    live.current = next
+    measureMarks()
+    onMoveLabels(next)
+  }
+
   const onDown = (e) => {
     const svg = svgNow()
     if (!svg) return
@@ -277,7 +398,8 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       // Shift + click adds the part to the selection or takes it out
       if (e.shiftKey) {
         skipPick.current = true
-        setSelected((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]))
+        const whole = expand([key])
+        setSelected((cur) => (cur.includes(key) ? cur.filter((k) => !whole.includes(k)) : Array.from(new Set([...cur, ...whole]))))
         return
       }
       // Alt + drag turns a text
@@ -286,7 +408,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         return
       }
       // a click selects the part; dragging moves it, or the whole selection when it belongs to it
-      const keys = selected.includes(key) ? selected : [key]
+      const keys = selected.includes(key) ? selected : expand([key])
       if (keys !== selected) setSelected(keys)
       startGroupDrag(e, svg, scale, offsets, keys, onMoveLabels, snap ? grid : 0)
       return
@@ -302,7 +424,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       const p = paper.current.getBoundingClientRect()
       startMarquee(e, svg, selected, {
         onBox: (r) => setMarquee(r && { left: r.left - p.left, top: r.top - p.top, width: r.right - r.left, height: r.bottom - r.top }),
-        onSelect: setSelected,
+        onSelect: (keys) => setSelected(expand(keys)),
       })
     }
   }
@@ -349,6 +471,73 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                 onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
               />
               <span>°</span>
+            </span>
+          )}
+          {rotate && onMoveLabels && (
+            <span className={S.turnBox}>
+              <MenuButton icon="align" label={t('canvas.align')} disabled={selected.length < 2} open={menu === 'align'} onOpen={() => setMenu(menu === 'align' ? null : 'align')}>
+                {ALIGN_MODES.map((m) => (
+                  <MenuItem key={m} icon={m} label={t('canvas.align.' + m)} disabled={selected.length < (m.startsWith('distribute') ? 3 : 2)} onClick={() => align(m)} />
+                ))}
+              </MenuButton>
+              {onGroups && (
+                <MenuButton icon="group" label={t('canvas.group')} disabled={selected.length < 2 && !inGroup} open={menu === 'group'} onOpen={() => setMenu(menu === 'group' ? null : 'group')}>
+                  <MenuItem icon="group" label={t('canvas.group.make')} disabled={selected.length < 2 || oneGroup} onClick={group} />
+                  <MenuItem icon="ungroup" label={t('canvas.group.break')} disabled={!inGroup} onClick={ungroup} />
+                </MenuButton>
+              )}
+            </span>
+          )}
+          {rotate && onMoveLabels && (
+            <span className={S.turnBox}>
+              <label title={t('canvas.look.fill')}>
+                {t('canvas.look.fillShort')}
+                <input type="color" disabled={!look} value={look ? look.fill : '#888888'} onChange={(e) => restyle({ fill: e.target.value })} />
+              </label>
+              <label title={t('canvas.look.stroke')}>
+                {t('canvas.look.strokeShort')}
+                <input type="color" disabled={!look} value={look ? look.stroke : '#ffffff'} onChange={(e) => restyle({ stroke: e.target.value, strokeWidth: look && look.strokeWidth ? look.strokeWidth : 1 })} />
+              </label>
+              <input
+                type="number"
+                className={S.turnInput}
+                min={0}
+                max={20}
+                step={0.5}
+                disabled={!look}
+                value={look ? look.strokeWidth : ''}
+                title={t('canvas.look.width')}
+                aria-label={t('canvas.look.width')}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value)
+                  if (Number.isFinite(v)) restyle({ strokeWidth: v, ...(look && !look.strokeWidth ? { stroke: look.stroke } : {}) })
+                }}
+              />
+              <input
+                type="number"
+                className={S.turnInput}
+                min={0}
+                max={100}
+                step={5}
+                disabled={!look}
+                value={look ? look.opacity : ''}
+                title={t('canvas.look.opacity')}
+                aria-label={t('canvas.look.opacity')}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value)
+                  if (Number.isFinite(v)) restyle({ opacity: Math.max(0, Math.min(100, v)) })
+                }}
+              />
+              <span>%</span>
+              <button
+                type="button"
+                className={S.zoomBtn}
+                disabled={!look}
+                title={t('canvas.look.reset')}
+                onClick={() => restyle({ fill: null, stroke: null, strokeWidth: null, opacity: null })}
+              >
+                ⌫
+              </button>
             </span>
           )}
           <button type="button" className={S.zoomBtn} title={t('canvas.zoomOut')} onClick={() => setZoom(nextStep(scale, -1))}>

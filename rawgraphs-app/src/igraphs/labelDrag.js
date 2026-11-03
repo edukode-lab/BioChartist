@@ -29,8 +29,15 @@ const SKIP = 'defs, clipPath, #background, .ig-legend-back'
 export function itemKeys(svg) {
   const keys = new Map(textKeys(svg))
   const seen = {}
+  const whole = { w: parseFloat(svg.getAttribute('width')) || 0, h: parseFloat(svg.getAttribute('height')) || 0 }
   svg.querySelectorAll(SHAPES).forEach((n) => {
     if (n.closest(SKIP)) return
+    // a rectangle that covers the whole figure is its page, not a part (it comes and goes with the style)
+    if (n.tagName === 'rect' && whole.w && whole.h) {
+      const w = parseFloat(n.getAttribute('width'))
+      const h = parseFloat(n.getAttribute('height'))
+      if (w >= whole.w * 0.95 && h >= whole.h * 0.95) return
+    }
     const tag = n.tagName.toLowerCase()
     seen[tag] = (seen[tag] || 0) + 1
     keys.set(n, `~${tag}:${seen[tag]}`)
@@ -68,6 +75,15 @@ export function setOffset(node, dx, dy, rot = 0) {
   node.setAttribute('transform', `translate(${dx},${dy})${turn}${base ? ' ' + base : ''}`)
 }
 
+/** The own look of a part (colour, outline, opacity), written on it; a field that is unset is left as the chart drew it. */
+export function applyLook(node, o) {
+  const set = (prop, v) => (node.style[prop] = v === undefined || v === null || v === '' ? '' : String(v))
+  set('fill', o.fill)
+  set('stroke', o.stroke)
+  set('strokeWidth', o.strokeWidth)
+  set('opacity', o.opacity === undefined || o.opacity === null ? '' : o.opacity / 100)
+}
+
 /** Puts the saved offsets on a freshly drawn figure. */
 export function applyOffsets(svg, offsets) {
   if (!svg || !offsets) return
@@ -75,6 +91,7 @@ export function applyOffsets(svg, offsets) {
     const o = offsets[key]
     if (!o) return
     if (o.dx || o.dy || o.rot) setOffset(node, o.dx, o.dy, o.rot)
+    applyLook(node, o)
     if (o.hide) node.setAttribute('display', 'none')
   })
 }
@@ -133,12 +150,12 @@ export function startDrag(e, svg, scale, offsets, onDone) {
     window.addEventListener('click', eat, { capture: true, once: true })
     setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 0)
     if (turning) {
-      onDone({ ...(offsets || {}), [key]: { dx: start.dx, dy: start.dy, rot: rotation(ev) } })
+      onDone({ ...(offsets || {}), [key]: { ...start, rot: rotation(ev) } })
       return
     }
     const dx = Math.round((start.dx + (ev.clientX - x0) / scale) * 10) / 10
     const dy = Math.round((start.dy + (ev.clientY - y0) / scale) * 10) / 10
-    onDone({ ...(offsets || {}), [key]: { dx, dy, rot: start.rot } })
+    onDone({ ...(offsets || {}), [key]: { ...start, dx, dy, rot: start.rot } })
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)

@@ -244,6 +244,13 @@ export default function IGraphsApp() {
     },
     [recordLook]
   )
+  const setGroups = useCallback(
+    (groups) => {
+      recordLook()
+      setStyle((prev) => ({ ...prev, groups }))
+    },
+    [recordLook]
+  )
   const moveLabels = useCallback(
     (labelOffsets) => {
       recordLook()
@@ -559,6 +566,7 @@ export default function IGraphsApp() {
         onPick={onPick}
         onMoveLabels={moveLabels}
         onRenameText={renameText}
+        onGroups={setGroups}
       />
     )
 
@@ -801,6 +809,7 @@ export default function IGraphsApp() {
                 onPick={onPick}
                 onMoveLabels={moveLabels}
         onRenameText={renameText}
+        onGroups={setGroups}
               />
             }
           />

@@ -1213,6 +1213,7 @@ td.gridActive {
 }
 .zoomBar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   align-self: stretch;
@@ -1276,4 +1277,20 @@ td.gridActive {
   border: 1px solid var(--ig-border-strong);
   border-radius: var(--ig-radius-sm);
   font-size: var(--ig-fs-sm);
+}
+
+.turnBox label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+
+  input[type='color'] {
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--ig-border-strong);
+    border-radius: var(--ig-radius-sm);
+    background: transparent;
+  }
 }
