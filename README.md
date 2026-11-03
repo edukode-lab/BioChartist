@@ -1,8 +1,8 @@
-# iGraphs
+# SciGraphs
 
 Browser-based tool for cleaning laboratory spreadsheet data and generating scientific charts.
 
-iGraphs processes tabular data as it is commonly recorded in laboratory spreadsheets, including Excel workbooks with title rows, merged cells, summary rows and decimal commas, and produces charts suitable for scientific reports. Data can be loaded from a file or pasted from Excel; the table is then normalized, a chart type is selected, and the result is exported as SVG, PNG or JPG. The application is built on [RAWGraphs](https://github.com/rawgraphs), and all processing is performed locally, without transmitting data to external servers.
+SciGraphs processes tabular data as it is commonly recorded in laboratory spreadsheets, including Excel workbooks with title rows, merged cells, summary rows and decimal commas, and produces charts suitable for scientific reports. Data can be loaded from a file or pasted from Excel; the table is then normalized, a chart type is selected, and the result is exported as SVG, PNG or JPG. The application is built on [RAWGraphs](https://github.com/rawgraphs), and all processing is performed locally, without transmitting data to external servers.
 
 ![iGraphs home screen](docs/screenshots/home.png)
 
@@ -28,11 +28,11 @@ iGraphs processes tabular data as it is commonly recorded in laboratory spreadsh
 
 ## Getting started (Windows)
 
-Double-click **`iGraphs.bat`**. The launcher:
+Double-click **`SciGraphs.bat`**. The launcher:
 
 1. installs Node.js LTS with `winget` if it is missing (Windows may ask for administrator permission);
 2. installs the dependencies on first run, and again whenever a `package.json` or `package-lock.json` changes;
-3. opens iGraphs at <http://127.0.0.1:3000/>.
+3. opens SciGraphs at <http://127.0.0.1:3000/>.
 
 Keep the window open while you use the app; close it to stop iGraphs.
 
@@ -40,9 +40,9 @@ Keep the window open while you use the app; close it to stop iGraphs.
 
 | Folder | Contents |
 | --- | --- |
-| `rawgraphs-app/` | The application (React + Vite). The iGraphs interface lives in `src/ui` and `src/igraphs`. |
-| `rawgraphs-core/` | RAWGraphs core with iGraphs changes. The app runs on its build in `lib/`. |
-| `rawgraphs-charts/` | RAWGraphs charts with iGraphs changes. The app runs on its build in `lib/`. |
+| `rawgraphs-app/` | The application (React + Vite). The SciGraphs interface lives in `src/ui` and `src/scigraphs`. |
+| `rawgraphs-core/` | RAWGraphs core with SciGraphs changes. The app runs on its build in `lib/`. |
+| `rawgraphs-charts/` | RAWGraphs charts with SciGraphs changes. The app runs on its build in `lib/`. |
 | `samples/` | Synthetic sample data for testing. |
 | `docs/screenshots/` | Images used in this README. |
 
