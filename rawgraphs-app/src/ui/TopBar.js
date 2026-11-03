@@ -171,7 +171,7 @@ export default function TopBar({
           ))}
         </div>
         {onSave && (
-          <button type="button" className={`${S.btn} ${S.hideNarrow}`} onClick={onSave}>
+          <button type="button" className={`${S.btn} ${S.saveBtn} ${S.hideNarrow}`} onClick={onSave}>
             {t('top.save')}
           </button>
         )}

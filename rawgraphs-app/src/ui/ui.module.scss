@@ -197,6 +197,18 @@
   }
 }
 
+.saveBtn {
+  background: #0f9d8a;
+  border-color: #0f9d8a;
+  color: #fff;
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    background: #0c8272;
+    border-color: #0c8272;
+  }
+}
+
 .big {
   padding: 10px 20px;
   font-size: var(--ig-fs-md);

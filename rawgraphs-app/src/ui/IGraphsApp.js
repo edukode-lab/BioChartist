@@ -44,7 +44,8 @@ import { TableInWindow, useTableWindow } from './TableWindow'
 import TemplateDialog from './TemplateDialog'
 import FormatDialog from './FormatDialog'
 import CategoryDialog from './CategoryDialog'
-import ExportDialog, { downloadText } from './ExportDialog'
+import ExportDialog from './ExportDialog'
+import { askFile } from './saveFile'
 
 // Test charts shipped with RAWGraphs are not useful to end users.
 const charts = baseCharts.filter((c) => c && c.metadata && !/test|empty/i.test(c.metadata.id || ''))
@@ -164,6 +165,7 @@ export default function IGraphsApp() {
     () => ({
       ...loader,
       setUserInput: (...args) => {
+        isExample.current = false
         clearHistory()
         loader.setUserInput(...args)
       },
@@ -387,6 +389,7 @@ export default function IGraphsApp() {
   // an example dataset opens the chart it was made for, variables chosen
   const loadExampleDataset = (sample, text) => {
     const sampleChart = charts.find((c) => c.metadata.id === sample.chartId)
+    isExample.current = true
     pendingTemplate.current = sampleChart ? { chart: sampleChart, map: sample.map, aggs: sample.aggs } : null
     setExcelSession({ fileName: sampleName(sample, lang), sheets: [], info: null })
     setPicked(null)
@@ -413,7 +416,36 @@ export default function IGraphsApp() {
     clearHistory()
   }, [loader, closeTableWindow])
 
-  const saveProject = () => {
+  // ---- unsaved work: the browser asks before leaving a figure made from the person's own data
+  const workNow = useRef({})
+  workNow.current = { data, chart, mapping, visualOptions, style }
+  const saved = useRef(null) // the state at the last save or open
+  const isExample = useRef(false) // the data is one of the examples: nothing to lose
+  const settleUntil = useRef(0) // a project just opened adjusts itself for a moment: that is not a change
+  const markSaved = () => {
+    saved.current = { ...workNow.current }
+  }
+  useEffect(() => {
+    if (Date.now() < settleUntil.current) markSaved()
+  }, [data, chart, mapping, visualOptions, style]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const warn = (e) => {
+      const now = workNow.current
+      const before = saved.current
+      const changed = !before || ['data', 'chart', 'mapping', 'visualOptions', 'style'].some((k) => now[k] !== before[k])
+      if (!now.chart || isExample.current || !changed) return
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [])
+
+  const saveProject = async () => {
+    const name = ((style.title || '').trim().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60) || 'biochartist-project') + '.igraphs'
+    // ask where first: the dialog needs the click; cancelling leaves everything as it was
+    const target = await askFile({ name, ext: '.igraphs', mime: 'application/json', description: 'BioChartist' })
+    if (!target) return
     const project = serializeProject({
       ...loader,
       data,
@@ -423,7 +455,8 @@ export default function IGraphsApp() {
       customChart: undefined,
       styleOptions: style,
     })
-    downloadText(JSON.stringify(project), 'igraphs-project.igraphs')
+    await target.write(new Blob([JSON.stringify(project)], { type: 'application/json' }))
+    markSaved()
   }
 
   const openProject = (text, fileName) => {
@@ -439,6 +472,8 @@ export default function IGraphsApp() {
     // the project replaces whatever file was open before
     setExcelSession({ fileName: fileName || t('data.project'), sheets: [], info: null })
     pendingTemplate.current = null
+    isExample.current = false
+    settleUntil.current = Date.now() + 3000
     loader.hydrateFromSavedProject(project)
     setChart(project.currentChart)
     setMapping(project.mapping)

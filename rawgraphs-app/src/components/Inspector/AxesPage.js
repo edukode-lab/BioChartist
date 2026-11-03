@@ -65,7 +65,7 @@ export function AxesSection({ style, setStyle, hasAxes }) {
             <SelectField label={t('axes.grid')} value={style.axisGrid} onChange={set('axisGrid')} options={grid} />
             {style.axisGrid !== 'none' && (
               <>
-                <SegmentedField label={t('axes.dash')} value={style.gridDash} onChange={set('gridDash')} options={dash} />
+                <SelectField label={t('axes.dash')} value={style.gridDash} onChange={set('gridDash')} options={dash} />
                 <SliderField label={t('axes.gridWidth')} value={Number(style.gridWidth) || 1} onChange={set('gridWidth')} min={0.5} max={4} step={0.5} unit=" px" />
                 <ColorField label={t('axes.gridColor')} value={style.gridColor} onChange={set('gridColor')} />
               </>
