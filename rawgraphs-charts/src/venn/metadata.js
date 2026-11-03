@@ -1,7 +1,7 @@
 import icon from './venn.svg'
 import thumbnail from './venn_thumb.svg'
 
-// SciGraphs: how many elements each set has and how many are shared (2 to 4 sets)
+// BioChartist: how many elements each set has and how many are shared (2 to 4 sets)
 export const metadata = {
   name: 'Venn diagram',
   id: 'igraphs.venn',

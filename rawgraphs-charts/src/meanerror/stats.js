@@ -1,4 +1,4 @@
-// SciGraphs: summary statistics for the mean ± error chart. No dependencies,
+// BioChartist: summary statistics for the mean ± error chart. No dependencies,
 // so the app can test them directly.
 
 // two-sided 95 % critical values of Student's t for 1..30 degrees of freedom

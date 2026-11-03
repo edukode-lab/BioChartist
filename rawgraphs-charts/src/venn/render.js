@@ -3,7 +3,7 @@ import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import { ellipsePath, layoutFor, regionAnchors } from './layouts'
 
-// SciGraphs: Venn diagram of 2 to 4 sets, with the number of elements in each region
+// BioChartist: Venn diagram of 2 to 4 sets, with the number of elements in each region
 
 export function render(
   svgNode,

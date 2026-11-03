@@ -1,4 +1,4 @@
-// SciGraphs: shapes of the Venn diagram for 2, 3 and 4 sets, in a box from -1 to 1.
+// BioChartist: shapes of the Venn diagram for 2, 3 and 4 sets, in a box from -1 to 1.
 // Each shape is an ellipse {cx, cy, a, b, rot} (rot in radians); circles have a = b.
 // The 4-set layout is the classic one with four tilted ellipses: all 15 regions exist.
 

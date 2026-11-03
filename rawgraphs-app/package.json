@@ -1,6 +1,6 @@
 {
   "name": "igraphs",
-  "homepage": "https://github.com/etovarluque/SciGraphs",
+  "homepage": "https://github.com/etovarluque/BioChartist",
   "version": "1.0.0",
   "private": true,
   "dependencies": {

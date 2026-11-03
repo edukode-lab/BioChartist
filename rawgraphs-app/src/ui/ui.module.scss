@@ -1,4 +1,4 @@
-// Shared styles for the SciGraphs interface. Only reads tokens from igraphs/tokens.css.
+// Shared styles for the BioChartist interface. Only reads tokens from igraphs/tokens.css.
 
 .app {
   min-height: 100vh;
@@ -53,10 +53,29 @@
 }
 
 .logo {
-  width: 22px;
-  height: 22px;
+  width: 22.4px;
+  height: 28px;
   flex: none;
-  color: var(--ig-accent);
+}
+
+// the name in the logo's three tones: Bio (green), Chart (navy), ist (light)
+.wordmark {
+  display: inline-flex;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.wordBio {
+  color: #35b58a;
+}
+
+.wordChart {
+  color: #1b3a5c;
+}
+
+.wordIst {
+  color: #5b6b7c;
+  font-weight: 400;
 }
 
 .steps {

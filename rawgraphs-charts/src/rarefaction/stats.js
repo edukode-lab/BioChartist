@@ -1,4 +1,4 @@
-// SciGraphs: sample-based (incidence) rarefaction and Chao2 extrapolation. No dependencies.
+// BioChartist: sample-based (incidence) rarefaction and Chao2 extrapolation. No dependencies.
 // units: one array of species ids (0..nSpecies-1) per sampling unit.
 
 function lcg(seed) {

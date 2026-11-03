@@ -1,7 +1,7 @@
 import icon from './radialbarchart.svg'
 import thumbnail from './radialbarchart_thumb.svg'
 
-// SciGraphs: bars drawn around a circle, as concentric rings or as spokes
+// BioChartist: bars drawn around a circle, as concentric rings or as spokes
 export const metadata = {
   name: 'Radial bar chart',
   id: 'igraphs.radialbarchart',

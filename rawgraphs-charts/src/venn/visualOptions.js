@@ -1,4 +1,4 @@
-// SciGraphs: options of the Venn diagram
+// BioChartist: options of the Venn diagram
 export const visualOptions = {
   marginTop: { type: 'number', label: 'Margin (top)', default: 40, group: 'artboard' },
   marginRight: { type: 'number', label: 'Margin (right)', default: 40, group: 'artboard' },

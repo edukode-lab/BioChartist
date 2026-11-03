@@ -34,7 +34,7 @@ export const visualOptions = {
     group: 'chart',
   },
 
-  // SciGraphs: the shape is a smooth density curve by default; without it, a histogram of bins
+  // BioChartist: the shape is a smooth density curve by default; without it, a histogram of bins
   smooth: {
     type: 'boolean',
     label: 'Smooth the shape',
@@ -206,7 +206,7 @@ export const visualOptions = {
     },
   },
 
-  // SciGraphs: Y axis range
+  // BioChartist: Y axis range
   yManual: {
     type: 'boolean',
     label: 'Set Y range manually',

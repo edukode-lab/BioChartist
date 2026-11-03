@@ -1,4 +1,4 @@
-// SciGraphs: options of the mean ± error chart
+// BioChartist: options of the mean ± error chart
 export const visualOptions = {
   marginTop: {
     type: 'number',
@@ -140,7 +140,7 @@ export const visualOptions = {
     },
   },
 
-  // SciGraphs: significance marks over the groups compared
+  // BioChartist: significance marks over the groups compared
   sigTest: {
     type: 'text',
     label: 'Significance',

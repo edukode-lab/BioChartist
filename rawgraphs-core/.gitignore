@@ -20,4 +20,4 @@ yarn-error.log*
 
 .vscode
 
-# SciGraphs: lib/ is committed, rawgraphs-app runs on this local build
+# BioChartist: lib/ is committed, rawgraphs-app runs on this local build

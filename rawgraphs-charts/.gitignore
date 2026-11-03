@@ -7,7 +7,7 @@
 /coverage
 
 # build outputs
-# SciGraphs: lib/ is committed, rawgraphs-app runs on this local build
+# BioChartist: lib/ is committed, rawgraphs-app runs on this local build
 
 # misc
 .DS_Store

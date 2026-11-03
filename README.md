@@ -1,10 +1,10 @@
-# SciGraphs
+# BioChartist
 
 **From lab spreadsheets to scientific charts — locally, in your browser.**
 
-SciGraphs turns the tables researchers actually have (Excel workbooks with title rows, merged cells, total rows and decimal commas) into publication-ready charts. Drop a file or paste cells from Excel, let SciGraphs tidy the table, pick a chart and export it as SVG, PNG or JPG. It is built on top of [RAWGraphs](https://github.com/rawgraphs), and your data never leaves your computer.
+BioChartist turns the tables researchers actually have (Excel workbooks with title rows, merged cells, total rows and decimal commas) into publication-ready charts. Drop a file or paste cells from Excel, let BioChartist tidy the table, pick a chart and export it as SVG, PNG or JPG. It is built on top of [RAWGraphs](https://github.com/rawgraphs), and your data never leaves your computer.
 
-![SciGraphs home screen](docs/screenshots/home.png)
+![BioChartist home screen](docs/screenshots/home.png)
 
 ## Features
 
@@ -28,21 +28,21 @@ SciGraphs turns the tables researchers actually have (Excel workbooks with title
 
 ## Getting started (Windows)
 
-Double-click **`SciGraphs.bat`**. The launcher:
+Double-click **`BioChartist.bat`**. The launcher:
 
 1. installs Node.js LTS with `winget` if it is missing (Windows may ask for administrator permission);
 2. installs the dependencies on first run, and again whenever a `package.json` or `package-lock.json` changes;
-3. opens SciGraphs at <http://127.0.0.1:3000/>.
+3. opens BioChartist at <http://127.0.0.1:3000/>.
 
-Keep the window open while you use the app; close it to stop SciGraphs.
+Keep the window open while you use the app; close it to stop BioChartist.
 
 ## Repository layout
 
 | Folder | Contents |
 | --- | --- |
-| `rawgraphs-app/` | The application (React + Vite). The SciGraphs interface lives in `src/ui` and `src/igraphs`. |
-| `rawgraphs-core/` | RAWGraphs core with SciGraphs changes. The app runs on its build in `lib/`. |
-| `rawgraphs-charts/` | RAWGraphs charts with SciGraphs changes. The app runs on its build in `lib/`. |
+| `rawgraphs-app/` | The application (React + Vite). The BioChartist interface lives in `src/ui` and `src/igraphs`. |
+| `rawgraphs-core/` | RAWGraphs core with BioChartist changes. The app runs on its build in `lib/`. |
+| `rawgraphs-charts/` | RAWGraphs charts with BioChartist changes. The app runs on its build in `lib/`. |
 | `samples/` | Synthetic sample data for testing. |
 | `docs/screenshots/` | Images used in this README. |
 

@@ -79,4 +79,4 @@ git switch main
 ```
 
 Tras cambiar de rama o de etiqueta, si cambió `package.json`, ejecutar `npm install`
-en `rawgraphs-app` (el lanzador `SciGraphs.bat` lo hace solo).
+en `rawgraphs-app` (el lanzador `BioChartist.bat` lo hace solo).

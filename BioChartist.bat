@@ -1,14 +1,14 @@
 @echo off
-rem Double-click launcher for SciGraphs: installs what is missing (Node.js and
+rem Double-click launcher for BioChartist: installs what is missing (Node.js and
 rem dependencies), starts the local server and opens the browser.
 setlocal
-title SciGraphs
+title BioChartist
 cd /d "%~dp0rawgraphs-app"
 
-rem If SciGraphs is already running, just open it
+rem If BioChartist is already running, just open it
 powershell -NoProfile -Command "try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:3000/ | Out-Null; exit 0 } catch { exit 1 }"
 if not errorlevel 1 (
-  echo SciGraphs ya estaba abierto.
+  echo BioChartist ya estaba abierto.
   start "" http://127.0.0.1:3000/
   timeout /t 3 >nul
   exit /b 0
@@ -60,7 +60,7 @@ rem ---------------------------------------------------------------- start
 rem Port 3000 taken by an old server listening only on IPv6: stop it
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr /r /c:":3000 .*LISTENING"') do taskkill /PID %%p /F >nul 2>nul
 
-echo Iniciando SciGraphs en http://127.0.0.1:3000/
+echo Iniciando BioChartist en http://127.0.0.1:3000/
 echo Deja esta ventana abierta mientras uses la aplicacion. Cierrala para detenerla.
 echo.
 node node_modules\vite\bin\vite.js --open http://127.0.0.1:3000/
@@ -108,7 +108,7 @@ exit /b 1
 :noWinget
 echo.
 echo No se pudo instalar Node.js automaticamente.
-echo Descargalo de https://nodejs.org (version LTS), instalalo y vuelve a abrir SciGraphs.
+echo Descargalo de https://nodejs.org (version LTS), instalalo y vuelve a abrir BioChartist.
 start "" https://nodejs.org/
 pause
 exit /b 1

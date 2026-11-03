@@ -1,4 +1,4 @@
-// SciGraphs: options of the rarefaction chart
+// BioChartist: options of the rarefaction chart
 export const visualOptions = {
   marginTop: { type: 'number', label: 'Margin (top)', default: 20, group: 'artboard' },
   marginRight: { type: 'number', label: 'Margin (right)', default: 40, group: 'artboard' },

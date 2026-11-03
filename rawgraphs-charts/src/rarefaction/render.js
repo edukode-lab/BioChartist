@@ -3,7 +3,7 @@ import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import { rarefaction } from './stats'
 
-// SciGraphs: species accumulation curves; solid = rarefaction, dashed = extrapolation
+// BioChartist: species accumulation curves; solid = rarefaction, dashed = extrapolation
 
 export function render(
   svgNode,

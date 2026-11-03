@@ -1,4 +1,4 @@
-// SciGraphs: significance tests for the mean ± error chart. The distribution
+// BioChartist: significance tests for the mean ± error chart. The distribution
 // functions follow the classic algorithms (Lanczos log-gamma, continued
 // fraction for the incomplete beta, Hart's normal CDF, the studentized range
 // of Copenhaver and Holland as in R's ptukey); the app checks them against

@@ -1,7 +1,7 @@
 import icon from './rarefaction.svg'
 import thumbnail from './rarefaction_thumb.svg'
 
-// SciGraphs: species accumulation (rarefaction and extrapolation) curves from records
+// BioChartist: species accumulation (rarefaction and extrapolation) curves from records
 export const metadata = {
   name: 'Rarefaction curves',
   id: 'igraphs.rarefaction',

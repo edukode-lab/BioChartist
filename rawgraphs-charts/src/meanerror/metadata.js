@@ -1,7 +1,7 @@
 import icon from './meanerror.svg'
 import thumbnail from './meanerror_thumb.svg'
 
-// SciGraphs: mean of each group with its error bar (SD, SE or 95 % CI)
+// BioChartist: mean of each group with its error bar (SD, SE or 95 % CI)
 export const metadata = {
   name: 'Mean and error bars',
   id: 'igraphs.meanerror',

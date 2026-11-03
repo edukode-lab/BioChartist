@@ -2504,7 +2504,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
   //add all the circles
   vizLayer.append('g').attr('id', 'circles').selectAll('circle').data(d => d[1]).join('circle').attr('id', d => Array.isArray(d.label) ? d.label.toString() : d.label).attr('cx', d => d.x).attr('cy', d => d.y).attr('r', d => resolvedSize(d)).style('fill', d => colorScale(d.color));
 
-  // SciGraphs: the median or the mean of each group, as a line across its lane
+  // BioChartist: the median or the mean of each group, as a line across its lane
   if (summaryLine && summaryLine !== 'none' && !isDate) {
     const stat = summaryLine === 'mean' ? d3__namespace.mean : d3__namespace.median;
     const half = laneScale.bandwidth() * 0.4;
@@ -2809,7 +2809,7 @@ Credits:
 Inspired by https://observablehq.com/@d3/box-plot
 */
 
-// SciGraphs: quartiles computed in floating point show as 31.849999999999998
+// BioChartist: quartiles computed in floating point show as 31.849999999999998
 const cleanNumber = v => typeof v === 'number' ? Number(v.toPrecision(12)) : v;
 function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
   let {
@@ -2872,7 +2872,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
   const yAxis = d3__namespace.axisLeft(yScale);
   if (yScale.base) yAxis.ticks(6, '~g');
 
-  // SciGraphs: marks outside a manual range are cut at the plot edges
+  // BioChartist: marks outside a manual range are cut at the plot edges
   const clipId = 'ig-box-clip-' + Math.random().toString(36).slice(2, 8);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -margin.left).attr('y', 0).attr('width', chartWidth + margin.left + margin.right).attr('height', chartHeight);
   const groupsDomain = [...new Set(data.map(d => d.group))];
@@ -2923,7 +2923,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
   boxplots.append('line').attr('x1', d => xScale(d[1].group) - barsWidth / 2).attr('y1', d => yScale(d[1].quartiles[1])).attr('x2', d => xScale(d[1].group) + barsWidth / 2).attr('y2', d => yScale(d[1].quartiles[1])).attr('class', 'ig-median').attr('stroke', background);
   boxplots.selectAll('circle').data(d => d[1].outliers).join('circle').attr('r', dotsDiameter / 2).attr('cx', d => xScale(d.group)).attr('cy', d => yScale(d.value)).attr('fill', background).attr('stroke', d => colorScale(d.color));
 
-  // SciGraphs: every measurement, spread sideways so equal values stay visible
+  // BioChartist: every measurement, spread sideways so equal values stay visible
   if (showPoints) {
     const spread = barsWidth * Math.max(0, Math.min(1, pointsJitter || 0));
     const random = d3__namespace.randomLcg(42);
@@ -2949,7 +2949,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
   }
 }
 
-// SciGraphs: the Y scale of the box plot, from the chart options
+// BioChartist: the Y scale of the box plot, from the chart options
 function boxplotYScale(data, {
   yOrigin,
   yLog,
@@ -3033,7 +3033,7 @@ const visualOptions$t = {
     default: false,
     group: 'chart'
   },
-  // SciGraphs: the individual measurements over each box
+  // BioChartist: the individual measurements over each box
   showPoints: {
     type: 'boolean',
     label: 'Show all points',
@@ -3052,7 +3052,7 @@ const visualOptions$t = {
       showPoints: false
     }
   },
-  // SciGraphs: Y axis range and scale
+  // BioChartist: Y axis range and scale
   pointsColored: {
     type: 'boolean',
     label: 'Points in the colour of their group',
@@ -11472,7 +11472,7 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom;
 
   //get vertical scale
-  // SciGraphs: a manual range keeps several figures on the same scale
+  // BioChartist: a manual range keeps several figures on the same scale
   const manual = yManual && Number.isFinite(yMin) && Number.isFinite(yMax) && yMin !== yMax;
   const yScale = d3__namespace.scaleLinear().domain(manual ? [Math.min(yMin, yMax), Math.max(yMin, yMax)] : d3__namespace.extent(data, d => d.value)).range([chartHeight, 0]);
   if (!manual) yScale.nice();
@@ -11539,7 +11539,7 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   let shapes = svg.append('g').attr('id', 'shapes').attr('clip-path', 'url(#ig-violin-clip)').selectAll('g').data(nestedData).join('g').attr('id', d => d[0]).attr('transform', d => 'translate(' + xScale(d[0]) + ' ,0)').style('fill', d => colorScale(d[1].color));
   shapes.append('path').datum(d => d[1].profile).style('stroke', 'none').attr('d', d3__namespace.area().x0(d => shapeScale(-d.w)).x1(d => shapeScale(d.w)).y(d => yScale(d.y)).curve(smooth ? d3__namespace.curveLinear : d3__namespace[interpolation]));
 
-  // SciGraphs: every measurement, spread sideways inside the width of the shape at its height
+  // BioChartist: every measurement, spread sideways inside the width of the shape at its height
   if (showDots) {
     const random = d3__namespace.randomLcg(42);
     const spread = Math.max(0, Math.min(1, pointsJitter || 0));
@@ -11549,7 +11549,7 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
     }))).join('circle').attr('cy', d => yScale(d.value)).attr('cx', d => xScale.bandwidth() / 2 + (random() * 2 - 1) * spread * (shapeScale(widthAt(d.profile, d.value)) - shapeScale(0))).attr('r', Math.max(dotsDiameter, 1) / 2 + (pointsColored ? 1 : 0.5)).attr('fill', d => pointsColored ? colorScale(d.color) : '#333333').attr('fill-opacity', pointsColored ? 0.9 : 0.6).attr('stroke', '#ffffff').attr('stroke-width', pointsColored ? 1 : 0.5);
   }
 
-  // SciGraphs: median and quartiles inside the shape (thin line = whiskers, thick = quartiles)
+  // BioChartist: median and quartiles inside the shape (thin line = whiskers, thick = quartiles)
   if (showQuartiles) {
     shapes.each(function (d) {
       const nums = d[1].numbers;
@@ -11668,7 +11668,7 @@ const visualOptions$7 = {
     default: 10,
     group: 'chart'
   },
-  // SciGraphs: the shape is a smooth density curve by default; without it, a histogram of bins
+  // BioChartist: the shape is a smooth density curve by default; without it, a histogram of bins
   smooth: {
     type: 'boolean',
     label: 'Smooth the shape',
@@ -11850,7 +11850,7 @@ const visualOptions$7 = {
       yTicksAuto: true
     }
   },
-  // SciGraphs: Y axis range
+  // BioChartist: Y axis range
   yManual: {
     type: 'boolean',
     label: 'Set Y range manually',
@@ -11890,7 +11890,7 @@ var img$d = "data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width=
 
 var img$c = "data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='320' height='160' viewBox='0 0 320 160'%3e %3cpath d='M22 18v126h290' fill='none' stroke='black'/%3e %3cg%3e %3crect x='58' y='78' width='44' height='66' fill='%235e4fa2'/%3e %3crect x='138' y='46' width='44' height='98' fill='%2369bda9'/%3e %3crect x='218' y='62' width='44' height='82' fill='%23fedd8d'/%3e %3c/g%3e %3cg stroke='%231b1f27' stroke-width='1.5' fill='none'%3e %3cpath d='M80 60v36M72 60h16M72 96h16'/%3e %3cpath d='M160 26v40M152 26h16M152 66h16'/%3e %3cpath d='M240 44v36M232 44h16M232 80h16'/%3e %3c/g%3e %3cg fill='%231b1f27' fill-opacity='0.55'%3e %3ccircle cx='74' cy='88' r='2.5'/%3e%3ccircle cx='84' cy='70' r='2.5'/%3e%3ccircle cx='90' cy='80' r='2.5'/%3e %3ccircle cx='154' cy='40' r='2.5'/%3e%3ccircle cx='166' cy='56' r='2.5'/%3e%3ccircle cx='172' cy='48' r='2.5'/%3e %3ccircle cx='234' cy='70' r='2.5'/%3e%3ccircle cx='244' cy='58' r='2.5'/%3e%3ccircle cx='250' cy='66' r='2.5'/%3e %3c/g%3e%3c/svg%3e";
 
-// SciGraphs: mean of each group with its error bar (SD, SE or 95 % CI)
+// BioChartist: mean of each group with its error bar (SD, SE or 95 % CI)
 const metadata$6 = {
   name: 'Mean and error bars',
   id: 'igraphs.meanerror',
@@ -11960,7 +11960,7 @@ const mapData$5 = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
-// SciGraphs: summary statistics for the mean ± error chart. No dependencies,
+// BioChartist: summary statistics for the mean ± error chart. No dependencies,
 // so the app can test them directly.
 
 // two-sided 95 % critical values of Student's t for 1..30 degrees of freedom
@@ -12017,7 +12017,7 @@ function errorOf(stats, kind) {
   return kind === 'se' ? stats.se : kind === 'ci95' ? stats.ci95 : stats.sd;
 }
 
-// SciGraphs: significance tests for the mean ± error chart. The distribution
+// BioChartist: significance tests for the mean ± error chart. The distribution
 // functions follow the classic algorithms (Lanczos log-gamma, continued
 // fraction for the incomplete beta, Hart's normal CDF, the studentized range
 // of Copenhaver and Holland as in R's ptukey); the app checks them against
@@ -12364,7 +12364,7 @@ function significance(groups, mode = 'auto') {
   };
 }
 
-// SciGraphs: the mean of each group with its error bar, as bars or points
+// BioChartist: the mean of each group with its error bar, as bars or points
 
 const ERROR_NAMES = {
   sd: 'SD',
@@ -12545,7 +12545,7 @@ function render$6(svgNode, data, visualOptions, mapping, originalData, styles) {
   }
 }
 
-// SciGraphs: options of the mean ± error chart
+// BioChartist: options of the mean ± error chart
 const visualOptions$6 = {
   marginTop: {
     type: 'number',
@@ -12686,7 +12686,7 @@ const visualOptions$6 = {
       showPoints: false
     }
   },
-  // SciGraphs: significance marks over the groups compared
+  // BioChartist: significance marks over the groups compared
   sigTest: {
     type: 'text',
     label: 'Significance',
@@ -12812,7 +12812,7 @@ var img$b = "data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width=
 
 var img$a = "data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='320' height='160' viewBox='0 0 320 160'%3e %3cpath d='M30 14v126h280' fill='none' stroke='black'/%3e %3cpath d='M34 134C60 80 100 56 150 46L290 22L290 60L150 82C100 96 60 118 34 134Z' fill='%235e4fa2' fill-opacity='0.25'/%3e %3cpath d='M34 134C60 96 100 72 150 64' fill='none' stroke='%235e4fa2' stroke-width='2.5'/%3e %3cpath d='M150 64L290 40' fill='none' stroke='%235e4fa2' stroke-width='2.5' stroke-dasharray='8 6'/%3e %3ccircle cx='150' cy='64' r='5' fill='%235e4fa2'/%3e %3cpath d='M34 134C60 118 100 108 150 102' fill='none' stroke='%2369bda9' stroke-width='2.5'/%3e %3cpath d='M150 102L290 88' fill='none' stroke='%2369bda9' stroke-width='2.5' stroke-dasharray='8 6'/%3e %3ccircle cx='150' cy='102' r='5' fill='%2369bda9'/%3e%3c/svg%3e";
 
-// SciGraphs: species accumulation (rarefaction and extrapolation) curves from records
+// BioChartist: species accumulation (rarefaction and extrapolation) curves from records
 const metadata$5 = {
   name: 'Rarefaction curves',
   id: 'igraphs.rarefaction',
@@ -12886,7 +12886,7 @@ const mapData$4 = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
-// SciGraphs: sample-based (incidence) rarefaction and Chao2 extrapolation. No dependencies.
+// BioChartist: sample-based (incidence) rarefaction and Chao2 extrapolation. No dependencies.
 // units: one array of species ids (0..nSpecies-1) per sampling unit.
 
 function lcg(seed) {
@@ -13014,7 +13014,7 @@ function rarefaction$1(units, nSpecies, maxM, reps = 100, seed = 7) {
   };
 }
 
-// SciGraphs: species accumulation curves; solid = rarefaction, dashed = extrapolation
+// BioChartist: species accumulation curves; solid = rarefaction, dashed = extrapolation
 
 function render$5(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
@@ -13157,7 +13157,7 @@ function render$5(svgNode, data, visualOptions, mapping, originalData, styles) {
   }
 }
 
-// SciGraphs: options of the rarefaction chart
+// BioChartist: options of the rarefaction chart
 const visualOptions$5 = {
   marginTop: {
     type: 'number',
@@ -13320,7 +13320,7 @@ var img$9 = "data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width=
 
 var img$8 = "data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='320' height='160' viewBox='0 0 320 160'%3e %3ccircle cx='135' cy='68' r='54' fill='%235e4fa2' fill-opacity='0.55'/%3e %3ccircle cx='185' cy='68' r='54' fill='%2369bda9' fill-opacity='0.55'/%3e %3ccircle cx='160' cy='104' r='54' fill='%23fedd8d' fill-opacity='0.65'/%3e%3c/svg%3e";
 
-// SciGraphs: how many elements each set has and how many are shared (2 to 4 sets)
+// BioChartist: how many elements each set has and how many are shared (2 to 4 sets)
 const metadata$4 = {
   name: 'Venn diagram',
   id: 'igraphs.venn',
@@ -13376,7 +13376,7 @@ const mapData$3 = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
-// SciGraphs: shapes of the Venn diagram for 2, 3 and 4 sets, in a box from -1 to 1.
+// BioChartist: shapes of the Venn diagram for 2, 3 and 4 sets, in a box from -1 to 1.
 // Each shape is an ellipse {cx, cy, a, b, rot} (rot in radians); circles have a = b.
 // The 4-set layout is the classic one with four tilted ellipses: all 15 regions exist.
 
@@ -13506,7 +13506,7 @@ function regionAnchors(shapes, size = 200) {
   return anchors;
 }
 
-// SciGraphs: Venn diagram of 2 to 4 sets, with the number of elements in each region
+// BioChartist: Venn diagram of 2 to 4 sets, with the number of elements in each region
 
 function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
@@ -13626,7 +13626,7 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
   }
 }
 
-// SciGraphs: options of the Venn diagram
+// BioChartist: options of the Venn diagram
 const visualOptions$4 = {
   marginTop: {
     type: 'number',
@@ -14877,7 +14877,7 @@ var img$1 = "data:image/svg+xml,%3csvg id='rawgraphs-icons' xmlns='http://www.w3
 
 var img = "data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='320' height='160' viewBox='0 0 320 160'%3e%3cg transform='translate(160 80)'%3e%3cpath d='M0%2c-66.5A3.4%2c3.4%2c0%2c0%2c1%2c3.6%2c-69.9A70%2c70%2c0%2c1%2c1%2c-69.9%2c3.6A3.4%2c3.4%2c0%2c0%2c1%2c-66.5%2c0L-66.5%2c0A3.4%2c3.4%2c0%2c0%2c1%2c-63.1%2c3.2A63.2%2c63.2%2c0%2c1%2c0%2c3.2%2c-63.1A3.4%2c3.4%2c0%2c0%2c1%2c0%2c-66.5Z' fill='%23CBD5E1' fill-opacity='0.35'/%3e%3cpath d='M0%2c-55.7A3.4%2c3.4%2c0%2c0%2c1%2c3.6%2c-59.1A59.2%2c59.2%2c0%2c1%2c1%2c-59.1%2c3.6A3.4%2c3.4%2c0%2c0%2c1%2c-55.7%2c0L-55.7%2c0A3.4%2c3.4%2c0%2c0%2c1%2c-52.3%2c3.2A52.4%2c52.4%2c0%2c1%2c0%2c3.2%2c-52.3A3.4%2c3.4%2c0%2c0%2c1%2c0%2c-55.7Z' fill='%23CBD5E1' fill-opacity='0.35'/%3e%3cpath d='M0%2c-44.9A3.4%2c3.4%2c0%2c0%2c1%2c3.7%2c-48.3A48.4%2c48.4%2c0%2c1%2c1%2c-48.3%2c3.7A3.4%2c3.4%2c0%2c0%2c1%2c-44.9%2c0L-44.9%2c0A3.4%2c3.4%2c0%2c0%2c1%2c-41.5%2c3.1A41.6%2c41.6%2c0%2c1%2c0%2c3.1%2c-41.5A3.4%2c3.4%2c0%2c0%2c1%2c0%2c-44.9Z' fill='%23CBD5E1' fill-opacity='0.35'/%3e%3cpath d='M0%2c-34A3.4%2c3.4%2c0%2c0%2c1%2c3.7%2c-37.4A37.6%2c37.6%2c0%2c1%2c1%2c-37.4%2c3.7A3.4%2c3.4%2c0%2c0%2c1%2c-34%2c0L-34%2c0A3.4%2c3.4%2c0%2c0%2c1%2c-30.6%2c3.1A30.8%2c30.8%2c0%2c1%2c0%2c3.1%2c-30.6A3.4%2c3.4%2c0%2c0%2c1%2c0%2c-34Z' fill='%23CBD5E1' fill-opacity='0.35'/%3e%3cpath d='M0%2c-23.2A3.4%2c3.4%2c0%2c0%2c1%2c3.9%2c-26.5A26.8%2c26.8%2c0%2c1%2c1%2c-26.5%2c3.9A3.4%2c3.4%2c0%2c0%2c1%2c-23.2%2c0L-23.2%2c0A3.4%2c3.4%2c0%2c0%2c1%2c-19.8%2c2.9A20%2c20%2c0%2c1%2c0%2c2.9%2c-19.8A3.4%2c3.4%2c0%2c0%2c1%2c0%2c-23.2Z' fill='%23CBD5E1' fill-opacity='0.35'/%3e%3cpath d='M0%2c-66.5A3.4%2c3.4%2c0%2c0%2c1%2c3.6%2c-69.9A70%2c70%2c0%2c1%2c1%2c-63.7%2c29.1A3.4%2c3.4%2c0%2c0%2c1%2c-61.8%2c24.5L-61.8%2c24.5A3.4%2c3.4%2c0%2c0%2c1%2c-57.5%2c26.2A63.2%2c63.2%2c0%2c1%2c0%2c3.2%2c-63.1A3.4%2c3.4%2c0%2c0%2c1%2c0%2c-66.5Z' fill='%234F46E5' fill-opacity='0.20' stroke='%234F46E5' stroke-width='1.75' stroke-linejoin='round'/%3e%3cpath d='M0%2c-55.7A3.4%2c3.4%2c0%2c0%2c1%2c3.6%2c-59.1A59.2%2c59.2%2c0%2c1%2c1%2c-21.9%2c55A3.4%2c3.4%2c0%2c0%2c1%2c-23.7%2c50.4L-23.7%2c50.4A3.4%2c3.4%2c0%2c0%2c1%2c-19.4%2c48.7A52.4%2c52.4%2c0%2c1%2c0%2c3.2%2c-52.3A3.4%2c3.4%2c0%2c0%2c1%2c0%2c-55.7Z' fill='%2310B981' fill-opacity='0.20' stroke='%2310B981' stroke-width='1.75' stroke-linejoin='round'/%3e%3cpath d='M0%2c-44.9A3.4%2c3.4%2c0%2c0%2c1%2c3.7%2c-48.3A48.4%2c48.4%2c0%2c0%2c1%2c18.4%2c44.8A3.4%2c3.4%2c0%2c0%2c1%2c13.9%2c42.7L13.9%2c42.7A3.4%2c3.4%2c0%2c0%2c1%2c15.8%2c38.5A41.6%2c41.6%2c0%2c0%2c0%2c3.1%2c-41.5A3.4%2c3.4%2c0%2c0%2c1%2c0%2c-44.9Z' fill='%23F59E0B' fill-opacity='0.20' stroke='%23F59E0B' stroke-width='1.75' stroke-linejoin='round'/%3e%3cpath d='M0%2c-34A3.4%2c3.4%2c0%2c0%2c1%2c3.7%2c-37.4A37.6%2c37.6%2c0%2c0%2c1%2c34.6%2c14.7A3.4%2c3.4%2c0%2c0%2c1%2c29.8%2c16.4L29.8%2c16.4A3.4%2c3.4%2c0%2c0%2c1%2c28.3%2c12.1A30.8%2c30.8%2c0%2c0%2c0%2c3.1%2c-30.6A3.4%2c3.4%2c0%2c0%2c1%2c0%2c-34Z' fill='%23F43F5E' fill-opacity='0.20' stroke='%23F43F5E' stroke-width='1.75' stroke-linejoin='round'/%3e%3cpath d='M0%2c-23.2A3.4%2c3.4%2c0%2c0%2c1%2c3.9%2c-26.5A26.8%2c26.8%2c0%2c0%2c1%2c25.6%2c-8A3.4%2c3.4%2c0%2c0%2c1%2c22.9%2c-3.6L22.9%2c-3.6A3.4%2c3.4%2c0%2c0%2c1%2c19.1%2c-6A20%2c20%2c0%2c0%2c0%2c2.9%2c-19.8A3.4%2c3.4%2c0%2c0%2c1%2c0%2c-23.2Z' fill='%2306B6D4' fill-opacity='0.20' stroke='%2306B6D4' stroke-width='1.75' stroke-linejoin='round'/%3e%3c/g%3e%3c/svg%3e";
 
-// SciGraphs: bars drawn around a circle, as concentric rings or as spokes
+// BioChartist: bars drawn around a circle, as concentric rings or as spokes
 const metadata = {
   name: 'Radial bar chart',
   id: 'igraphs.radialbarchart',
