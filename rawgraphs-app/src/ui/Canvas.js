@@ -50,6 +50,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const [palette, setPalette] = useState(null)
   const missing = missingDimensions(chart, mapping)
   const paper = useRef(null)
+  const skipPick = useRef(false) // a Shift + click only selects: the panel stays where it is
   const [selected, setSelected] = useState([])
   const [marquee, setMarquee] = useState(null) // screen rectangle while dragging
   const [marks, setMarks] = useState([]) // boxes around the selected parts, relative to the paper
@@ -212,10 +213,11 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       el.scrollLeft = left - (ev.clientX - x0)
       el.scrollTop = top - (ev.clientY - y0)
     }
-    const up = () => {
+    const up = (ev) => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       setPanning(false)
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) setSelected([]) // a click on empty space
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
@@ -226,10 +228,24 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     if (!svg) return
     const node = e.target.closest && e.target.closest('text, rect, circle, ellipse, path, line, polygon, polyline')
     const key = node && svg.contains(node) ? itemKeys(svg).get(node) : null
-    // a part of the selection: the whole selection goes with it
-    if (key && selected.includes(key) && !e.altKey && startGroupDrag(e, svg, scale, offsets, selected, onMoveLabels, snap ? grid : 0)) return
-    if (!e.altKey && !e.shiftKey && selected.length && key) setSelected([])
-    if (startDrag(e, svg, scale, offsets, onMoveLabels)) return
+    if (key && e.button === 0) {
+      // Shift + click adds the part to the selection or takes it out
+      if (e.shiftKey) {
+        skipPick.current = true
+        setSelected((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]))
+        return
+      }
+      // Alt + drag turns a text
+      if (e.altKey) {
+        startDrag(e, svg, scale, offsets, onMoveLabels)
+        return
+      }
+      // a click selects the part; dragging moves it, or the whole selection when it belongs to it
+      const keys = selected.includes(key) ? selected : [key]
+      if (keys !== selected) setSelected(keys)
+      startGroupDrag(e, svg, scale, offsets, keys, onMoveLabels, snap ? grid : 0)
+      return
+    }
     // empty space (the background, the paper): a rectangle selects what it covers
     if (overflowing && !key && !e.ctrlKey && e.button === 0) {
       e.preventDefault()
@@ -237,7 +253,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       return
     }
     // (when the figure overflows, the rectangle needs Ctrl: a plain drag pans)
-    if (!key || e.shiftKey) {
+    if (!key) {
       const p = paper.current.getBoundingClientRect()
       startMarquee(e, svg, selected, {
         onBox: (r) => setMarquee(r && { left: r.left - p.left, top: r.top - p.top, width: r.right - r.left, height: r.bottom - r.top }),
@@ -324,6 +340,10 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         onClick={
           onPick
             ? (e) => {
+                if (skipPick.current) {
+                  skipPick.current = false
+                  return
+                }
                 const cat = pickCategory(e.target, ref.current && ref.current.querySelector('svg'))
                 if (cat) onPick(cat)
               }
