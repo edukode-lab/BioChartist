@@ -120,6 +120,7 @@ export const DEFAULT_STYLE = {
   patternsByCategory: null, // { category name: pattern id (see PATTERNS) } chosen one by one
   legendPosition: 'right', // right | bottom | top | inside (see legendPlace.js)
   legendOrder: 'original', // original | az | za: order of the categories in the legend (see legendStyle.js)
+  legendTitle: '', // own title of the legend ('' = the chart's)
   legendSpacing: 0, // extra px between the categories of the legend
   title: '',
   subtitle: '',
@@ -656,6 +657,13 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
       const c = box && ((line > 0 && box.style.stroke) || box.style.fill || box.getAttribute('fill'))
       if (Number(s.fillOpacity) < 60 && c && !c.startsWith('url')) l.style.stroke = c
       l.style.strokeWidth = String(line > 0 ? line * 1.7 : 2.5)
+    })
+  }
+  if (s.legendTitle && s.legendTitle.trim()) {
+    const titles = svg.querySelectorAll('#legend .legendColor .legendTitle')
+    const own = titles.length ? titles : svg.querySelectorAll('#legend .legendTitle')
+    own.forEach((t) => {
+      t.textContent = s.legendTitle.trim()
     })
   }
   styleLegend(svg, s.legendOrder, s.legendSpacing)

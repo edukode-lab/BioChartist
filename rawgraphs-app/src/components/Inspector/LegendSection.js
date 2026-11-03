@@ -1,7 +1,7 @@
 // Where the legend goes (see igraphs/legendPlace.js).
 import React from 'react'
 import S from './Inspector.module.scss'
-import { Section, Segmented, SegmentedField, SliderField } from './controls'
+import { Section, Segmented, SegmentedField, SliderField, TextField } from './controls'
 import { useT } from '../../igraphs/i18n'
 import { LEGEND_POSITIONS } from '../../igraphs/legendPlace'
 import { LEGEND_ORDERS } from '../../igraphs/legendStyle'
@@ -19,6 +19,12 @@ export default function LegendSection({ style, setStyle, legendOn }) {
         options={options}
       />
       <div style={{ height: 14 }} />
+      <TextField
+        label={t('legend.title')}
+        value={style.legendTitle || ''}
+        placeholder={t('legend.titleAuto')}
+        onChange={(v) => setStyle((prev) => ({ ...prev, legendTitle: v }))}
+      />
       <SegmentedField
         label={t('legend.order')}
         value={style.legendOrder || 'original'}
