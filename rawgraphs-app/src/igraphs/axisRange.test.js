@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { barchart, histogram, linechart } from '@rawgraphs/rawgraphs-charts'
 import { renderChart } from './render'
 import { currentRange, fillTurnedOnRanges } from './axisRange'
+import { itemKeys } from './labelDrag'
 
 const rows = [
   { g: 'a', v: 10 },
@@ -54,5 +55,21 @@ describe('axis range typed by hand', () => {
     expect(next.valueMax).toBe(hi)
     // already on: the numbers typed are left alone
     expect(fillTurnedOnRanges({ valueManual: true }, { valueManual: true, valueMin: 3, valueMax: 9 }, svg).valueMax).toBe(9)
+  })
+
+  it('keeps the keys of the parts when the theme changes what is drawn around them', () => {
+    const mapping = { bars: { value: ['g'], mappedType: 'string' }, size: { value: ['v'], mappedType: 'number' } }
+    const keysOfBars = (style) => {
+      const node = document.createElement('div')
+      renderChart(node, { chart: barchart, data: { dataset: rows, dataTypes: types }, mapping, visualOptions: {}, style })
+      const svg = node.querySelector('svg')
+      const keys = itemKeys(svg)
+      return Array.from(svg.querySelectorAll('.ig-bar-mark, .ig-bar')).map((b) => keys.get(b))
+    }
+    const plain = keysOfBars({})
+    // rounded ends turn the bars into paths, a grid adds lines, a frame adds a rectangle
+    const themed = keysOfBars({ barRadius: 6, barCorners: 'end', axisGrid: 'both', borderShow: true, title: 'A title' })
+    expect(plain).toHaveLength(3)
+    expect(themed).toEqual(plain)
   })
 })

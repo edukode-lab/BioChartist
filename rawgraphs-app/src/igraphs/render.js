@@ -4,6 +4,7 @@ import {
   getOptionsConfig,
   getDefaultOptionsValues,
 } from '@rawgraphs/rawgraphs-core'
+import { tagParts } from './labelDrag'
 import { applyGlobalStyle, hasContinuousScale, isNeutral, parseRgb, strokeFor } from './globalStyle'
 import { translate } from './i18n'
 
@@ -121,6 +122,8 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style, 
     })
     const mappedData = viz._getVizData()
     const rawViz = viz.renderToDOM(node, mappedData)
+    // stable keys for the parts, before the style or the language change anything
+    tagParts(node.querySelector('svg'))
     translateNotes(node, lang)
     const colors = colorCategories(viz, mappedData, mapping)
     const styled = style ? applyGlobalStyle(node, { ...style, shapeStroke: strokeFor(style, chart.metadata.id) || null }, options, colors) : { palette: null }

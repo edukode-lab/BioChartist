@@ -10,14 +10,19 @@ function movableTexts(svg) {
   return Array.from(svg.querySelectorAll('text')).filter((t) => (t.textContent || '').trim())
 }
 
+const KEY = 'data-ig-key'
+
 /** @returns {Map<Element, string>} key of each movable text */
 export function textKeys(svg) {
   const seen = {}
   const keys = new Map()
+  const tagged = !!svg.querySelector(`[${KEY}]`)
   movableTexts(svg).forEach((t) => {
+    // the key the chart's own drawing gave it (see tagParts): the style may add or take away texts
+    if (t.hasAttribute(KEY)) return keys.set(t, t.getAttribute(KEY))
     const word = t.textContent.trim()
     const n = (seen[word] = (seen[word] || 0) + 1)
-    keys.set(t, `${word}#${n}`)
+    keys.set(t, `${tagged ? '+' : ''}${word}#${n}`)
   })
   return keys
 }
@@ -25,22 +30,47 @@ export function textKeys(svg) {
 const SHAPES = 'rect, circle, ellipse, path, line, polygon, polyline'
 const SKIP = 'defs, clipPath, #background, .ig-legend-back'
 
+// a rectangle that covers the whole figure is its page, not a part (it comes and goes with the style)
+function isPage(n, whole) {
+  if (n.tagName !== 'rect' || !whole.w || !whole.h) return false
+  return parseFloat(n.getAttribute('width')) >= whole.w * 0.95 && parseFloat(n.getAttribute('height')) >= whole.h * 0.95
+}
+
+/**
+ * Gives every text and shape a stable key while the figure is just as the chart drew it, before the style
+ * adds, hides or replaces anything. The offsets are saved under these keys, so changing the theme (grid
+ * lines, rounded bars, a frame, other texts) no longer sends a moved part to its neighbour.
+ */
+export function tagParts(svg) {
+  if (!svg) return
+  const whole = { w: parseFloat(svg.getAttribute('width')) || 0, h: parseFloat(svg.getAttribute('height')) || 0 }
+  const seen = {}
+  svg.querySelectorAll(SHAPES).forEach((n) => {
+    if (n.closest(SKIP) || isPage(n, whole)) return
+    const tag = n.tagName.toLowerCase()
+    seen[tag] = (seen[tag] || 0) + 1
+    n.setAttribute(KEY, `~${tag}:${seen[tag]}`)
+  })
+  const words = {}
+  movableTexts(svg).forEach((t) => {
+    const word = t.textContent.trim()
+    words[word] = (words[word] || 0) + 1
+    t.setAttribute(KEY, `${word}#${words[word]}`)
+  })
+}
+
 /** @returns {Map<Element, string>} key of every text and shape of the figure (shapes: ~tag:n) */
 export function itemKeys(svg) {
   const keys = new Map(textKeys(svg))
   const seen = {}
+  const tagged = !!svg.querySelector(`[${KEY}]`)
   const whole = { w: parseFloat(svg.getAttribute('width')) || 0, h: parseFloat(svg.getAttribute('height')) || 0 }
   svg.querySelectorAll(SHAPES).forEach((n) => {
-    if (n.closest(SKIP)) return
-    // a rectangle that covers the whole figure is its page, not a part (it comes and goes with the style)
-    if (n.tagName === 'rect' && whole.w && whole.h) {
-      const w = parseFloat(n.getAttribute('width'))
-      const h = parseFloat(n.getAttribute('height'))
-      if (w >= whole.w * 0.95 && h >= whole.h * 0.95) return
-    }
+    if (n.closest(SKIP) || isPage(n, whole)) return
+    if (n.hasAttribute(KEY)) return keys.set(n, n.getAttribute(KEY))
     const tag = n.tagName.toLowerCase()
     seen[tag] = (seen[tag] || 0) + 1
-    keys.set(n, `~${tag}:${seen[tag]}`)
+    keys.set(n, `${tagged ? '+' : '~'}${tag}:${seen[tag]}`)
   })
   return keys
 }
