@@ -91,7 +91,7 @@ export default function TopBar({
             <path d="M48.4 27.6A12.5 12.5 0 1 0 50.5 36H40.5" fill="none" stroke="#6fd6c3" strokeWidth="7.5" strokeLinejoin="round" />
           </g>
         </svg>
-        iGraphs
+        SciGraphs
         {onNew && (
           <button type="button" className={`${S.link} ${S.newLink}`} onClick={onNew}>
             {t('top.new')}

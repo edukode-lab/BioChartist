@@ -34,7 +34,7 @@ export const visualOptions = {
     group: 'chart',
   },
 
-  // iGraphs: the shape is a smooth density curve by default; without it, a histogram of bins
+  // SciGraphs: the shape is a smooth density curve by default; without it, a histogram of bins
   smooth: {
     type: 'boolean',
     label: 'Smooth the shape',
@@ -206,7 +206,7 @@ export const visualOptions = {
     },
   },
 
-  // iGraphs: Y axis range
+  // SciGraphs: Y axis range
   yManual: {
     type: 'boolean',
     label: 'Set Y range manually',

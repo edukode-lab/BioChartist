@@ -4,7 +4,7 @@ import '../d3-styles.js'
 import { errorOf, summarize } from './stats'
 import { significance, stars } from './significance'
 
-// iGraphs: the mean of each group with its error bar, as bars or points
+// SciGraphs: the mean of each group with its error bar, as bars or points
 
 const ERROR_NAMES = { sd: 'SD', se: 'SE', ci95: '95% CI' }
 const TEST_NAMES = { welch: 'Welch t test', tukey: 'ANOVA + Tukey', dunnett: 'ANOVA + Dunnett' }

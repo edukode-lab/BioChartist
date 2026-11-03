@@ -61,7 +61,7 @@ export function render(
   const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom
 
   //get vertical scale
-  // iGraphs: a manual range keeps several figures on the same scale
+  // SciGraphs: a manual range keeps several figures on the same scale
   const manual =
     yManual && Number.isFinite(yMin) && Number.isFinite(yMax) && yMin !== yMax
   const yScale = d3
@@ -204,7 +204,7 @@ export function render(
         .curve(smooth ? d3.curveLinear : d3[interpolation])
     )
 
-  // iGraphs: every measurement, spread sideways inside the width of the shape at its height
+  // SciGraphs: every measurement, spread sideways inside the width of the shape at its height
   if (showDots) {
     const random = d3.randomLcg(42)
     const spread = Math.max(0, Math.min(1, pointsJitter || 0))
@@ -230,7 +230,7 @@ export function render(
       .attr('stroke-width', pointsColored ? 1 : 0.5)
   }
 
-  // iGraphs: median and quartiles inside the shape (thin line = whiskers, thick = quartiles)
+  // SciGraphs: median and quartiles inside the shape (thin line = whiskers, thick = quartiles)
   if (showQuartiles) {
     shapes.each(function (d) {
       const nums = d[1].numbers

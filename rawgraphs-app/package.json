@@ -1,6 +1,6 @@
 {
   "name": "igraphs",
-  "homepage": "https://github.com/etovarluque/iGraphs",
+  "homepage": "https://github.com/etovarluque/SciGraphs",
   "version": "1.0.0",
   "private": true,
   "dependencies": {

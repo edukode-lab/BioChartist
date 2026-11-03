@@ -19,7 +19,7 @@ import HeroBackdrop from './HeroBackdrop'
 const EXCEL_EXT = /\.(xlsx|xlsm|xlsb|xls|ods)$/i
 const PROJECT_EXT = /\.(igraphs|rawgraphs|json)$/i
 
-// a saved iGraphs / RAWGraphs project (a JSON object with a version and a chart)
+// a saved SciGraphs / RAWGraphs project (a JSON object with a version and a chart)
 const isProject = (text) => {
   try {
     const p = JSON.parse(text)

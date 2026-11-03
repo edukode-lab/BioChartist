@@ -308,7 +308,7 @@ export function render(
     .attr('r', (d) => resolvedSize(d))
     .style('fill', (d) => colorScale(d.color))
 
-  // iGraphs: the median or the mean of each group, as a line across its lane
+  // SciGraphs: the median or the mean of each group, as a line across its lane
   if (summaryLine && summaryLine !== 'none' && !isDate) {
     const stat = summaryLine === 'mean' ? d3.mean : d3.median
     const half = laneScale.bandwidth() * 0.4

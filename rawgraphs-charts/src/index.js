@@ -27,7 +27,7 @@ export { default as streamgraph } from './streamgraph'
 export { default as sunburst } from './sunburst'
 export { default as treemap } from './treemap'
 export { default as violinplot } from './violinplot'
-// iGraphs
+// SciGraphs
 export { default as meanerror } from './meanerror'
 export { summarize } from './meanerror/stats'
 export { significance, stars } from './meanerror/significance'

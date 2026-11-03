@@ -7,7 +7,7 @@ Credits:
 Inspired by https://observablehq.com/@d3/box-plot
 */
 
-// iGraphs: quartiles computed in floating point show as 31.849999999999998
+// SciGraphs: quartiles computed in floating point show as 31.849999999999998
 const cleanNumber = (v) => (typeof v === 'number' ? Number(v.toPrecision(12)) : v)
 
 export function render(
@@ -87,7 +87,7 @@ export function render(
   const yAxis = d3.axisLeft(yScale)
   if (yScale.base) yAxis.ticks(6, '~g')
 
-  // iGraphs: marks outside a manual range are cut at the plot edges
+  // SciGraphs: marks outside a manual range are cut at the plot edges
   const clipId = 'ig-box-clip-' + Math.random().toString(36).slice(2, 8)
   svg
     .append('clipPath')
@@ -231,7 +231,7 @@ export function render(
     .attr('fill', background)
     .attr('stroke', (d) => colorScale(d.color))
 
-  // iGraphs: every measurement, spread sideways so equal values stay visible
+  // SciGraphs: every measurement, spread sideways so equal values stay visible
   if (showPoints) {
     const spread = barsWidth * Math.max(0, Math.min(1, pointsJitter || 0))
     const random = d3.randomLcg(42)
@@ -320,7 +320,7 @@ export function render(
   }
 }
 
-// iGraphs: the Y scale of the box plot, from the chart options
+// SciGraphs: the Y scale of the box plot, from the chart options
 export function boxplotYScale(data, { yOrigin, yLog, yManual, yMin, yMax } = {}) {
   const values = data.map((d) => d.value)
   const positive = values.filter((v) => v > 0)

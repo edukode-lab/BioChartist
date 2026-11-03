@@ -6,7 +6,7 @@ import { OPTION_LABELS_ES, OPTION_VALUES_ES } from './i18n.options'
 
 const es = {
   'app.privacy': 'Tus datos no salen de este equipo',
-  'app.credits': 'iGraphs · basado en RAWGraphs (Apache 2.0)',
+  'app.credits': 'SciGraphs · basado en RAWGraphs (Apache 2.0)',
   'top.export': 'Exportar',
   'top.save': 'Guardar proyecto',
   'top.new': 'Empezar de nuevo',
@@ -21,7 +21,7 @@ const es = {
   'data.matrixConvert': 'Convertir en lista (origen, destino, valor)',
   'data.moreTables': 'Esta hoja tiene otra tabla a la derecha; solo usamos la primera. Si necesitas la otra, cópiala a una hoja aparte.',
   'data.project': 'Proyecto guardado',
-  'data.projectError': 'No se pudo abrir el proyecto: el archivo no es un proyecto de iGraphs o RAWGraphs, está dañado o usa un gráfico que no existe.',
+  'data.projectError': 'No se pudo abrir el proyecto: el archivo no es un proyecto de SciGraphs o RAWGraphs, está dañado o usa un gráfico que no existe.',
   'data.parseEmpty': 'No encontramos filas en estos datos.',
   'data.parseFailed': 'No pudimos leer estos datos como una tabla (CSV, TSV o JSON).',
   'matrix.source': 'origen',
@@ -185,7 +185,7 @@ const es = {
 
 const en = {
   'app.privacy': 'Your data never leaves this computer',
-  'app.credits': 'iGraphs · based on RAWGraphs (Apache 2.0)',
+  'app.credits': 'SciGraphs · based on RAWGraphs (Apache 2.0)',
   'top.export': 'Export',
   'top.save': 'Save project',
   'top.new': 'Start over',
@@ -200,7 +200,7 @@ const en = {
   'data.matrixConvert': 'Convert to a list (source, target, value)',
   'data.moreTables': 'This sheet has another table to the right; only the first one is used. Copy the other one to its own sheet if you need it.',
   'data.project': 'Saved project',
-  'data.projectError': 'The project could not be opened: the file is not an iGraphs or RAWGraphs project, is damaged, or uses a chart that does not exist.',
+  'data.projectError': 'The project could not be opened: the file is not an SciGraphs or RAWGraphs project, is damaged, or uses a chart that does not exist.',
   'data.parseEmpty': 'No rows were found in this data.',
   'data.parseFailed': 'This data could not be read as a table (CSV, TSV or JSON).',
   'matrix.source': 'source',

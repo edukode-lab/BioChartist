@@ -62,7 +62,7 @@ export const visualOptions = {
     group: 'chart',
   },
 
-  // iGraphs: the individual measurements over each box
+  // SciGraphs: the individual measurements over each box
   showPoints: {
     type: 'boolean',
     label: 'Show all points',
@@ -83,7 +83,7 @@ export const visualOptions = {
     },
   },
 
-  // iGraphs: Y axis range and scale
+  // SciGraphs: Y axis range and scale
   pointsColored: {
     type: 'boolean',
     label: 'Points in the colour of their group',

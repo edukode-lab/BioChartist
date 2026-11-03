@@ -1,4 +1,4 @@
-// iGraphs: options of the mean ± error chart
+// SciGraphs: options of the mean ± error chart
 export const visualOptions = {
   marginTop: {
     type: 'number',
@@ -140,7 +140,7 @@ export const visualOptions = {
     },
   },
 
-  // iGraphs: significance marks over the groups compared
+  // SciGraphs: significance marks over the groups compared
   sigTest: {
     type: 'text',
     label: 'Significance',

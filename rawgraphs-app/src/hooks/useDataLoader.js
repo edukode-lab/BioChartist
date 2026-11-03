@@ -1,7 +1,7 @@
 // Loads the user's table in three stages: the raw text as given (file, paste,
 // sample) -> rows read from it (CSV / TSV / JSON) -> the typed dataset the
 // charts use (rawgraphs-core). Started from RAWGraphs' data loader, reduced to
-// what iGraphs uses: its project file keeps the same fields.
+// what SciGraphs uses: its project file keeps the same fields.
 import { inferTypes, parseDataset } from '@rawgraphs/rawgraphs-core'
 import { inferTypesWithDates } from '../igraphs/dataOps'
 import get from 'lodash/get'

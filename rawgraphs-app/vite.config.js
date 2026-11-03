@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react(), svgr()],
   // rawgraphs-charts carries its own (older, npm) copy of rawgraphs-core in
   // its node_modules; without this every import would end up on that copy
-  // instead of the local ../rawgraphs-core with the iGraphs changes.
+  // instead of the local ../rawgraphs-core with the SciGraphs changes.
   resolve: {
     dedupe: ['@rawgraphs/rawgraphs-core'],
   },
