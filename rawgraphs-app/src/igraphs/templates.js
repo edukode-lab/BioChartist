@@ -69,6 +69,22 @@ function treatments() {
   return rows
 }
 
+// records of a community survey: one row per species found in each trap, at three sites
+function survey() {
+  const rand = rng(23)
+  const rows = []
+  ;[['Sitio A', 8, 60, 1.1], ['Sitio B', 8, 45, 1.4], ['Sitio C', 7, 35, 1.7]].forEach(([site, traps, pool, skew]) => {
+    const tag = site.slice(0, 2).toUpperCase()
+    for (let t = 1; t <= traps; t++) {
+      for (let s = 1; s <= pool; s++) {
+        // a few species are common, most are rare
+        if (rand() < Math.pow(1 / s, 1 / skew) * 1.6 + 0.01) rows.push([site, `${tag}-${t}`, `BIN-${tag}${String(s).padStart(3, '0')}`])
+      }
+    }
+  })
+  return rows
+}
+
 function morphometrics() {
   const rand = rng(11)
   const rows = []
@@ -224,6 +240,11 @@ const TEMPLATES = {
     cols: [['tratamiento', 'treatment'], ['replica', 'replicate'], ['altura_cm', 'height_cm']],
     rows: treatments(),
     map: { value: [2], group: [0], color: [0] },
+  },
+  'igraphs.rarefaction': {
+    cols: [['sitio', 'site'], ['trampa', 'trap'], ['bin', 'bin']],
+    rows: survey(),
+    map: { sample: [1], species: [2], group: [0], color: [0] },
   },
   'igraphs.meanerror': {
     cols: [['tratamiento', 'treatment'], ['replica', 'replicate'], ['altura_cm', 'height_cm']],

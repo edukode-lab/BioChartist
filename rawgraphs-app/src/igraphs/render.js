@@ -77,6 +77,12 @@ export function translateNotes(node, lang) {
     }
     t.textContent = text
   })
+  node.querySelectorAll('text.ig-rare-note').forEach((t) => {
+    const n = t.getAttribute('data-units')
+    const reps = Number(t.getAttribute('data-reps'))
+    t.textContent =
+      translate(lang, 'note.rare', { n }) + (reps > 0 ? ' ' + translate(lang, 'note.rare.ci', { reps }) : '') + ' ' + translate(lang, 'note.rare.sc')
+  })
 }
 
 function clear(node) {

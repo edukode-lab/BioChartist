@@ -29,6 +29,7 @@ export { default as treemap } from './treemap'
 export { default as violinplot } from './violinplot'
 // SciGraphs
 export { default as meanerror } from './meanerror'
+export { default as rarefaction } from './rarefaction'
 export { summarize } from './meanerror/stats'
 export { significance, stars } from './meanerror/significance'
 export { default as voronoitreemap } from './voronoitreemap'

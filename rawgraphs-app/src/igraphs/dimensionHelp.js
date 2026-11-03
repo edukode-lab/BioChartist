@@ -14,7 +14,8 @@ const NAMES = {
     bars: 'Barras', hierarchy: 'Niveles', streams: 'Flujos', steps: 'Pasos', stacks: 'Pilas',
     lines: 'Líneas', rank: 'Posición', dimensions: 'Medidas', axes: 'Ejes', arcs: 'Arcos',
     connectedBy: 'Unir puntos por', startDate: 'Fecha de inicio', endDate: 'Fecha de fin',
-    date: 'Fecha',
+    date: 'Fecha', sample: 'Unidades de muestreo', species: 'Especies / taxones',
+    count: 'Abundancia (opcional)',
   },
   en: {},
 }
@@ -48,6 +49,9 @@ const HELP = {
     startDate: 'Cuándo empieza cada elemento.',
     endDate: 'Cuándo termina cada elemento.',
     date: 'El día de cada valor.',
+    sample: 'Cada valor distinto es una unidad de muestreo (trampa, parcela, evento…). Se cuenta cuántas hay.',
+    species: 'La especie, BIN u OTU encontrada en cada registro. Una fila por especie en cada unidad de muestreo.',
+    count: 'Si la tabla trae abundancias, las filas con 0 se ignoran. Sin esta columna, cada fila cuenta como presencia.',
   },
   en: {
     source: 'Where each relationship starts. Every row is one link between two items.',
@@ -77,6 +81,9 @@ const HELP = {
     startDate: 'When each item starts.',
     endDate: 'When each item ends.',
     date: 'The day of each value.',
+    sample: 'Each distinct value is one sampling unit (trap, plot, event…). They are counted.',
+    species: 'The species, BIN or OTU found in each record. One row per species in each sampling unit.',
+    count: 'If the table has abundances, rows with 0 are ignored. Without this column every row counts as a presence.',
   },
 }
 

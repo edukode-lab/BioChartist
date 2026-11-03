@@ -17,6 +17,8 @@ const NAME_HINTS = {
   color: /(group|grupo|type|tipo|class|clase|categor|family|familia|region|status|estado)/i,
   series: /(group|grupo|type|tipo|species|especie|class|clase)/i,
   bars: /(group|grupo|type|tipo|categor|species|especie|family|familia|region|localidad)/i,
+  sample: /(sample|muestra|trampa|trap|unidad|unit|parcela|plot|quadrat|cuadrante|transect|evento|event|r[eé]plica|replic)/i,
+  species: /(species|especie|\bbin\b|otu|asv|taxon|taxa|tax[oó]n|morfo|haplot|g[eé]nero|genus)/i,
 }
 const VALUE_LIKE = new Set(['size', 'value', 'y'])
 const TIME_NAME = /(year|a[ñn]o|anio|fecha|date|time|tiempo|mes\b|month|d[ií]a\b|day|period|hora|hour|semana|week)/i
@@ -107,7 +109,7 @@ function scoreColumn(dim, p, nRows, timeDims) {
     if (categorical) s += 2
     if (p.flag) s -= 2
     if (p.dateLike) s -= 3
-    if (p.idLike) s += dim.id === 'label' || dim.id === 'name' ? 1 : -4
+    if (p.idLike) s += dim.id === 'label' || dim.id === 'name' ? 1 : hinted ? 0 : -4
     if (p.distinct > 60) s -= 1
   } else if (p.type === 'date') {
     s += dim.id === 'x' || /date/i.test(dim.id) ? 4 : 1
