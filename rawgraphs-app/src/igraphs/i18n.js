@@ -1,10 +1,12 @@
 // Minimal i18n: Spanish and English UI strings, `{name}` placeholders.
 import { createContext, useCallback, useContext } from 'react'
 import * as studio from './i18n.studio'
+import * as inspector from './i18n.inspector'
+import { OPTION_LABELS_ES, OPTION_VALUES_ES } from './i18n.options'
 
 const es = {
   'app.privacy': 'Tus datos no salen de este equipo',
-  'app.credits': 'iGraphs · basado en RAWGraphs (Apache 2.0)',
+  'app.credits': 'BioChartist · basado en RAWGraphs (Apache 2.0)',
   'top.export': 'Exportar',
   'top.save': 'Guardar proyecto',
   'top.new': 'Empezar de nuevo',
@@ -19,7 +21,7 @@ const es = {
   'data.matrixConvert': 'Convertir en lista (origen, destino, valor)',
   'data.moreTables': 'Esta hoja tiene otra tabla a la derecha; solo usamos la primera. Si necesitas la otra, cópiala a una hoja aparte.',
   'data.project': 'Proyecto guardado',
-  'data.projectError': 'No se pudo abrir el proyecto: el archivo no es un proyecto de iGraphs o RAWGraphs, está dañado o usa un gráfico que no existe.',
+  'data.projectError': 'No se pudo abrir el proyecto: el archivo no es un proyecto de BioChartist o RAWGraphs, está dañado o usa un gráfico que no existe.',
   'data.parseEmpty': 'No encontramos filas en estos datos.',
   'data.parseFailed': 'No pudimos leer estos datos como una tabla (CSV, TSV o JSON).',
   'matrix.source': 'origen',
@@ -31,7 +33,11 @@ const es = {
   'top.language': 'Idioma',
   'style.fontMono': 'Monoespaciada',
   'palette.okabe': 'Okabe-Ito (apta para daltonismo)',
+  'palette.categorical': 'Categórica',
+  'palette.spectral': 'Espectral (degradado)',
+  'palette.turbo': 'Turbo (degradado)',
   'palette.tableau': 'Tableau 10',
+  'palette.tableau20': 'Tableau 20 (muchas categorías)',
   'palette.npg': 'Estilo Nature',
   'palette.dark2': 'Oscura (Dark 2)',
   'palette.set2': 'Suave (Set 2)',
@@ -63,6 +69,21 @@ const es = {
   'role.text.d': '{n} valores distintos',
   'role.empty.d': 'Solo {pct}% de celdas con datos',
 
+  'note.mean': 'Media (n = {n})',
+  'note.mean.sd': 'Media ± DE (n = {n})',
+  'note.mean.se': 'Media ± EE (n = {n})',
+  'note.mean.ci95': 'Media ± IC 95 % (n = {n})',
+  'note.test.welch': 't de Welch',
+  'note.test.tukey': 'ANOVA + Tukey',
+  'note.test.dunnett': 'ANOVA + Dunnett',
+  'note.stars': '* p < 0,05; ** p < 0,01; *** p < 0,001',
+  'note.rare': 'Rarefacción por muestras (línea continua) y extrapolación Chao2 (discontinua), n = {n} unidades de muestreo.',
+  'note.rare.ci': 'IC 95 % con {reps} remuestreos bootstrap.',
+  'note.rare.sc': 'SC = cobertura de muestreo.',
+  'hist.y.count': 'Cantidad',
+  'hist.y.proportion': 'Proporción',
+  'hist.y.density': 'Densidad',
+  'note.venn': 'Un diagrama de Venn necesita de 2 a 4 conjuntos (hay {found}).',
   'chart.title': '¿Qué quieres mostrar?',
   'chart.subtitle': 'Estos son tus datos dibujados en distintos gráficos. Elige el que mejor cuente tu historia: podrás cambiar columnas, colores y textos después.',
   'chart.missing': 'Falta: {dims}',
@@ -83,28 +104,16 @@ const es = {
   'goal.correlation': 'Relación entre números',
   'goal.time': 'Cambios en el tiempo',
 
-  'edit.dataHelp': 'Elige qué columna va en cada parte. Ya propusimos una combinación; cámbiala cuando quieras.',
-  'edit.required': 'Obligatorio',
-  'edit.optional': 'Opcional',
-  'edit.accepts': 'Acepta {types}',
-  'edit.choose': 'Elegir columna…',
-  'edit.none': '— Ninguna —',
-  'edit.fits': 'Columnas que sirven',
-  'edit.notFit': 'No sirven aquí',
-  'edit.add': 'Añadir otra columna…',
-  'edit.remove': 'Quitar',
-  'edit.combine': 'Si varias filas coinciden',
   'edit.auto': 'Sugerir de nuevo',
   'edit.clear': 'Vaciar todo',
   'edit.missing': 'Para ver el gráfico elige una columna para: {dims}.',
   'edit.error': 'No se pudo dibujar el gráfico: {msg}',
   'edit.changeChart': 'Cambiar gráfico',
-  'edit.countRows': 'Sin columna, se cuenta cuántas filas hay en cada grupo.',
 
   'tab.style': 'Estilo',
   'tab.size': 'Tamaño',
   'tab.advanced': 'Ajustes del gráfico',
-  'tab.advancedHelp': 'Opciones propias de este tipo de gráfico: márgenes, orden, etiquetas, escalas de color…',
+  'tab.advancedHelp': 'Opciones propias de este tipo de gráfico: márgenes, orden, etiquetas…',
 
   'size.format': 'Formato',
   'size.width': 'Ancho',
@@ -155,9 +164,13 @@ const es = {
   'style.colors': 'Colores',
   'style.palette': 'Paleta',
   'style.reverse': 'Invertir orden',
+  'style.editColor': 'Clic para cambiar este color',
+  'style.resetColors': 'Volver a los colores de la paleta',
+  'tab.resetOptions': 'Restablecer ajustes del gráfico',
   'style.text': 'Texto',
   'style.font': 'Tipografía',
   'style.textSize': 'Tamaño del texto',
+  'style.legendTextSize': 'Tamaño del texto de la leyenda',
   'style.textColor': 'Color del texto',
   'style.frame': 'Marco',
   'style.padding': 'Espacio interior',
@@ -170,16 +183,17 @@ const es = {
   'style.titlePh': 'Escribe un título',
   'style.optional': 'Opcional',
   'style.captionPh': 'Fuente de los datos, notas',
-  'style.paletteTooMany': 'La paleta tiene {colors} colores y el gráfico {n} categorías: se mantienen los colores del gráfico para no repetir ninguno. Elige una paleta con más colores.',
+  'style.paletteTooMany': 'La paleta tiene {colors} colores y el gráfico {n} categorías: se generaron tonos más claros y oscuros para que ninguno se repita.',
+  'colors.continuousHelp': 'Este gráfico colorea con un degradado según los valores: elige el esquema de color más abajo, en «Escala de color».',
   'style.paletteContinuous': 'Los colores de este gráfico son un degradado de números, y la paleta solo cambia colores de categorías. Ajusta el degradado en «Ajustes del gráfico».',
-  'preset.publication': 'Artículo científico',
+  'preset.publication': 'Artículo clásico (serif)',
   'preset.presentation': 'Presentación',
   'preset.print': 'Blanco y negro',
 }
 
 const en = {
   'app.privacy': 'Your data never leaves this computer',
-  'app.credits': 'iGraphs · based on RAWGraphs (Apache 2.0)',
+  'app.credits': 'BioChartist · based on RAWGraphs (Apache 2.0)',
   'top.export': 'Export',
   'top.save': 'Save project',
   'top.new': 'Start over',
@@ -194,7 +208,7 @@ const en = {
   'data.matrixConvert': 'Convert to a list (source, target, value)',
   'data.moreTables': 'This sheet has another table to the right; only the first one is used. Copy the other one to its own sheet if you need it.',
   'data.project': 'Saved project',
-  'data.projectError': 'The project could not be opened: the file is not an iGraphs or RAWGraphs project, is damaged, or uses a chart that does not exist.',
+  'data.projectError': 'The project could not be opened: the file is not an BioChartist or RAWGraphs project, is damaged, or uses a chart that does not exist.',
   'data.parseEmpty': 'No rows were found in this data.',
   'data.parseFailed': 'This data could not be read as a table (CSV, TSV or JSON).',
   'matrix.source': 'source',
@@ -206,7 +220,11 @@ const en = {
   'top.language': 'Language',
   'style.fontMono': 'Monospace',
   'palette.okabe': 'Okabe-Ito (colorblind safe)',
+  'palette.categorical': 'Categorical',
+  'palette.spectral': 'Spectral (gradient)',
+  'palette.turbo': 'Turbo (gradient)',
   'palette.tableau': 'Tableau 10',
+  'palette.tableau20': 'Tableau 20 (many categories)',
   'palette.npg': 'Nature style',
   'palette.dark2': 'Dark 2',
   'palette.set2': 'Soft (Set 2)',
@@ -238,6 +256,21 @@ const en = {
   'role.text.d': '{n} distinct values',
   'role.empty.d': 'Only {pct}% of cells have data',
 
+  'note.mean': 'Mean (n = {n})',
+  'note.mean.sd': 'Mean ± SD (n = {n})',
+  'note.mean.se': 'Mean ± SE (n = {n})',
+  'note.mean.ci95': 'Mean ± 95% CI (n = {n})',
+  'note.test.welch': 'Welch t test',
+  'note.test.tukey': 'ANOVA + Tukey',
+  'note.test.dunnett': 'ANOVA + Dunnett',
+  'note.stars': '* p < 0.05, ** p < 0.01, *** p < 0.001',
+  'note.rare': 'Sample-based rarefaction (solid) and Chao2 extrapolation (dashed), n = {n} sampling units.',
+  'note.rare.ci': '95% CI from {reps} bootstrap resamples.',
+  'note.rare.sc': 'SC = sample coverage.',
+  'hist.y.count': 'Count',
+  'hist.y.proportion': 'Proportion',
+  'hist.y.density': 'Density',
+  'note.venn': 'A Venn diagram needs 2 to 4 sets (found {found}).',
   'chart.title': 'What do you want to show?',
   'chart.subtitle': 'Here is your data drawn as different charts. Pick the one that tells your story best: you can change columns, colours and text afterwards.',
   'chart.missing': 'Missing: {dims}',
@@ -258,28 +291,16 @@ const en = {
   'goal.correlation': 'Relationship between numbers',
   'goal.time': 'Change over time',
 
-  'edit.dataHelp': 'Choose which column goes into each part. We already suggested a combination; change it whenever you like.',
-  'edit.required': 'Required',
-  'edit.optional': 'Optional',
-  'edit.accepts': 'Accepts {types}',
-  'edit.choose': 'Choose a column…',
-  'edit.none': '— None —',
-  'edit.fits': 'Columns that fit',
-  'edit.notFit': 'Do not fit here',
-  'edit.add': 'Add another column…',
-  'edit.remove': 'Remove',
-  'edit.combine': 'When several rows match',
   'edit.auto': 'Suggest again',
   'edit.clear': 'Clear all',
   'edit.missing': 'To see the chart, choose a column for: {dims}.',
   'edit.error': 'The chart could not be drawn: {msg}',
   'edit.changeChart': 'Change chart',
-  'edit.countRows': 'With no column, the number of rows in each group is counted.',
 
   'tab.style': 'Style',
   'tab.size': 'Size',
   'tab.advanced': 'Chart settings',
-  'tab.advancedHelp': 'Options specific to this chart type: margins, sorting, labels, colour scales…',
+  'tab.advancedHelp': 'Options specific to this chart type: margins, sorting, labels…',
 
   'size.format': 'Format',
   'size.width': 'Width',
@@ -330,9 +351,13 @@ const en = {
   'style.colors': 'Colours',
   'style.palette': 'Palette',
   'style.reverse': 'Reverse order',
+  'style.editColor': 'Click to change this colour',
+  'style.resetColors': 'Back to the palette colours',
+  'tab.resetOptions': 'Reset chart settings',
   'style.text': 'Text',
   'style.font': 'Font',
   'style.textSize': 'Text size',
+  'style.legendTextSize': 'Legend text size',
   'style.textColor': 'Text colour',
   'style.frame': 'Frame',
   'style.padding': 'Padding',
@@ -345,14 +370,15 @@ const en = {
   'style.titlePh': 'Type a title',
   'style.optional': 'Optional',
   'style.captionPh': 'Data source, notes',
-  'style.paletteTooMany': 'The palette has {colors} colours and the chart {n} categories: the chart keeps its own colours so none repeats. Pick a palette with more colours.',
+  'style.paletteTooMany': 'The palette has {colors} colours and the chart {n} categories: lighter and darker shades were generated so none repeats.',
+  'colors.continuousHelp': 'This chart colours with a gradient over the values: pick the colour scheme below, under “Color scale”.',
   'style.paletteContinuous': 'This chart colours a range of numbers (a gradient), and the palette only changes category colours. Adjust the gradient in “Chart settings”.',
-  'preset.publication': 'Scientific paper',
+  'preset.publication': 'Classic paper (serif)',
   'preset.presentation': 'Presentation',
   'preset.print': 'Black and white',
 }
 
-const STRINGS = { es: { ...es, ...studio.es }, en: { ...en, ...studio.en } }
+const STRINGS = { es: { ...es, ...studio.es, ...inspector.es }, en: { ...en, ...studio.en, ...inspector.en } }
 
 export const LangContext = createContext('es')
 
@@ -388,4 +414,17 @@ export function useT() {
 
 export function useLang() {
   return useContext(LangContext)
+}
+
+/** Names of chart options and of their choices (the charts give them in English). */
+export function useOptionText() {
+  const lang = useContext(LangContext)
+  return useCallback(
+    (text, kind = 'label') => {
+      if (lang !== 'es' || typeof text !== 'string') return text
+      const table = kind === 'value' ? OPTION_VALUES_ES : OPTION_LABELS_ES
+      return table[text] ?? text
+    },
+    [lang]
+  )
 }

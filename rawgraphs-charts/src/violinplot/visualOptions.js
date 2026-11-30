@@ -29,9 +29,30 @@ export const visualOptions = {
 
   padding: {
     type: 'number',
-    label: 'Padding',
+    label: 'Space between violins',
     default: 10,
     group: 'chart',
+  },
+
+  // BioChartist: the shape is a smooth density curve by default; without it, a histogram of bins
+  smooth: {
+    type: 'boolean',
+    label: 'Smooth the shape',
+    default: true,
+    group: 'chart',
+  },
+
+  smoothing: {
+    type: 'number',
+    label: 'Smoothing (100 = automatic)',
+    default: 100,
+    step: 10,
+    min: 10,
+    max: 300,
+    group: 'chart',
+    disabled: {
+      smooth: false,
+    },
   },
 
   binsNumber: {
@@ -39,6 +60,9 @@ export const visualOptions = {
     label: 'Number of bins',
     default: 10,
     group: 'chart',
+    disabled: {
+      smooth: true,
+    },
   },
 
   sortGroupsBy: {
@@ -51,7 +75,7 @@ export const visualOptions = {
       { label: 'Name', value: 'name' },
       { label: 'Original', value: 'none' },
     ],
-    default: 'valueDescending',
+    default: 'none',
   },
 
   interpolation: {
@@ -71,11 +95,14 @@ export const visualOptions = {
       { label: 'Step Before', value: 'curveStepBefore' },
     ],
     group: 'chart',
+    disabled: {
+      smooth: true,
+    },
   },
 
   showDots: {
     type: 'boolean',
-    label: 'Show dots on data values',
+    label: 'Show all points',
     default: false,
     group: 'chart',
   },
@@ -87,6 +114,36 @@ export const visualOptions = {
       showDots: false,
     },
     default: 2,
+    group: 'chart',
+  },
+
+  pointsJitter: {
+    type: 'number',
+    label: 'Points spread (0-1)',
+    default: 0.6,
+    step: 0.1,
+    min: 0,
+    max: 1,
+    group: 'chart',
+    disabled: {
+      showDots: false,
+    },
+  },
+
+  pointsColored: {
+    type: 'boolean',
+    label: 'Points in the colour of their group',
+    default: false,
+    group: 'chart',
+    disabled: {
+      showDots: false,
+    },
+  },
+
+  showQuartiles: {
+    type: 'boolean',
+    label: 'Show median and quartiles',
+    default: false,
     group: 'chart',
   },
 
@@ -146,6 +203,34 @@ export const visualOptions = {
     group: 'axes',
     disabled: {
       yTicksAuto: true,
+    },
+  },
+
+  // BioChartist: Y axis range
+  yManual: {
+    type: 'boolean',
+    label: 'Set Y range manually',
+    default: false,
+    group: 'axes',
+  },
+
+  yMin: {
+    type: 'number',
+    label: 'Y minimum',
+    default: 0,
+    group: 'axes',
+    disabled: {
+      yManual: false,
+    },
+  },
+
+  yMax: {
+    type: 'number',
+    label: 'Y maximum',
+    default: 100,
+    group: 'axes',
+    disabled: {
+      yManual: false,
     },
   },
 }

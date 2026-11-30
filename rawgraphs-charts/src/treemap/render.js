@@ -1,11 +1,19 @@
 import * as d3 from 'd3'
-import { legend } from '@rawgraphs/rawgraphs-core'
+import { legend, dateFormats } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 
 /*
 Credits:
 Inspired by https://observablehq.com/@d3/treemap
 */
+
+// text colour that reads on a fill: dark on light colours, white on dark ones
+function readableOn(color) {
+  const c = d3.rgb(color)
+  if (Number.isNaN(c.r)) return '#1b1f27'
+  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255
+  return lum > 0.6 ? '#1b1f27' : '#ffffff'
+}
 
 export function render(
   svgNode,
@@ -36,6 +44,7 @@ export function render(
     // labels
     showLabelsOutline,
     showHierarchyLabels,
+    showLeafNames,
     labelStyles,
   } = visualOptions
 
@@ -131,7 +140,7 @@ export function render(
         .attr('dominant-baseline', 'text-before-edge')
         .attr('class', 'txt')
         .text((d) => {
-          return d.depth === 0 && !d.data[0] ? 'Root' : d.data[0]
+          return d.depth === 0 && !d.data[0] ? '' : d.data[0]
         })
     }
   }
@@ -147,6 +156,7 @@ export function render(
   leaves
     .append('rect')
     .attr('id', (d, i) => 'path' + i)
+    .attr('data-seg', (d, i) => 'tm' + i)
     .attr('fill', (d) => colorScale(d.data[1].color))
     .attr('width', (d) => d.x1 - d.x0)
     .attr('height', (d) => d.y1 - d.y0)
@@ -163,20 +173,29 @@ export function render(
     .attr('font-family', 'Arial, sans-serif')
     .attr('font-size', 10)
     .attr('dominant-baseline', 'text-before-edge')
-    .attr('class', 'txt')
+    // ig-label: lets the app hide the names (see globalStyle); ig-onfill: the text colour follows the fill
+    .attr('class', 'txt ig-label ig-onfill')
+    .attr('data-seg', (d, i) => 'tm' + i)
+
+  // without a Label variable, each rectangle is named by its last level
+  const hasLabel = !!(mapping.label && mapping.label.value && mapping.label.value.length)
+  const leafLabel = (d) =>
+    hasLabel
+      ? Array.isArray(d.data[1].label)
+        ? d.data[1].label
+        : [d.data[1].label]
+      : showLeafNames
+      ? [d.data[0]]
+      : []
 
   texts
     .selectAll('tspan')
-    .data((d, i, a) => {
-      return Array.isArray(d.data[1].label)
-        ? d.data[1].label
-        : [d.data[1].label]
-    })
+    .data((d) => leafLabel(d))
     .join('tspan')
     .attr('x', 3)
     .attr('y', (d, i) => i * 1.1 + 0.2 + 'em')
     .text((d, i) => {
-      if (d && mapping.label.dataType[i].type === 'date') {
+      if (d && hasLabel && mapping.label.dataType[i].type === 'date') {
         return d3.timeFormat(dateFormats[mapping.label.dataType[i].dateFormat])(
           d
         )
@@ -184,11 +203,17 @@ export function render(
         return d
       }
     })
-    .styles((d, i) => styles[labelStyles[i]])
+    .styles((d, i) => styles[labelStyles[i]] || styles.labelPrimary)
+
+  // the name takes the colour that reads on its rectangle
+  texts.each(function (d) {
+    const ink = readableOn(colorScale(d.data[1].color))
+    d3.select(this).style('fill', ink).selectAll('tspan').style('fill', ink)
+  })
 
   if (showLabelsOutline) {
     // NOTE: Adobe Illustrator does not support paint-order attr
-    d3.selectAll('.txt').styles(styles.labelOutline)
+    svg.selectAll('.txt').styles(styles.labelOutline)
   }
 
   if (showLegend) {

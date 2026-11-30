@@ -1,11 +1,16 @@
 import * as d3 from 'd3'
 import * as d3Sankey from 'd3-sankey-circular'
+import { labelsOcclusion } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 
 /*
 Credits:
 Inspired by https://observablehq.com/@d3/sankey-diagram
 */
+
+// a node's value as written on it: whole numbers as they are, others with up to 2 decimals
+const formatValue = (v) =>
+  Number.isInteger(v) ? d3.format(',')(v) : d3.format(',.2~f')(v)
 
 export function render(
   svgNode,
@@ -33,6 +38,10 @@ export function render(
     iterations,
     //labels
     showValues,
+    showLabels,
+    autoHideLabels,
+    showLabelsOutline,
+    colorNodes,
     // color scale
     colorScale,
   } = visualOptions
@@ -109,7 +118,7 @@ export function render(
     .attr('y', (d) => d.y0)
     .attr('height', (d) => d.y1 - d.y0)
     .attr('width', (d) => d.x1 - d.x0)
-    .attr('fill', 'black')
+    .attr('fill', (d) => (colorNodes ? colorScale(d.sourceLinks.length ? d.id : d.targetLinks.length ? d.targetLinks[0].source.id : d.id) : 'black'))
     .append('title')
     .text((d) => `${d.id}: ${d.value}`)
 
@@ -133,12 +142,14 @@ export function render(
 
   const nodesLabels = svg
     .append('g')
+    .attr('id', 'labels')
     .selectAll('text')
-    .data(network.nodes)
+    .data(showLabels ? network.nodes : [])
     .join('text')
-    .attr('x', (d) => (d.x0 < width / 2 ? d.x1 + 4 : d.x0 - 4))
+    .attr('class', 'ig-label')
+    .attr('x', (d) => (d.x0 < chartWidth / 2 ? d.x1 + 4 : d.x0 - 4))
     .attr('y', (d) => d.y0 + (d.y1 - d.y0) / 2)
-    .attr('text-anchor', (d) => (d.x0 < width / 2 ? 'start' : 'end'))
+    .attr('text-anchor', (d) => (d.x0 < chartWidth / 2 ? 'start' : 'end'))
 
   nodesLabels
     .append('tspan')
@@ -150,14 +161,23 @@ export function render(
     nodesLabels
       .append('tspan')
       .attr('alignment-baseline', 'middle')
-      .attr('x', (d) => (d.x0 < width / 2 ? d.x1 + 4 : d.x0 - 4))
+      .attr('x', (d) => (d.x0 < chartWidth / 2 ? d.x1 + 4 : d.x0 - 4))
       .attr('dy', parseFloat(styles.labelPrimary.fontSize) + 2)
-      .text((d) => d.value)
+      .text((d) => formatValue(d.value))
       .styles(styles.labelSecondary)
 
     nodesLabels.attr(
       'transform',
       `translate(0,${-parseFloat(styles.labelSecondary.fontSize) / 2})`
     )
+  }
+
+  if (showLabels && showLabelsOutline) {
+    // NOTE: Adobe Illustrator does not support paint-order attr
+    nodesLabels.styles(styles.labelOutline)
+  }
+
+  if (showLabels && autoHideLabels) {
+    labelsOcclusion(nodesLabels, (d) => d.value)
   }
 }

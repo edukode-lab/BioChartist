@@ -72,6 +72,17 @@ const layoutGroups = (data, mapping, sortGroupsBy) => {
   return groups
 }
 
+// width of a text in the axis font, to leave room for the names of the groups
+function textWidth(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '10px Arial, sans-serif'
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * 5.5
+  }
+}
+
 export function render(
   svgNode,
   data,
@@ -107,10 +118,16 @@ export function render(
     left: marginLeft,
   }
 
-  const chartWidth = width - margin.left - margin.right
-  const chartHeight = height - margin.top - margin.bottom
-
   const groups = layoutGroups(data, mapping, sortGroupsBy)
+
+  // The names of the groups stand on the left (unless they follow the bars) and the title of the
+  // x axis goes below the ticks: the plot gives them the room the margins do not have.
+  const widestName = alignLabels ? 0 : d3.max(groups, (g) => textWidth(g[0])) || 0
+  const extraLeft = Math.max(0, widestName + 10 - margin.left)
+  const extraBottom =
+    xAxisPosition === 'top' ? 0 : Math.max(0, 15 + (mapping.startDate.value ? 16 : 0) - margin.bottom)
+  const chartWidth = width - margin.left - extraLeft - margin.right
+  const chartHeight = height - margin.top - margin.bottom - extraBottom
 
   // x scale
   const xMin = d3.min(data, (d) => d.startDate)
@@ -145,6 +162,7 @@ export function render(
     xTicksAmount,
     xTicksOuter,
     label: mapping.startDate.value,
+    labelOffset: 15 + 12,
     showLabel: true,
     axisLabelStyles: styles.axisLabel,
     tickSizeOuter: 0,
@@ -164,7 +182,7 @@ export function render(
   const svg = d3
     .select(svgNode)
     .append('g')
-    .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+    .attr('transform', 'translate(' + (margin.left + extraLeft) + ',' + margin.top + ')')
     .attr('id', 'visualization')
 
   const axisLayer = svg.append('g').attr('id', 'axis')

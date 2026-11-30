@@ -1,6 +1,17 @@
 import * as d3 from 'd3'
-import { legend } from '@rawgraphs/rawgraphs-core'
+import { legend, dateFormats } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles'
+
+// width of a text in the axis font, to leave room for the names around the plot
+function textWidth(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '10px Arial, sans-serif'
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * 5.5
+  }
+}
 
 export function render(
   svgNode,
@@ -38,8 +49,16 @@ export function render(
     left: marginLeft,
   }
 
-  let chartWidth = width - margin.left - margin.right
-  let chartHeight = height - margin.top - margin.bottom
+  // The names of the rows stand on the left, those of the columns turned at the top, and the titles of
+  // the two axes beside them: the plot leaves them the room the margins do not have.
+  const widest = (key) => d3.max(data, (d) => textWidth(d[key])) || 0
+  const yTitleWidth = mapping.y.value ? textWidth(mapping.y.value) * 1.2 : 0
+  const xTitleWidth = mapping.x.value ? textWidth(mapping.x.value) * 1.2 : 0
+  const extraLeft = Math.max(0, Math.max(widest('y') + 14, yTitleWidth + 13) - margin.left)
+  const extraTop = Math.max(0, Math.max(widest('x') * 0.71 + 14, 18) - margin.top)
+  const extraRight = Math.max(0, xTitleWidth * 0.71 + 12 - margin.right)
+  let chartWidth = width - margin.left - margin.right - extraLeft - extraRight
+  let chartHeight = height - margin.top - margin.bottom - extraTop
 
   //check if there are negative values, in case throw error
   data.forEach((d) => {
@@ -133,7 +152,7 @@ export function render(
   const svg = d3
     .select(svgNode)
     .append('g')
-    .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+    .attr('transform', 'translate(' + (margin.left + extraLeft) + ',' + (margin.top + extraTop) + ')')
     .attr('id', 'viz')
 
   if (showGrid) {

@@ -3,6 +3,17 @@ import { legend } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
 
+// width of a text in the label font, to leave room for the names of the axes
+function textWidth(text, size = 12) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = `${size}px Arial, sans-serif`
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * size * 0.55
+  }
+}
+
 export function render(
   svgNode,
   data,
@@ -142,10 +153,25 @@ export function render(
 
   const innerRadius = innerDiameter / 2
 
-  const outerRadius = d3.min([
+  // The names of the axes stand outside the circle: the circle leaves them the room (the widest
+  // name at the sides, one line above and below) and the title of the radar the top.
+  const widestName = d3.max(axesDomain, (n) => textWidth(n)) || 0
+  const titleRoom = showSeriesLabels && mapping.series.value ? 16 : 0
+  const half = d3.min([
     (griddingData[0].width - margin.right - margin.left) / 2,
-    (griddingData[0].height - margin.top - margin.bottom) / 2,
+    (griddingData[0].height - margin.top - margin.bottom - titleRoom) / 2,
   ])
+  // at most half of the cell goes to the names: a small cell keeps a readable circle
+  const outerRadius = Math.max(
+    20,
+    d3.min([
+      half - Math.min(widestName + labelsPadding, half * 0.5),
+      half - Math.min(12 + labelsPadding, half * 0.3),
+    ])
+  )
+  // the circle sits in the middle of its cell
+  const centerX = margin.left + (griddingData[0].width - margin.right - margin.left) / 2
+  const centerY = margin.top + titleRoom + (griddingData[0].height - margin.top - margin.bottom - titleRoom) / 2
 
   const axesScale = d3
     .scaleLinear()
@@ -159,7 +185,8 @@ export function render(
     .rangeRound([innerRadius, outerRadius])
 
   // add grid
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg
       .append('g')
       .attr('id', 'grid')
@@ -197,7 +224,7 @@ export function render(
       .attr('id', d[0])
       .attr(
         'transform',
-        `translate(${outerRadius + margin.left}, ${outerRadius + margin.top})`
+        `translate(${centerX}, ${centerY})`
       )
 
     let axesLayer = viz.append('g').attr('id', 'axes')
@@ -243,7 +270,10 @@ export function render(
     //add a label for each axis
     axesGroups
       .append('text')
-      .attr('text-anchor', 'middle')
+      .attr('text-anchor', (d) => {
+        const c = Math.cos(radialScale(d))
+        return c > 0.3 ? 'start' : c < -0.3 ? 'end' : 'middle'
+      })
       .attr('dy', '0.35em')
       .attr('x', (d) => {
         return Math.cos(radialScale(d)) * (outerRadius + labelsPadding)

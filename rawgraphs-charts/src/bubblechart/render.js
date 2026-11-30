@@ -2,7 +2,7 @@ import * as d3 from 'd3'
 import { legend, dateFormats, labelsOcclusion } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
-import { createXAxis, createYAxis } from '../charts-utils'
+import { createXAxis, createYAxis, manualRange } from '../charts-utils'
 
 export function render(
   svgNode,
@@ -18,7 +18,14 @@ export function render(
     background,
     xOrigin,
     yOrigin,
+    xManual,
+    xMin,
+    xMax,
+    yManual,
+    yMin,
+    yMax,
     maxDiameter,
+    keepInsideAxes = true,
     showStroke,
     showPoints,
     dotsDiameter,
@@ -116,8 +123,22 @@ export function render(
 
   const griddingData = gridding(nestedData)
 
+  // Axis titles sit outside the drawing (x below the ticks, y above the axis);
+  // the plot gives them the room the margins do not have.
+  const extraTop = Math.max(
+    0,
+    (mapping['y'].value ? 18 : 0) +
+      (showSeriesLabels && mapping.series.value ? 14 : 0) -
+      margin.top
+  )
+  const extraBottom = Math.max(
+    0,
+    15 + (mapping['x'].value ? 16 : 0) - margin.bottom
+  )
+
   // draw the grid if asked
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg
       .append('g')
       .attr('id', 'grid')
@@ -139,7 +160,7 @@ export function render(
     .attr('id', 'serieClipPath')
     .append('rect')
     .attr('x', -margin.left)
-    .attr('y', -margin.top)
+    .attr('y', -margin.top - extraTop)
     .attr('width', griddingData[0].width)
     .attr('height', griddingData[0].height)
 
@@ -168,7 +189,10 @@ export function render(
     const selection = d3
       .select(this)
       .append('g')
-      .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+      .attr(
+        'transform',
+        'translate(' + margin.left + ',' + (margin.top + extraTop) + ')'
+      )
 
     // add the clip path
     selection.attr('clip-path', 'url(#serieClipPath)')
@@ -177,7 +201,7 @@ export function render(
     if (showSeriesLabels) {
       d3.select(this)
         .append('text')
-        .attr('y', 4)
+        .attr('y', 12)
         .attr('x', 4)
         .text((d) => d[0])
         .styles(styles.seriesLabel)
@@ -185,7 +209,8 @@ export function render(
 
     // compute each serie width and height
     const seriesWidth = serie.width - margin.right - margin.left
-    const seriesHeight = serie.height - margin.top - margin.bottom
+    const seriesHeight =
+      serie.height - margin.top - margin.bottom - extraTop - extraBottom
     // get series data
     const serieData = serie[1]
 
@@ -217,14 +242,25 @@ export function render(
     const xScale =
       mapping.x.dataType.type === 'date' ? d3.scaleTime() : d3.scaleLinear()
 
-    xScale.domain(xDomain).rangeRound([0, seriesWidth]).nice()
+    // The bubbles are as big as maxRadius: with room of that size on each side none of them
+    // crosses an axis (the axis lines are redrawn full length below)
+    const inset = keepInsideAxes ? Math.min(maxRadius, seriesWidth / 4, seriesHeight / 4) : 0
+
+    // a range typed by hand (numbers only): the bubbles outside it sit on its edge
+    const xRange = mapping.x.dataType.type === 'date' ? null : manualRange(xManual, xMin, xMax)
+    const yRange = mapping.y.dataType.type === 'date' ? null : manualRange(yManual, yMin, yMax)
+    xScale.domain(xRange || xDomain).rangeRound([inset, seriesWidth - inset])
+    if (xRange) xScale.clamp(true)
+    else xScale.nice()
 
     // y scale
 
     const yScale =
       mapping.y.dataType.type === 'date' ? d3.scaleTime() : d3.scaleLinear()
 
-    yScale.domain(yDomain).rangeRound([seriesHeight, 0]).nice()
+    yScale.domain(yRange || yDomain).rangeRound([seriesHeight - inset, inset])
+    if (yRange) yScale.clamp(true)
+    else yScale.nice()
 
     // create axis functions
     // x axis
@@ -238,6 +274,7 @@ export function render(
       xTicksAmount,
       xTicksOuter,
       label: mapping['x'].value,
+      labelOffset: 15 + 12,
       showLabel: true,
       axisLabelStyles: styles.axisLabel,
     })
@@ -249,6 +286,7 @@ export function render(
       yTicksAmount,
       yTicksOuter,
       label: mapping['y'].value,
+      labelAbove: -6,
       showLabel: true,
       axisLabelStyles: styles.axisLabel,
     })
@@ -258,6 +296,12 @@ export function render(
 
     axisLayer.append('g').call(xAxis)
     axisLayer.append('g').call(yAxis)
+
+    if (inset) {
+      // the scales start inside the plot, the axis lines still run from edge to edge
+      axisLayer.select('g:nth-child(1) > .domain').attr('d', `M0.5,6V0.5H${seriesWidth + 0.5}V6`)
+      axisLayer.select('g:nth-child(2) > .domain').attr('d', `M-6,0.5H0.5V${seriesHeight + 0.5}H-6`)
+    }
 
     //create a group for visualization
     const vizLayer = selection.append('g').attr('id', 'viz')
@@ -327,6 +371,7 @@ export function render(
       .join('g')
       .attr('transform', (d) => `translate(${xScale(d.x)},${yScale(d.y)})`)
       .append('text')
+      .attr('data-priority', (d) => d.size) // the app hides overlaps again if the text grows
       .attr('x', 0)
       .attr('y', 0)
       .attr('text-anchor', 'middle')
@@ -354,6 +399,15 @@ export function render(
         const height = sel.node().getBBox().height
         return `translate(0,${-height / 2})`
       })
+    })
+
+    // a name at either end of the plot stays inside the figure
+    labelsLayer.selectAll('text').attr('text-anchor', function (d) {
+      const x = xScale(d.x)
+      const half = this.getBBox().width / 2
+      if (half && x + half > seriesWidth + margin.right) return 'end'
+      if (half && x - half < -margin.left) return 'start'
+      return 'middle'
     })
 
     // add outline

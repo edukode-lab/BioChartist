@@ -14,11 +14,12 @@ import { GOALS, chartInfo } from '../igraphs/chartGuide'
 import { hasTemplate } from '../igraphs/templates'
 import { SAMPLES, sampleName, samplesFor } from '../igraphs/samples'
 import PasteZone from './PasteZone'
+import HeroBackdrop from './HeroBackdrop'
 
 const EXCEL_EXT = /\.(xlsx|xlsm|xlsb|xls|ods)$/i
 const PROJECT_EXT = /\.(igraphs|rawgraphs|json)$/i
 
-// a saved iGraphs / RAWGraphs project (a JSON object with a version and a chart)
+// a saved BioChartist / RAWGraphs project (a JSON object with a version and a chart)
 const isProject = (text) => {
   try {
     const p = JSON.parse(text)
@@ -28,31 +29,48 @@ const isProject = (text) => {
   }
 }
 
-// lab examples built from the chart templates
-const EXAMPLES = [
-  ['rawgraphs.boxplot', '🌱'],
-  ['rawgraphs.linechart', '🧫'],
-  ['rawgraphs.barchart', '🐦'],
-  ['rawgraphs.bubblechart', '🌾'],
-  ['rawgraphs.treemap', '🌿'],
-  ['rawgraphs.sankeydiagram', '🧬'],
-  ['rawgraphs.matrixplot', '🗺'],
-  ['rawgraphs.ganttchart', '📅'],
-]
-const HERO_CHARTS = [
-  ['rawgraphs.barchart', { left: '4%', top: 34, rotate: -8 }],
-  ['rawgraphs.boxplot', { left: '2%', top: 190, rotate: 6 }],
-  ['rawgraphs.linechart', { right: '4%', top: 26, rotate: 7 }],
-  ['rawgraphs.bubblechart', { right: '3%', top: 178, rotate: -5 }],
-]
-const TABS = ['file', 'paste', 'sample']
+const GALLERY_ROWS = 3
+const TABS =['file', 'paste', 'sample']
+
+// drawn rather than typed: text glyphs come from different fonts and end up in different sizes
+const TAB_ICONS = {
+  file: (
+    <>
+      <path d="M12 16V4" />
+      <path d="m7 9 5-5 5 5" />
+      <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+    </>
+  ),
+  paste: (
+    <>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4V3h6v1" />
+      <path d="M9 11h6M9 15h6" />
+    </>
+  ),
+  sample: <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.2 2.7 1-5.9-4.3-4.1 5.9-.8z" />,
+}
+const TabIcon = ({ id }) => (
+  <svg
+    className={S.homeTabIcon}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {TAB_ICONS[id]}
+  </svg>
+)
 
 const isTyping = (el) => {
   const tag = (el && el.tagName ? el.tagName : '').toLowerCase()
   return tag === 'input' || tag === 'textarea' || tag === 'select' || (el && el.isContentEditable)
 }
 
-export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onExample, onSample, picked, setPicked, loadError }) {
+export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSample, picked, setPicked, loadError, theme }) {
   const t = useT()
   const lang = useLang()
   const [tab, setTab] = useState('file')
@@ -61,6 +79,19 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
   const [goal, setGoal] = useState('all')
   const projectInput = useRef(null)
   const panel = useRef(null)
+  // the gallery starts with its first rows; the rest is one click away
+  const gridRef = useRef(null)
+  const [cols, setCols] = useState(4)
+  const [showAll, setShowAll] = useState(false)
+  useEffect(() => {
+    const el = gridRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = () => setCols(Math.max(1, getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length))
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const byId = useMemo(() => Object.fromEntries(charts.map((c) => [c.metadata.id, c])), [charts])
   // messages written for the user are shown as they are; technical ones are introduced
   const errorText = (e) => (e && e.forUser ? e.message : t('data.parseError', { msg: (e && e.message) || String(e) }))
@@ -150,7 +181,10 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
     .map((chart) => ({ chart, info: chartInfo(chart, lang) }))
     .sort((a, b) => a.info.rank - b.info.rank || a.info.name.localeCompare(b.info.name, lang))
   const goals = GOALS.filter((g) => entries.some((e) => e.info.goals.includes(g)))
-  const shown = entries.filter((e) => goal === 'all' || e.info.goals.includes(goal))
+  const filtered = entries.filter((e) => goal === 'all' || e.info.goals.includes(goal))
+  const limit = cols * GALLERY_ROWS
+  const shown = showAll ? filtered : filtered.slice(0, limit)
+  const hiddenCount = filtered.length - shown.length
   const pickedInfo = picked ? chartInfo(picked, lang) : null
   // every dataset shipped with the app, in the gallery's order
   const order = new Map(entries.map((e, i) => [e.chart.metadata.id, i]))
@@ -160,19 +194,8 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
 
   return (
     <div className={S.home}>
-      <section className={S.homeHero}>
-        {HERO_CHARTS.map(([id, pos]) =>
-          byId[id] ? (
-            <div
-              key={id}
-              className={S.heroFloat}
-              aria-hidden="true"
-              style={{ left: pos.left, right: pos.right, top: pos.top, transform: `rotate(${pos.rotate}deg)` }}
-            >
-              <img src={byId[id].metadata.thumbnail} alt="" />
-            </div>
-          ) : null
-        )}
+      <section className={`${S.homeHero} ${S['hero_' + theme]}`}>
+        <HeroBackdrop theme={theme} />
         <h1 className={S.homeTitle}>
           {t('home.title1')} <em>{t('home.title2')}</em>
         </h1>
@@ -190,7 +213,7 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
               className={tab === id ? S.homeTabOn : undefined}
               onClick={() => setTab(id)}
             >
-              {{ file: '⇪', paste: '⎘', sample: '★' }[id]} {t('home.' + id)}
+              <TabIcon id={id} /> {t('home.' + id)}
             </button>
           ))}
         </div>
@@ -259,38 +282,24 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
               <p className={S.small} style={{ marginTop: 0 }}>
                 {t('home.samplesLead')}
               </p>
-              <div className={S.examples}>
-                {EXAMPLES.filter(([id]) => byId[id] && hasTemplate(id)).map(([id, emoji]) => (
-                  <button key={id} type="button" className={S.example} onClick={() => onExample(byId[id])}>
-                    <span className={S.exampleEmoji}>{emoji}</span>
-                    <span>
-                      <b>{t('ex.' + id.replace('rawgraphs.', ''))}</b>
-                      <small>{chartInfo(byId[id], lang).name}</small>
-                    </span>
-                    <span aria-hidden="true">›</span>
-                  </button>
+              <p className={S.moreSamples}>{t('home.moreSamples', { n: samples.length })}</p>
+              <ul className={S.sampleList}>
+                {samples.map((s) => (
+                  <li key={s.url + s.chartId}>
+                    <button type="button" className={S.sampleItem} onClick={() => loadRawSample(s)}>
+                      <img src={byId[s.chartId].metadata.icon} alt="" />
+                      <span>
+                        <b>{sampleName(s, lang)}</b>
+                        <small>
+                          {chartInfo(byId[s.chartId], lang).name}
+                          {s.source ? ` · ${s.source}` : ''}
+                        </small>
+                      </span>
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  </li>
                 ))}
-              </div>
-              <details className={S.moreSamples}>
-                <summary>{t('home.moreSamples', { n: samples.length })}</summary>
-                <ul className={`${S.list} ${S.sampleList}`}>
-                  {samples.map((s) => (
-                    <li key={s.url}>
-                      <button type="button" className={`${S.listItem} ${S.sampleItem}`} onClick={() => loadRawSample(s)}>
-                        <img src={byId[s.chartId].metadata.icon} alt="" />
-                        <span>
-                          <b>{sampleName(s, lang)}</b>
-                          <small>
-                            {chartInfo(byId[s.chartId], lang).name}
-                            {s.source ? ` · ${s.source}` : ''}
-                          </small>
-                        </span>
-                        <span aria-hidden="true">›</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
+              </ul>
             </>
           )}
         </div>
@@ -313,7 +322,7 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
             </button>
           ))}
         </div>
-        <div className={S.homeGrid}>
+        <div className={S.homeGrid} ref={gridRef}>
           {shown.map(({ chart, info }) => {
             const id = chart.metadata.id
             const on = picked && picked.metadata.id === id
@@ -345,6 +354,13 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onEx
             )
           })}
         </div>
+        {filtered.length > limit && (
+          <div className={S.homeMore}>
+            <button type="button" className={S.btn} aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+              {showAll ? t('home.showLess') : t('home.showAll', { n: hiddenCount })} <span aria-hidden="true">{showAll ? '▴' : '▾'}</span>
+            </button>
+          </div>
+        )}
       </section>
 
       <section className={S.homeGuide}>

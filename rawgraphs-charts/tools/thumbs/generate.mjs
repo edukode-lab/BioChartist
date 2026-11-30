@@ -1,0 +1,1084 @@
+// Generates modern chart thumbnails (320x160) in two styles.
+//   node tools/thumbs/generate.mjs            -> docs/miniaturas/{A,B}/*.svg + index.html
+//   node tools/thumbs/generate.mjs --apply A  -> copies style A over src/<chart>/<name>_thumb.svg
+//
+// Style A "Contorno": translucent fill + strong outline, transparent background (the app's reference look).
+// Style B "Sólido":   gradient solid fills on a dark rounded tile.
+// Style C "Journal":  flat colour-blind-safe (Okabe-Ito) fills, thin dark outlines, L-shaped axes with ticks, white background.
+// No text is drawn, so the thumbnails do not depend on any font.
+import * as d3 from 'd3'
+import { sankey, sankeyLinkHorizontal } from 'd3-sankey'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const ROOT = path.resolve(HERE, '../..') // rawgraphs-charts
+const OUT = path.resolve(ROOT, '../docs/miniaturas')
+
+const W = 320
+const H = 160
+const L = 24
+const R = 296
+const T = 16
+const B = 144
+const CX = 160
+const CY = 80
+
+function rng(seed) {
+  return () => {
+    seed |= 0
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+// ---------------------------------------------------------------- styles
+const MID = ['#4F46E5', '#10B981', '#F59E0B', '#F43F5E', '#06B6D4']
+const LIGHT = ['#818CF8', '#34D399', '#FBBF24', '#FB7185', '#22D3EE']
+
+const A = {
+  key: 'A',
+  hue: (i) => MID[i % 5],
+  line: (i) => MID[i % 5],
+  grid: '#E2E8F0',
+  axis: '#94A3B8',
+  muted: '#CBD5E1',
+  ink: '#334155',
+  edge: '#FFFFFF',
+  flow: 0.22,
+  defs: '',
+  bg: '',
+  fill(i, o = {}) {
+    const c = MID[i % 5]
+    const op = o.k == null ? 0.2 : 0.07 + 0.43 * o.k
+    return `fill="${c}" fill-opacity="${op.toFixed(2)}" stroke="${c}" stroke-width="${o.sw ?? 1.75}" stroke-linejoin="round"`
+  },
+  solid(i) {
+    return `fill="${MID[i % 5]}"`
+  },
+  tint(i, k) {
+    return `fill="${MID[i % 5]}" fill-opacity="${(0.1 + 0.5 * k).toFixed(2)}"`
+  },
+  dot(i) {
+    return `fill="${MID[i % 5]}" stroke="#fff" stroke-width="1.5"`
+  },
+  stroke(i, w = 2.25) {
+    return `fill="none" stroke="${MID[i % 5]}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`
+  },
+}
+
+const gradients = MID.map(
+  (c, i) =>
+    `<linearGradient id="g${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${LIGHT[i]}"/><stop offset="1" stop-color="${c}"/></linearGradient>`
+).join('')
+
+const Bs = {
+  key: 'B',
+  hue: (i) => LIGHT[i % 5],
+  line: (i) => LIGHT[i % 5],
+  grid: '#1E293B',
+  axis: '#475569',
+  muted: '#334155',
+  ink: '#CBD5E1',
+  edge: '#0F172A',
+  flow: 0.38,
+  defs:
+    gradients +
+    '<radialGradient id="bg" cx="0.25" cy="0" r="1.2"><stop offset="0" stop-color="#1E293B"/><stop offset="1" stop-color="#0B1120"/></radialGradient>',
+  bg: `<rect width="${W}" height="${H}" rx="14" fill="url(#bg)"/>`,
+  fill(i, o = {}) {
+    const sep = o.sep ? ' stroke="#0F172A" stroke-width="1.5" stroke-linejoin="round"' : ''
+    if (o.soft) return `fill="${MID[i % 5]}" fill-opacity="0.45" stroke="${LIGHT[i % 5]}" stroke-width="${o.sw ?? 2}" stroke-linejoin="round"`
+    if (o.k == null) return `fill="url(#g${i % 5})"${sep}`
+    return `fill="${MID[i % 5]}" fill-opacity="${(0.18 + 0.82 * o.k).toFixed(2)}"${sep}`
+  },
+  solid(i) {
+    return `fill="url(#g${i % 5})"`
+  },
+  tint(i, k) {
+    return `fill="${LIGHT[i % 5]}" fill-opacity="${(0.15 + 0.7 * k).toFixed(2)}"`
+  },
+  dot(i) {
+    return `fill="${LIGHT[i % 5]}" stroke="#0F172A" stroke-width="1.5"`
+  },
+  stroke(i, w = 2.25) {
+    return `fill="none" stroke="${LIGHT[i % 5]}" stroke-width="${w + 0.25}" stroke-linecap="round" stroke-linejoin="round"`
+  },
+}
+
+const OKI = ['#0072B2', '#E69F00', '#009E73', '#D55E00', '#56B4E9']
+const INK = '#1F2937'
+
+const C = {
+  key: 'C',
+  axes: true,
+  hue: (i) => OKI[i % 5],
+  line: (i) => OKI[i % 5],
+  grid: '#E5E7EB',
+  axis: INK,
+  muted: '#D1D5DB',
+  ink: INK,
+  edge: '#FFFFFF',
+  flow: 0.32,
+  defs: '',
+  bg: `<rect width="${W}" height="${H}" fill="#fff"/>`,
+  fill(i, o = {}) {
+    const op = o.soft ? 0.4 : o.k == null ? 0.88 : 0.15 + 0.85 * o.k
+    return `fill="${OKI[i % 5]}" fill-opacity="${op.toFixed(2)}" stroke="${INK}" stroke-width="0.8" stroke-linejoin="round"`
+  },
+  solid(i) {
+    return `fill="${OKI[i % 5]}" stroke="${INK}" stroke-width="0.8"`
+  },
+  tint(i, k) {
+    return `fill="${OKI[i % 5]}" fill-opacity="${(0.2 + 0.8 * k).toFixed(2)}"`
+  },
+  dot(i) {
+    return `fill="${OKI[i % 5]}" stroke="${INK}" stroke-width="0.8"`
+  },
+  stroke(i, w = 2.25) {
+    return `fill="none" stroke="${OKI[i % 5]}" stroke-width="${Math.max(1.25, w - 0.5)}" stroke-linecap="round" stroke-linejoin="round"`
+  },
+}
+
+// ---------------------------------------------------------------- helpers
+const n1 = (v) => +v.toFixed(1)
+const rect = (x, y, w, h, attrs, r = 4) =>
+  `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(Math.max(w, 0))}" height="${n1(Math.max(h, 0))}" rx="${r}" ${attrs}/>`
+const circle = (x, y, r, attrs) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" ${attrs}/>`
+const line = (x1, y1, x2, y2, color, w = 1) =>
+  `<line x1="${n1(x1)}" y1="${n1(y1)}" x2="${n1(x2)}" y2="${n1(y2)}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`
+const pth = (d, attrs) => `<path d="${d}" ${attrs}/>`
+const tr = (x, y, inner) => `<g transform="translate(${x} ${y})">${inner}</g>`
+
+function yAxis(S, ys, y0 = T, y1 = B) {
+  if (!S.axes) return ''
+  let s = line(L, y0, L, y1, S.axis, 1)
+  for (const y of ys) s += line(L - 4, y, L, y, S.axis, 1)
+  return s
+}
+
+function frame(S, grid = 3, opts = {}) {
+  let s = ''
+  const ys = [B]
+  for (let i = 1; i <= grid; i++) {
+    const y = B - ((B - T) * i) / grid
+    ys.push(y)
+    if (!S.axes) s += line(L, y, R, y, S.grid, 1)
+  }
+  s += yAxis(S, ys)
+  if (opts.base !== false) s += line(L, B, R, B, S.axis, 1.5)
+  return s
+}
+
+function hull(points) {
+  return d3.polygonHull(points)
+}
+
+// ---------------------------------------------------------------- charts
+const charts = {}
+
+charts.barchart = (S) => {
+  const y = (v) => B - ((v + 50) / 110) * (B - T)
+  const vals = [52, -18, 30, -42, 16, 38]
+  const step = (R - L) / vals.length
+  const bw = 28
+  let s = ''
+  if (!S.axes) for (const v of [-25, 25, 50]) s += line(L, y(v), R, y(v), S.grid)
+  s += yAxis(S, [-50, -25, 0, 25, 50].map(y), y(-50), y(60))
+  s += line(L, y(0), R, y(0), S.axis, 1.5)
+  vals.forEach((v, i) => {
+    const x = L + i * step + (step - bw) / 2
+    const top = Math.min(y(v), y(0))
+    s += rect(x, top, bw, Math.abs(y(v) - y(0)), S.fill(v < 0 ? 3 : 0, { sep: false }))
+  })
+  return s
+}
+
+charts.barchartmultiset = (S) => {
+  const y = (v) => B - (v / 14) * (B - T)
+  const data = [
+    [9, 7, 12],
+    [8, 13, 6],
+    [4, 10, 8],
+    [2, 6, 11],
+  ]
+  const gw = (R - L) / data.length
+  const bw = 16
+  let s = frame(S, 3)
+  data.forEach((g, gi) => {
+    g.forEach((v, i) => {
+      const x = L + gi * gw + (gw - (3 * bw + 6)) / 2 + i * (bw + 3)
+      s += rect(x, y(v), bw, B - y(v), S.fill(i), 4)
+    })
+  })
+  return s
+}
+
+charts.barchartstacked = (S) => {
+  const data = [
+    [8, 5, 3],
+    [10, 6, 4],
+    [7, 8, 5],
+    [12, 7, 6],
+    [9, 10, 4],
+    [11, 6, 8],
+  ]
+  const y = (v) => (v / 28) * (B - T)
+  const step = (R - L) / data.length
+  const bw = 30
+  let s = frame(S, 3)
+  data.forEach((col, ci) => {
+    let acc = 0
+    col.forEach((v, i) => {
+      const x = L + ci * step + (step - bw) / 2
+      const h = y(v)
+      s += rect(x, B - acc - h, bw, h, S.fill(i, { sep: true, sw: 1.5 }), 3)
+      acc += h
+    })
+  })
+  return s
+}
+
+function flowDiagram(S, nodesDef, linksDef, { nodeWidth, nodePadding, cols }) {
+  const nodes = nodesDef.map((n) => ({ ...n }))
+  const links = linksDef.map((l) => ({ ...l }))
+  const layout = sankey()
+    .nodeId((d) => d.id)
+    .nodeWidth(nodeWidth)
+    .nodePadding(nodePadding)
+    .nodeSort((a, b) => a.order - b.order)
+    .linkSort(null)
+    .nodeAlign((n) => n.col)
+    .extent([
+      [L, T],
+      [R, B],
+    ])
+  const g = layout({ nodes, links })
+  let s = ''
+  for (const l of g.links) {
+    s += pth(
+      sankeyLinkHorizontal()(l),
+      `fill="none" stroke="${S.hue(l.source.cat)}" stroke-opacity="${S.flow}" stroke-width="${n1(Math.max(l.width, 1))}"`
+    )
+  }
+  for (const n of g.nodes) {
+    s += rect(n.x0, n.y0, n.x1 - n.x0, n.y1 - n.y0, S.solid(n.cat), 2.5)
+  }
+  return s
+}
+
+charts.sankeydiagram = (S) =>
+  flowDiagram(
+    S,
+    [
+      { id: 's1', col: 0, order: 0, cat: 0 },
+      { id: 's2', col: 0, order: 1, cat: 1 },
+      { id: 's3', col: 0, order: 2, cat: 2 },
+      { id: 'm1', col: 1, order: 0, cat: 0 },
+      { id: 'm2', col: 1, order: 1, cat: 3 },
+      { id: 'm3', col: 1, order: 2, cat: 4 },
+      { id: 'e1', col: 2, order: 0, cat: 1 },
+      { id: 'e2', col: 2, order: 1, cat: 2 },
+    ],
+    [
+      { source: 's1', target: 'm1', value: 8 },
+      { source: 's1', target: 'm2', value: 4 },
+      { source: 's2', target: 'm2', value: 6 },
+      { source: 's2', target: 'm3', value: 3 },
+      { source: 's3', target: 'm1', value: 3 },
+      { source: 's3', target: 'm3', value: 5 },
+      { source: 'm1', target: 'e1', value: 7 },
+      { source: 'm1', target: 'e2', value: 4 },
+      { source: 'm2', target: 'e1', value: 3 },
+      { source: 'm2', target: 'e2', value: 7 },
+      { source: 'm3', target: 'e2', value: 8 },
+    ],
+    { nodeWidth: 9, nodePadding: 12 }
+  )
+
+charts.alluvialdiagram = (S) => {
+  const ids = ['a', 'b', 'c']
+  const nodes = []
+  for (let c = 0; c < 3; c++) ids.forEach((k, i) => nodes.push({ id: k + c, col: c, order: i, cat: i }))
+  const v = [
+    [
+      [6, 3, 1],
+      [2, 5, 3],
+      [1, 2, 6],
+    ],
+    [
+      [5, 2, 2],
+      [3, 6, 1],
+      [1, 2, 5],
+    ],
+  ]
+  const links = []
+  v.forEach((m, c) =>
+    m.forEach((row, i) => row.forEach((val, j) => links.push({ source: ids[i] + c, target: ids[j] + (c + 1), value: val })))
+  )
+  return flowDiagram(S, nodes, links, { nodeWidth: 12, nodePadding: 12 })
+}
+
+charts.arcdiagram = (S) => {
+  const n = 12
+  const base = 122
+  const xs = d3.range(n).map((i) => L + 8 + (i * (R - L - 16)) / (n - 1))
+  const edges = [
+    [0, 3, 0],
+    [1, 6, 1],
+    [2, 4, 0],
+    [3, 9, 2],
+    [4, 11, 3],
+    [5, 7, 1],
+    [6, 10, 4],
+    [0, 8, 2],
+    [7, 11, 3],
+    [8, 10, 4],
+  ]
+  let s = line(L, base, R, base, S.axis, 1.5)
+  for (const [a, b, c] of edges) {
+    const rx = (xs[b] - xs[a]) / 2
+    s += pth(`M${n1(xs[a])} ${base}A${n1(rx)} ${n1(rx * 0.7)} 0 0 1 ${n1(xs[b])} ${base}`, S.stroke(c, 2) + ' opacity=".8"')
+  }
+  xs.forEach((x, i) => {
+    s += circle(x, base, 4.5, S.dot([0, 1, 0, 2, 3, 1, 4, 1, 2, 0, 4, 3][i]))
+  })
+  return s
+}
+
+charts.beeswarm = (S) => {
+  const rand = rng(7)
+  const pts = d3
+    .range(46)
+    .map(() => {
+      const g = Math.floor(rand() * 5)
+      const x = d3.randomNormal.source(rand)([0.2, 0.5, 0.72, 0.38, 0.85][g], 0.11)()
+      return { x: L + 12 + Math.min(0.99, Math.max(0.01, x)) * (R - L - 24), r: 4 + rand() * 4, g }
+    })
+    .sort((a, b) => a.x - b.x)
+  const placed = []
+  const yc = 82
+  for (const p of pts) {
+    for (let t = 0; t < 120; t++) {
+      const dy = Math.ceil(t / 2) * (t % 2 ? 1 : -1) * 1.5
+      const y = yc + dy
+      if (placed.every((q) => Math.hypot(q.x - p.x, q.y - y) >= q.r + p.r + 0.8)) {
+        p.y = y
+        break
+      }
+    }
+    placed.push(p)
+  }
+  let s = line(L, B, R, B, S.axis, 1.5)
+  for (const p of placed) s += circle(p.x, p.y, p.r, S.fill(p.g, { sw: 1.5 }))
+  return s
+}
+
+charts.boxplot = (S) => {
+  const xs = [62, 128, 194, 260]
+  const data = [
+    { lo: 96, q1: 80, md: 70, q3: 58, hi: 40, out: [28] },
+    { lo: 124, q1: 104, md: 90, q3: 66, hi: 40, out: [] },
+    { lo: 120, q1: 106, md: 98, q3: 84, hi: 66, out: [50] },
+    { lo: 130, q1: 94, md: 86, q3: 76, hi: 56, out: [] },
+  ]
+  let s = frame(S, 3)
+  data.forEach((d, i) => {
+    const x = xs[i]
+    const c = S.line(i)
+    s += line(x, d.lo, x, d.q1, c, 2)
+    s += line(x, d.q3, x, d.hi, c, 2)
+    s += line(x - 8, d.lo, x + 8, d.lo, c, 2)
+    s += line(x - 8, d.hi, x + 8, d.hi, c, 2)
+    s += rect(x - 19, d.q3, 38, d.q1 - d.q3, S.fill(i), 5)
+    s += line(x - 19, d.md, x + 19, d.md, c, 3)
+    for (const o of d.out) s += circle(x, o, 3.2, S.dot(i))
+  })
+  return s
+}
+
+charts.bubblechart = (S) => {
+  const rand = rng(21)
+  const pts = []
+  for (let k = 0; k < 40 && pts.length < 17; k++) {
+    const r = 4 + rand() * rand() * 15
+    const x = L + 16 + rand() * (R - L - 32)
+    const y = T + 14 + rand() * (B - T - 28)
+    if (pts.every((q) => Math.hypot(q.x - x, q.y - y) > (q.r + r) * 0.8)) pts.push({ x, y, r, g: pts.length % 5 })
+  }
+  pts.sort((a, b) => b.r - a.r)
+  let s = frame(S, 3)
+  for (const p of pts) s += circle(p.x, p.y, p.r, S.fill(p.g, { sw: 1.5 }))
+  return s
+}
+
+charts.bumpchart = (S) => {
+  const cols = 5
+  const xs = d3.range(cols).map((i) => 40 + (i * 240) / (cols - 1))
+  const ranks = [
+    [0, 1, 0, 1, 2],
+    [1, 0, 2, 0, 0],
+    [2, 3, 1, 2, 1],
+    [3, 2, 3, 4, 3],
+    [4, 4, 4, 3, 4],
+  ]
+  const y = (r) => 28 + r * 26
+  let s = ''
+  for (const x of xs) s += line(x, T, x, B, S.grid, 1)
+  ranks.forEach((rs, i) => {
+    let d = `M${xs[0]} ${y(rs[0])}`
+    for (let c = 1; c < cols; c++) {
+      const mx = (xs[c - 1] + xs[c]) / 2
+      d += `C${mx} ${y(rs[c - 1])} ${mx} ${y(rs[c])} ${xs[c]} ${y(rs[c])}`
+    }
+    s += pth(d, S.stroke(i, 3))
+  })
+  ranks.forEach((rs, i) => rs.forEach((r, c) => (s += circle(xs[c], y(r), 5.5, S.dot(i)))))
+  return s
+}
+
+charts.chorddiagram = (S) => {
+  const m = [
+    [0, 6, 3, 4, 1],
+    [6, 0, 2, 3, 3],
+    [3, 2, 0, 5, 2],
+    [4, 3, 5, 0, 4],
+    [1, 3, 2, 4, 0],
+  ]
+  const ch = d3.chord().padAngle(0.07)(m)
+  const arc = d3.arc().innerRadius(60).outerRadius(67)
+  const rib = d3.ribbon().radius(57)
+  let s = ''
+  for (const c of ch) s += pth(rib(c), S.fill(c.source.index, { sw: 1, sep: true }))
+  for (const g of ch.groups) s += pth(arc(g), S.solid(g.index))
+  return tr(CX, CY, s)
+}
+
+charts.circlepacking = (S) => {
+  const data = {
+    children: [
+      { children: [{ v: 9 }, { v: 6 }, { v: 4 }, { v: 3 }] },
+      { children: [{ v: 7 }, { v: 5 }, { v: 3 }] },
+      { children: [{ v: 6 }, { v: 4 }] },
+    ],
+  }
+  const root = d3
+    .hierarchy(data)
+    .sum((d) => d.v || 0)
+    .sort((a, b) => b.value - a.value)
+  d3.pack().size([146, 146]).padding(5)(root)
+  let s = ''
+  for (const n of root.descendants()) {
+    if (n.depth === 0) s += circle(n.x, n.y, n.r, `fill="none" stroke="${S.muted}" stroke-width="1.5"`)
+    else if (n.depth === 1) s += circle(n.x, n.y, n.r, `fill="none" stroke="${S.axis}" stroke-width="1" stroke-dasharray="2 3"`)
+  }
+  root.leaves().forEach((n) => (s += circle(n.x, n.y, n.r, S.fill(root.children.indexOf(n.parent), { sw: 1.5 }))))
+  return tr(CX - 73, CY - 73, s)
+}
+
+function clusterTree() {
+  return {
+    children: [
+      { children: [{}, {}, {}] },
+      { children: [{}, {}] },
+      { children: [{}, {}, {}] },
+    ],
+  }
+}
+
+charts.circularDendrogram = (S) => {
+  const root = d3.hierarchy(clusterTree())
+  d3.cluster().size([(2 * Math.PI * 7) / 8, 62]).separation(() => 1)(root)
+  const link = d3
+    .linkRadial()
+    .angle((d) => d.x)
+    .radius((d) => d.y)
+  const pt = (d) => [Math.sin(d.x) * d.y, -Math.cos(d.x) * d.y]
+  let s = ''
+  for (const l of root.links()) s += pth(link(l), `fill="none" stroke="${S.axis}" stroke-width="1.5" stroke-linecap="round"`)
+  for (const n of root.descendants()) {
+    const [x, y] = pt(n)
+    if (n.depth === 0) s += circle(x, y, 4, `fill="${S.axis}"`)
+    else if (n.children) s += circle(x, y, 3.5, `fill="${S.muted}" stroke="${S.axis}" stroke-width="1.5"`)
+    else s += circle(x, y, 5.5, S.fill(root.children.indexOf(n.parent), { sw: 1.75 }))
+  }
+  return tr(CX, CY, s)
+}
+
+charts.dendrogram = (S) => {
+  const root = d3.hierarchy(clusterTree())
+  d3.cluster().size([B - T - 16, R - L - 40]).separation(() => 1)(root)
+  const link = d3
+    .linkHorizontal()
+    .x((d) => d.y)
+    .y((d) => d.x)
+  let s = ''
+  for (const l of root.links()) s += pth(link(l), `fill="none" stroke="${S.axis}" stroke-width="1.5" stroke-linecap="round"`)
+  for (const n of root.descendants()) {
+    if (n.depth === 0) s += circle(n.y, n.x, 4, `fill="${S.axis}"`)
+    else if (n.children) s += circle(n.y, n.x, 3.5, `fill="${S.muted}" stroke="${S.axis}" stroke-width="1.5"`)
+    else s += circle(n.y, n.x, 5.5, S.fill(root.children.indexOf(n.parent), { sw: 1.75 }))
+  }
+  return tr(L + 6, T + 8, s)
+}
+
+charts.contourPlot = (S) => {
+  const gw = 80
+  const gh = 40
+  const sc = 4
+  const centers = [
+    [27, 21, 7, 5, 1],
+    [50, 24, 8, 6, 0.8],
+    [40, 17, 5, 4, 0.5],
+  ]
+  const vals = new Array(gw * gh)
+  for (let j = 0; j < gh; j++)
+    for (let i = 0; i < gw; i++) {
+      let v = 0
+      for (const [cx, cy, sx, sy, a] of centers) v += a * Math.exp(-(((i - cx) / sx) ** 2 + ((j - cy) / sy) ** 2) / 2)
+      vals[j * gw + i] = v
+    }
+  const cont = d3.contours().size([gw, gh]).thresholds([0.12, 0.3, 0.5, 0.72, 0.92])(vals)
+  const geo = d3.geoPath(d3.geoTransform({ point(x, y) { this.stream.point(x * sc, y * sc) } }))
+  let s = ''
+  cont.forEach((c, i) => {
+    s += pth(geo(c), S.fill(0, { k: (i + 0.6) / cont.length, sw: 1.5 }))
+  })
+  const rand = rng(5)
+  for (let i = 0; i < 16; i++) {
+    const [cx, cy, sx, sy] = centers[i % 3]
+    const x = (cx + (rand() - 0.5) * sx * 2.4) * sc
+    const y = (cy + (rand() - 0.5) * sy * 2.4) * sc
+    s += circle(x, y, 2.2, S.dot(0))
+  }
+  return s
+}
+
+charts.convexHull = (S) => {
+  const rand = rng(11)
+  const clusters = [
+    { c: [92, 92], s: [46, 28], g: 2 },
+    { c: [218, 70], s: [44, 34], g: 0 },
+  ]
+  let s = frame(S, 3)
+  clusters.forEach(({ c, s: sp, g }) => {
+    const pts = d3.range(9).map(() => [c[0] + (rand() - 0.5) * sp[0] * 2, c[1] + (rand() - 0.5) * sp[1] * 2])
+    const h = hull(pts)
+    s += pth('M' + h.map((p) => p.map(n1).join(' ')).join('L') + 'Z', S.fill(g, { sw: 2 }))
+    for (const p of pts) s += circle(p[0], p[1], 3.2, S.dot(g))
+  })
+  return s
+}
+
+charts.ganttChart = (S) => {
+  const rows = [
+    [0.04, 0.3],
+    [0.2, 0.52],
+    [0.34, 0.48],
+    [0.46, 0.86],
+    [0.6, 0.94],
+    [0.1, 0.38],
+    [0.5, 0.72],
+  ]
+  const rh = (B - T) / rows.length
+  let s = ''
+  for (let i = 1; i <= 4; i++) s += line(L + ((R - L) * i) / 5, T, L + ((R - L) * i) / 5, B, S.grid)
+  s += line(L, B, R, B, S.axis, 1.5)
+  rows.forEach(([a, b], i) => {
+    s += rect(L + a * (R - L), T + i * rh + 4, (b - a) * (R - L), rh - 8, S.fill([0, 1, 2, 3, 4, 0, 1][i], { sw: 1.5 }), (rh - 8) / 2)
+  })
+  return s
+}
+
+charts.hexagonalBinning = (S) => {
+  const r = 15
+  const w = Math.sqrt(3) * r
+  const rand = rng(3)
+  let s = ''
+  const cx0 = CX
+  const cy0 = CY
+  for (let row = -4; row <= 4; row++) {
+    for (let col = -8; col <= 8; col++) {
+      const x = cx0 + col * w + (row % 2 ? w / 2 : 0)
+      const y = cy0 + row * r * 1.5
+      if (x < L + 2 || x > R - 2 || y < T + 2 || y > B - 2) continue
+      const d = Math.hypot((x - 150) / 110, (y - 78) / 62)
+      const k = Math.exp(-d * d * 1.6) * (0.75 + 0.25 * rand())
+      if (k < 0.12) continue
+      const pts = d3.range(6).map((i) => {
+        const a = (Math.PI / 3) * i + Math.PI / 6
+        return [x + (r - 1.2) * Math.cos(a), y + (r - 1.2) * Math.sin(a)]
+      })
+      s += pth('M' + pts.map((p) => p.map(n1).join(' ')).join('L') + 'Z', S.fill(1, { k, sw: 1.25, sep: false }))
+    }
+  }
+  return s
+}
+
+charts.horizongraph = (S) => {
+  const rows = 4
+  const rh = (B - T - (rows - 1) * 4) / rows
+  const rand = rng(9)
+  const n = 14
+  let s = ''
+  for (let r = 0; r < rows; r++) {
+    const top = T + r * (rh + 4)
+    const v = d3.range(n).map((i) => 0.5 + 0.5 * Math.sin(i * (0.5 + 0.15 * r) + r * 1.7) * (0.6 + 0.4 * rand()))
+    const x = d3.scaleLinear([0, n - 1], [L, R])
+    const mk = (f) =>
+      d3
+        .area()
+        .x((_, i) => x(i))
+        .y0(top + rh)
+        .y1((d) => top + rh - f(d) * rh)
+        .curve(d3.curveMonotoneX)(v)
+    s += `<clipPath id="hz${r}"><rect x="${L}" y="${top}" width="${R - L}" height="${rh}" rx="5"/></clipPath>`
+    s += `<g clip-path="url(#hz${r})">${rect(L, top, R - L, rh, `fill="${S.grid}"`, 0)}`
+    s += pth(mk((d) => Math.min(d * 2, 1) * 0.9), S.tint(r % 5, 0.35))
+    s += pth(mk((d) => Math.max(d * 2 - 1, 0)), S.tint(r % 5, 1))
+    s += '</g>'
+  }
+  return s
+}
+
+charts.linechart = (S) => {
+  const series = [
+    [0.2, 0.34, 0.3, 0.52, 0.46, 0.7, 0.62, 0.86],
+    [0.5, 0.42, 0.56, 0.4, 0.5, 0.36, 0.44, 0.3],
+    [0.12, 0.2, 0.16, 0.26, 0.34, 0.28, 0.4, 0.5],
+  ]
+  const order = [0, 1, 3]
+  const x = d3.scaleLinear([0, 7], [L + 8, R - 8])
+  const y = d3.scaleLinear([0, 1], [B - 6, T + 4])
+  let s = frame(S, 3)
+  const area = d3
+    .area()
+    .x((_, i) => x(i))
+    .y0(B)
+    .y1((d) => y(d))
+    .curve(d3.curveMonotoneX)
+  s += pth(area(series[0]), `fill="${S.hue(order[0])}" fill-opacity="${S.key === 'B' ? 0.18 : 0.1}"`)
+  series.forEach((v, i) => {
+    const ln = d3
+      .line()
+      .x((_, k) => x(k))
+      .y((d) => y(d))
+      .curve(d3.curveMonotoneX)
+    s += pth(ln(v), S.stroke(order[i], 2.5))
+    s += circle(x(7), y(v[7]), 4.5, S.dot(order[i]))
+  })
+  return s
+}
+
+charts.matrixplot = (S) => {
+  const cols = 9
+  const rows = 4
+  const gap = 4
+  const cw = (R - L - gap * (cols - 1)) / cols
+  const ch = (B - T - gap * (rows - 1)) / rows
+  let s = ''
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const k = 0.5 + 0.5 * Math.sin(c * 0.9 + r * 1.7) * Math.cos(c * 0.35 - r * 0.8)
+      s += rect(L + c * (cw + gap), T + r * (ch + gap), cw, ch, S.fill(0, { k: Math.max(0.05, k), sw: 1.25, sep: false }), 4)
+    }
+  return s
+}
+
+charts.calendarHeatmap = (S) => {
+  const weeks = 20
+  const size = 10
+  const gap = 2
+  const groupGap = 8
+  const rand = rng(23)
+  const w = weeks * (size + gap) + 3 * groupGap
+  const x0 = (W - w) / 2
+  const y0 = (H - 7 * (size + gap)) / 2 + 1
+  let s = ''
+  for (let c = 0; c < weeks; c++)
+    for (let r = 0; r < 7; r++) {
+      const wave = 0.5 + 0.5 * Math.sin(c * 0.55 + 1)
+      const k = Math.min(1, Math.max(0, (r >= 5 ? 0.25 : 0.55) * wave + 0.45 * rand() * (r >= 5 ? 0.5 : 1)))
+      const x = x0 + c * (size + gap) + Math.floor(c / 5) * groupGap
+      s += rect(x, y0 + r * (size + gap), size, size, S.fill(S.key === 'C' ? 2 : 1, { k: Math.max(0.06, k), sw: 1, sep: false }), 2.5)
+    }
+  return s
+}
+
+charts.meanerror = (S) => {
+  const xs = [80, 160, 240]
+  const tops = [96, 66, 82]
+  const err = [14, 12, 15]
+  let s = line(L, B, R, B, S.axis, 1.5) + yAxis(S, [B, 112, 80, 48, 16])
+  xs.forEach((x, i) => {
+    s += rect(x - 28, tops[i], 56, B - tops[i], S.fill(i), 5)
+  })
+  const rand = rng(4)
+  xs.forEach((x, i) => {
+    const c = S.ink
+    s += line(x, tops[i] - err[i], x, tops[i] + err[i], c, 2)
+    s += line(x - 8, tops[i] - err[i], x + 8, tops[i] - err[i], c, 2)
+    s += line(x - 8, tops[i] + err[i], x + 8, tops[i] + err[i], c, 2)
+    for (let k = 0; k < 3; k++) s += circle(x - 14 + k * 14, tops[i] + (rand() - 0.5) * err[i] * 2.4 + 2, 3, S.dot(i))
+  })
+  const yb = 40
+  s += pth(`M${xs[0]} ${tops[0] - err[0] - 6}V${yb}H${xs[2]}V${tops[2] - err[2] - 6}`, `fill="none" stroke="${S.ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"`)
+  const mx = (xs[0] + xs[2]) / 2
+  for (let k = -1; k <= 1; k++) {
+    const x = mx + k * 11
+    const y = yb - 8
+    for (const a of [0, 60, 120]) {
+      const dx = Math.cos((a * Math.PI) / 180) * 3.6
+      const dy = Math.sin((a * Math.PI) / 180) * 3.6
+      s += line(x - dx, y - dy, x + dx, y + dy, S.ink, 1.4)
+    }
+  }
+  return s
+}
+
+charts.parallelcoordinates = (S) => {
+  const xs = [40, 120, 200, 280]
+  const rand = rng(17)
+  let s = ''
+  const lines = []
+  for (let i = 0; i < 18; i++) {
+    const g = i % 3
+    const prof = [
+      [0.3, 0.78, 0.4, 0.72],
+      [0.62, 0.4, 0.7, 0.3],
+      [0.82, 0.62, 0.22, 0.52],
+    ][g]
+    const v = prof.map((b) => Math.min(0.95, Math.max(0.05, b + (rand() - 0.5) * 0.24)))
+    lines.push({ g, v })
+  }
+  for (const l of lines) {
+    const d = xs.map((x, k) => `${k ? 'L' : 'M'}${x} ${n1(T + 6 + (1 - l.v[k]) * (B - T - 12))}`).join('')
+    s += pth(d, S.stroke([0, 1, 3][l.g], 1.75) + ' opacity=".62"')
+  }
+  for (const x of xs) s = line(x, T, x, B, S.axis, 2) + s
+  return s
+}
+
+charts.piechart = (S) => {
+  const mk = (cx, cy, r, vals, rot) => {
+    const arcs = d3.pie().sort(null).padAngle(0.012).startAngle(rot).endAngle(rot + 2 * Math.PI)(vals)
+    const arc = d3.arc().innerRadius(0).outerRadius(r)
+    return tr(cx, cy, arcs.map((a, i) => pth(arc(a), S.fill(i, { sw: 1.75, sep: true }))).join(''))
+  }
+  return mk(102, CY, 60, [38, 27, 20, 15], 0.2) + mk(240, CY + 6, 40, [30, 34, 36], 1.6)
+}
+
+charts.radarchart = (S) => {
+  const n = 5
+  const ang = (i) => (i / n) * 2 * Math.PI
+  const pt = (i, v) => [Math.sin(ang(i)) * v * 62, -Math.cos(ang(i)) * v * 62]
+  const poly = (vals) => 'M' + vals.map((v, i) => pt(i, v).map(n1).join(' ')).join('L') + 'Z'
+  let s = ''
+  for (const lv of [0.33, 0.66, 1]) s += pth(poly(d3.range(n).map(() => lv)), `fill="none" stroke="${S.grid}" stroke-width="1.25" stroke-linejoin="round"`)
+  for (let i = 0; i < n; i++) s += line(0, 0, pt(i, 1)[0], pt(i, 1)[1], S.grid, 1.25)
+  const a = [0.9, 0.55, 0.8, 0.45, 0.7]
+  const b = [0.5, 0.85, 0.4, 0.8, 0.35]
+  s += pth(poly(b), S.fill(1, { sw: 2, soft: true }))
+  s += pth(poly(a), S.fill(0, { sw: 2, soft: true }))
+  a.forEach((v, i) => (s += circle(pt(i, v)[0], pt(i, v)[1], 3.6, S.dot(0))))
+  b.forEach((v, i) => (s += circle(pt(i, v)[0], pt(i, v)[1], 3.6, S.dot(1))))
+  return tr(CX, CY + 2, s)
+}
+
+charts.radialbarchart = (S) => {
+  const sweep = (270 * Math.PI) / 180
+  const vals = [0.92, 0.76, 0.6, 0.44, 0.3]
+  const outerMax = 70
+  const hole = 16
+  const step = (outerMax - hole) / vals.length
+  const bw = step - 4
+  const ring = (i, to) =>
+    d3
+      .arc()
+      .innerRadius(outerMax - i * step - bw)
+      .outerRadius(outerMax - i * step)
+      .startAngle(0)
+      .endAngle(to)
+      .cornerRadius(bw / 2)()
+  let s = ''
+  vals.forEach((v, i) => {
+    s += pth(ring(i, sweep), `fill="${S.muted}" fill-opacity="0.35"`)
+  })
+  vals.forEach((v, i) => {
+    s += pth(ring(i, sweep * v), S.fill(i, { sw: 1.75 }))
+  })
+  return tr(CX, CY, s)
+}
+
+charts.slopechart = (S) => {
+  const xl = 100
+  const xr = 220
+  const pairs = [
+    [30, 40],
+    [48, 30],
+    [64, 96],
+    [86, 70],
+    [106, 124],
+    [128, 104],
+  ]
+  let s = line(xl, T, xl, B, S.axis, 1.5) + line(xr, T, xr, B, S.axis, 1.5)
+  pairs.forEach(([a, b], i) => {
+    const c = [0, 1, 2, 3, 4, 0][i]
+    s += pth(`M${xl} ${a}L${xr} ${b}`, S.stroke(c, 2.25))
+    s += circle(xl, a, 4.8, S.dot(c)) + circle(xr, b, 4.8, S.dot(c))
+  })
+  return s
+}
+
+charts.streamgraph = (S) => {
+  const n = 10
+  const rand = rng(13)
+  const keys = [0, 1, 2, 3]
+  const data = d3.range(n).map((i) => {
+    const o = {}
+    keys.forEach((k) => (o[k] = 0.5 + 0.5 * Math.sin(i * 0.6 + k * 1.6) + 0.45 * rand()))
+    return o
+  })
+  const stack = d3.stack().keys(keys).offset(d3.stackOffsetWiggle).order(d3.stackOrderInsideOut)(data)
+  const lo = d3.min(stack, (l) => d3.min(l, (p) => p[0]))
+  const hi = d3.max(stack, (l) => d3.max(l, (p) => p[1]))
+  const x = d3.scaleLinear([0, n - 1], [L, R])
+  const y = d3.scaleLinear([lo, hi], [B - 4, T + 4])
+  const area = d3
+    .area()
+    .x((_, i) => x(i))
+    .y0((d) => y(d[0]))
+    .y1((d) => y(d[1]))
+    .curve(d3.curveBasis)
+  return stack.map((l, i) => pth(area(l), S.fill(i, { sw: 1.5, sep: true }))).join('')
+}
+
+charts.sunburst = (S) => {
+  const data = {
+    children: [
+      { children: [{ v: 5 }, { v: 3 }, { v: 2 }] },
+      { children: [{ v: 4 }, { v: 4 }] },
+      { children: [{ v: 3 }, { v: 2 }, { v: 2 }] },
+      { children: [{ v: 3 }, { v: 2 }] },
+    ],
+  }
+  const root = d3.hierarchy(data).sum((d) => d.v || 0)
+  d3.partition().size([2 * Math.PI, 3])(root)
+  const rings = [
+    [0, 0],
+    [18, 40],
+    [43, 66],
+  ]
+  const arc = d3
+    .arc()
+    .startAngle((d) => d.x0)
+    .endAngle((d) => d.x1)
+    .padAngle(0.02)
+    .innerRadius((d) => rings[d.depth][0])
+    .outerRadius((d) => rings[d.depth][1])
+  let s = ''
+  for (const n of root.descendants()) {
+    if (n.depth === 0) continue
+    const g = n.depth === 1 ? root.children.indexOf(n) : root.children.indexOf(n.parent)
+    s += pth(arc(n), n.depth === 1 ? S.fill(g, { sw: 1.5, sep: true }) : S.fill(g, { k: S.key === 'B' ? 0.6 : 0.3, sw: 1.5, sep: true }))
+  }
+  return tr(CX, CY, s)
+}
+
+charts.treemap = (S) => {
+  const data = {
+    children: [
+      { children: [{ v: 30 }, { v: 18 }, { v: 12 }, { v: 8 }] },
+      { children: [{ v: 22 }, { v: 14 }, { v: 9 }] },
+      { children: [{ v: 16 }, { v: 10 }, { v: 6 }, { v: 4 }] },
+    ],
+  }
+  const root = d3
+    .hierarchy(data)
+    .sum((d) => d.v || 0)
+    .sort((a, b) => b.value - a.value)
+  d3.treemap().size([R - L, B - T]).paddingInner(4).tile(d3.treemapSquarify)(root)
+  return tr(
+    L,
+    T,
+    root
+      .leaves()
+      .map((n) => {
+        const g = root.children.indexOf(n.parent)
+        const k = 0.25 + 0.75 * (n.value / 30)
+        return rect(n.x0, n.y0, n.x1 - n.x0, n.y1 - n.y0, S.fill(g, { k: S.key === 'B' ? Math.min(1, k + 0.2) : undefined, sw: 1.5 }), 5)
+      })
+      .join('')
+  )
+}
+
+charts.violinplot = (S) => {
+  const xs = [66, 160, 254]
+  const specs = [
+    [[0.35, 0.12, 1]],
+    [
+      [0.3, 0.09, 0.8],
+      [0.65, 0.1, 1],
+    ],
+    [
+      [0.55, 0.16, 1],
+      [0.2, 0.06, 0.4],
+    ],
+  ]
+  const yAt = (t) => T + 6 + t * (B - T - 12)
+  let s = line(L, B, R, B, S.axis, 1.5) + yAxis(S, [B, 112, 80, 48, 16])
+  xs.forEach((cx, i) => {
+    const prof = (t) => specs[i].reduce((a, [m, sd, w]) => a + w * Math.exp(-((t - m) ** 2) / (2 * sd * sd)), 0)
+    const ts = d3.range(0, 1.0001, 0.04)
+    const mx = d3.max(ts, prof)
+    const hw = (t) => 3 + (prof(t) / mx) * 30
+    const area = d3
+      .area()
+      .x0((t) => cx - hw(t))
+      .x1((t) => cx + hw(t))
+      .y((t) => yAt(t))
+      .curve(d3.curveCatmullRom)
+    s += pth(area(ts), S.fill(i))
+    s += rect(cx - 3.5, yAt(0.38), 7, yAt(0.72) - yAt(0.38), S.line(i) ? `fill="${S.line(i)}"` : '', 3)
+    s += circle(cx, yAt(0.56), 2.6, `fill="#fff"`)
+  })
+  return s
+}
+
+function voronoiPoints(cols, rows, x0, y0, x1, y1, seed, jitter = 0.8) {
+  const rand = rng(seed)
+  const pts = []
+  const cw = (x1 - x0) / cols
+  const ch = (y1 - y0) / rows
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      pts.push([x0 + (c + 0.5 + (rand() - 0.5) * jitter) * cw, y0 + (r + 0.5 + (rand() - 0.5) * jitter) * ch])
+  return pts
+}
+
+charts.voronoidiagram = (S) => {
+  const pts = voronoiPoints(8, 4, 14, 14, 306, 146, 31)
+  const vor = d3.Delaunay.from(pts).voronoi([14, 14, 306, 146])
+  let s = `<clipPath id="vc"><rect x="14" y="14" width="292" height="132" rx="12"/></clipPath><g clip-path="url(#vc)">`
+  pts.forEach((p, i) => {
+    const g = Math.floor(p[0] / 70 + p[1] / 55 + 0.3 * Math.sin(i)) % 5
+    s += pth(vor.renderCell(i), S.fill(g, { sw: 1.5, sep: false }))
+  })
+  s += '</g>'
+  pts.forEach((p, i) => {
+    const g = Math.floor(p[0] / 70 + p[1] / 55 + 0.3 * Math.sin(i)) % 5
+    s += circle(p[0], p[1], 2.4, S.dot(g))
+  })
+  return s
+}
+
+charts.voronoitreemap = (S) => {
+  const pts = voronoiPoints(11, 7, CX - 70, CY - 70, CX + 70, CY + 70, 19, 0.95).filter((p) => Math.hypot(p[0] - CX, p[1] - CY) < 66)
+  const centers = [
+    [CX - 30, CY - 22],
+    [CX + 32, CY - 26],
+    [CX - 10, CY + 36],
+    [CX + 40, CY + 22],
+  ]
+  const vor = d3.Delaunay.from(pts).voronoi([CX - 70, CY - 70, CX + 70, CY + 70])
+  const group = (p) => d3.minIndex(centers, (c) => Math.hypot(c[0] - p[0], c[1] - p[1]))
+  let s = `<clipPath id="vt"><circle cx="${CX}" cy="${CY}" r="68"/></clipPath><g clip-path="url(#vt)">`
+  pts.forEach((p, i) => {
+    const g = group(p)
+    s += pth(vor.renderCell(i), S.fill([0, 1, 2, 3][g], { k: 0.3 + 0.7 * (((i * 37) % 10) / 10), sw: 1.25, sep: true }))
+  })
+  s += '</g>'
+  s += circle(CX, CY, 68, `fill="none" stroke="${S.axis}" stroke-width="1.5"`)
+  return s
+}
+
+// ---------------------------------------------------------------- output
+const FILES = {
+  alluvialdiagram: 'alluvialdiagram/alluvialdiagram_thumb.svg',
+  arcdiagram: 'arcdiagram/arcdiagram_thumb.svg',
+  barchart: 'barchart/barchart_thumb.svg',
+  barchartmultiset: 'barchartmultiset/barchartmultiset_thumb.svg',
+  barchartstacked: 'barchartstacked/barchartstacked_thumb.svg',
+  beeswarm: 'beeswarm/beeswarm_thumb.svg',
+  boxplot: 'boxplot/boxplot_thumb.svg',
+  bubblechart: 'bubblechart/bubblechart_thumb.svg',
+  bumpchart: 'bumpchart/bumpchart_thumb.svg',
+  chorddiagram: 'chorddiagram/chorddiagram_thumb.svg',
+  circlepacking: 'circlepacking/circlepacking_thumb.svg',
+  circularDendrogram: 'circularDendrogram/circulardendrogram_thumb.svg',
+  contourPlot: 'contourPlot/contourPlot_thumb.svg',
+  convexHull: 'convexHull/convexHull_thumb.svg',
+  dendrogram: 'dendrogram/dendrogram_thumb.svg',
+  ganttChart: 'ganttChart/ganttChart_thumb.svg',
+  hexagonalBinning: 'hexagonalBinning/hexagonalBinning_thumb.svg',
+  horizongraph: 'horizongraph/horizongraph_thumb.svg',
+  linechart: 'linechart/linechart_thumb.svg',
+  matrixplot: 'matrixplot/heatmap_thumb.svg',
+  meanerror: 'meanerror/meanerror_thumb.svg',
+  // Not in rawgraphs-charts: the calendar heatmap comes from its own package, so its thumbnail
+  // is applied through an override in rawgraphs-app/src/charts.js.
+  calendarHeatmap: '../../rawgraphs-app/src/igraphs/calendarheatmap_thumb.svg',
+  parallelcoordinates: 'parallelcoordinates/parallelcoordinates_thumb.svg',
+  piechart: 'piechart/piechart_thumb.svg',
+  radarchart: 'radarchart/radarchart_thumb.svg',
+  radialbarchart: 'radialbarchart/radialbarchart_thumb.svg',
+  sankeydiagram: 'sankeydiagram/sankeydiagram_thumb.svg',
+  slopechart: 'slopechart/slopechart_thumb.svg',
+  streamgraph: 'streamgraph/streamgraph_thumb.svg',
+  sunburst: 'sunburst/sunburst_thumb.svg',
+  treemap: 'treemap/treemap_thumb.svg',
+  violinplot: 'violinplot/violinplot_thumb.svg',
+  voronoidiagram: 'voronoidiagram/voronoidiagram_thumb.svg',
+  voronoitreemap: 'voronoitreemap/voronoitreemap_thumb.svg',
+}
+
+const roundPaths = (svg) =>
+  svg.replace(/ d="([^"]*)"/g, (_, d) => ' d="' + d.replace(/-?\d+\.\d+/g, (m) => String(+Number(m).toFixed(1))) + '"')
+
+export function render(style, id) {
+  const body = charts[id](style)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${
+    style.defs ? `<defs>${style.defs}</defs>` : ''
+  }${style.bg}${body}</svg>\n`
+  return roundPaths(svg)
+}
+
+const styles = { A, B: Bs, C }
+const arg = process.argv.indexOf('--apply')
+
+if (arg > -1) {
+  const key = process.argv[arg + 1]
+  if (!styles[key]) throw new Error('--apply A|B|C')
+  // --only <id>: touch a single thumbnail (a new chart) and leave the others as they are
+  const only = process.argv.indexOf('--only')
+  const ids = only > -1 ? [process.argv[only + 1]] : Object.keys(FILES)
+  for (const id of ids) {
+    if (!FILES[id]) throw new Error(`--only: unknown chart ${id}`)
+    const dest = path.join(ROOT, 'src', FILES[id])
+    fs.writeFileSync(dest, render(styles[key], id))
+  }
+  console.log(`Applied style ${key} to ${ids.length} thumbnails`)
+} else {
+  for (const key of Object.keys(styles)) {
+    fs.mkdirSync(path.join(OUT, key), { recursive: true })
+    for (const id of Object.keys(FILES)) fs.writeFileSync(path.join(OUT, key, path.basename(FILES[id])), render(styles[key], id))
+  }
+  const cards = Object.keys(FILES)
+    .map((id) => {
+      const f = path.basename(FILES[id])
+      return `<section><h3>${id}</h3><div class="row"><div class="a"><img src="A/${f}"></div><div><img src="B/${f}"></div><div class="c"><img src="C/${f}"></div></div></section>`
+    })
+    .join('\n')
+  fs.writeFileSync(
+    path.join(OUT, 'index.html'),
+    `<!doctype html><meta charset="utf-8"><title>Miniaturas</title><style>body{margin:0;padding:20px;font:13px system-ui;background:#f1f5f9;color:#334155}
+h1{font-size:18px}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(900px,1fr));gap:14px}
+section{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px}h3{margin:0 0 8px;font-size:13px}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.row img{width:100%;display:block}.a{background:linear-gradient(180deg,#f4f8fb,#fff)}</style>
+<h1>Miniaturas — A (contorno) · B (sólido) · C (journal)</h1><main>${cards}</main>`
+  )
+  console.log('Wrote', OUT)
+}

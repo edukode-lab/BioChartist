@@ -4,10 +4,92 @@ import {
   getOptionsConfig,
   getDefaultOptionsValues,
 } from '@rawgraphs/rawgraphs-core'
-import { applyGlobalStyle } from './globalStyle'
+import { tagParts } from './labelDrag'
+import { applyGlobalStyle, hasContinuousScale, isNeutral, parseRgb, strokeFor } from './globalStyle'
+import { translate } from './i18n'
 
 export function defaultVisualOptions(chart, mapping) {
   return getDefaultOptionsValues(getOptionsConfig(chart.visualOptions), mapping)
+}
+
+/**
+ * The chart's categories and the colour it gives each one, read from its own
+ * (already resolved) colour scale. Only plain category scales count: a
+ * gradient over numbers or dates, or a repeated scale, gives null.
+ * @returns {{field: string|null, items: {name: string, color: string}[]}|null}
+ */
+export function colorCategories(viz, mappedData, mapping) {
+  try {
+    const { optionsConfig, optionsValues } = viz._getOptions(mappedData)
+    const id = Object.keys(optionsConfig).find((k) => optionsConfig[k].type === 'colorScale' && !optionsConfig[k].repeatFor)
+    const scale = id && optionsValues[id]
+    // d3 ordinal scales have no ticks() or interpolator()
+    if (!scale || typeof scale.domain !== 'function' || scale.ticks || scale.interpolator) return null
+    const domain = scale.domain()
+    if (!domain.length) return null
+    const def = optionsConfig[id]
+    const value = def.dimension && mapping[def.dimension] && mapping[def.dimension].value
+    const field = Array.isArray(value) ? value.join(', ') : value || null
+    return { field, items: domain.map((d) => ({ name: String(d), color: scale(d) })) }
+  } catch (e) {
+    return null
+  }
+}
+
+/**
+ * Rows reordered so the chosen categories come first, in the chosen order
+ * (style.categoryOrder: { column: [values] }). Charts that keep the order of
+ * appearance draw groups, bars and legends in that order. Other rows keep
+ * their place; the original array is not touched.
+ */
+export function orderRows(rows, order) {
+  const cols = Object.keys(order || {}).filter((c) => Array.isArray(order[c]) && order[c].length)
+  if (!cols.length || !Array.isArray(rows)) return rows
+  const ranks = cols.map((c) => new Map(order[c].map((v, i) => [String(v), i])))
+  const rank = (row, k) => {
+    const r = ranks[k].get(String(row[cols[k]]))
+    return r === undefined ? Number.MAX_SAFE_INTEGER : r
+  }
+  return rows
+    .map((row, i) => [row, i])
+    .sort((a, b) => {
+      for (let k = 0; k < cols.length; k++) {
+        const d = rank(a[0], k) - rank(b[0], k)
+        if (d) return d
+      }
+      return a[1] - b[1]
+    })
+    .map(([row]) => row)
+}
+
+/**
+ * The note a chart writes under the figure ("Mean ± SD (n = 6)") in the
+ * language of the app; the chart only knows English.
+ */
+export function translateNotes(node, lang) {
+  node.querySelectorAll('text.ig-note').forEach((t) => {
+    const kind = t.getAttribute('data-error')
+    const n = t.getAttribute('data-n')
+    const test = t.getAttribute('data-test')
+    let text = translate(lang, kind && kind !== 'none' ? `note.mean.${kind}` : 'note.mean', { n })
+    if (test && test !== 'none') {
+      text += ' · ' + translate(lang, `note.test.${test}`)
+      if (t.getAttribute('data-stars') !== '0') text += ': ' + translate(lang, 'note.stars')
+    }
+    t.textContent = text
+  })
+  node.querySelectorAll('text.ig-hist-ylabel').forEach((t) => {
+    t.textContent = translate(lang, 'hist.y.' + t.getAttribute('data-measure'))
+  })
+  node.querySelectorAll('text.ig-venn-message').forEach((t) => {
+    t.textContent = translate(lang, 'note.venn', { found: t.getAttribute('data-found') })
+  })
+  node.querySelectorAll('text.ig-rare-note').forEach((t) => {
+    const n = t.getAttribute('data-units')
+    const reps = Number(t.getAttribute('data-reps'))
+    t.textContent =
+      translate(lang, 'note.rare', { n }) + (reps > 0 ? ' ' + translate(lang, 'note.rare.ci', { reps }) : '') + ' ' + translate(lang, 'note.rare.sc')
+  })
 }
 
 function clear(node) {
@@ -17,25 +99,58 @@ function clear(node) {
 /**
  * @returns {{rawViz: object|null, mappedData: any, error: string|null, palette: object|null}}
  */
-export function renderChart(node, { chart, data, mapping, visualOptions, style }) {
+export function renderChart(node, { chart, data, mapping, visualOptions, style, lang = 'en' }) {
   clear(node)
   try {
     // an option left empty keeps its default instead of erasing it
     const given = Object.fromEntries(Object.entries(visualOptions || {}).filter(([, v]) => v !== undefined))
     const options = { ...defaultVisualOptions(chart, mapping), ...given }
+    // Category colours are chosen in Style, so a category scale always follows the data:
+    // a list saved earlier (fewer categories, older mapping) must not truncate it.
+    Object.keys(options).forEach((k) => {
+      const v = options[k]
+      if (v && typeof v === 'object' && v.scaleType === 'ordinal' && v.userScaleValues) {
+        const { userScaleValues, ...rest } = v
+        options[k] = rest
+      }
+    })
     const viz = rawChart(chart, {
-      data: data.dataset,
+      data: orderRows(data.dataset, style && style.categoryOrder),
       mapping,
       dataTypes: data.dataTypes,
       visualOptions: options,
     })
     const mappedData = viz._getVizData()
     const rawViz = viz.renderToDOM(node, mappedData)
-    const styled = style ? applyGlobalStyle(node, style, options) : { palette: null }
-    return { rawViz, mappedData, error: null, palette: styled.palette }
+    // stable keys for the parts, before the style or the language change anything
+    tagParts(node.querySelector('svg'))
+    translateNotes(node, lang)
+    const colors = colorCategories(viz, mappedData, mapping)
+    const styled = style ? applyGlobalStyle(node, { ...style, shapeStroke: strokeFor(style, chart.metadata.id) || null }, options, colors) : { palette: null }
+    const hasAxes = !!node.querySelector('.domain, .tick')
+    // rectangles that are data (not the background, the frame or the legend): rounding applies to them
+    const svg = node.querySelector('svg')
+    const hasRects =
+      !!svg &&
+      (!!svg.querySelector('path.ig-bar') ||
+      Array.from(svg.querySelectorAll('rect')).some((r) => {
+        if (r.closest('#legend') || r.id === 'background' || r.getAttribute('fill') === 'none') return false
+        const vb = svg.viewBox && svg.viewBox.baseVal
+        const w = parseFloat(svg.getAttribute('width')) || (vb && vb.width) || 0
+        return !(w && parseFloat(r.getAttribute('width')) >= w * 0.95)
+      }))
+    // shapes filled with a data colour (lines and ribbons only have a stroke): outline and patterns act on these
+    const hasFills =
+      !!svg &&
+      Array.from(svg.querySelectorAll('path, rect, circle, ellipse, polygon')).some((el) => {
+        if (el.closest('#legend') || el.id === 'background') return false
+        const c = parseRgb(getComputedStyle(el).fill)
+        return !!c && !isNeutral(...c)
+      })
+    return { rawViz, mappedData, error: null, palette: styled.palette, colors, hasAxes, hasRects, hasFills, continuous: hasContinuousScale(options) }
   } catch (e) {
     clear(node)
-    return { rawViz: null, mappedData: null, error: e.message || String(e), palette: null }
+    return { rawViz: null, mappedData: null, error: e.message || String(e), palette: null, colors: null }
   }
 }
 

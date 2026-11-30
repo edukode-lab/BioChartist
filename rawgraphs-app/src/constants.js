@@ -88,7 +88,7 @@ export const COLOR_SCHEMES_LABELS = {
   "interpolateRdBu": "RdBu diverging",
   "interpolateBrBG": "BrBG diverging",
   "interpolatePiYG": "PiYG diverging",
-  "schemeCategory10": "Categorical 10",
-  "interpolateTurbo": "Turbo discrete",
-  "interpolateSpectral": "Spectral discrete"
+  "schemeCategory10": "Categorical",
+  "interpolateTurbo": "Turbo",
+  "interpolateSpectral": "Spectral"
 }

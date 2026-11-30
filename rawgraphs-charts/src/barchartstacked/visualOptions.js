@@ -30,7 +30,7 @@ export const visualOptions = {
   showLegend: {
     type: 'boolean',
     label: 'Show legend',
-    default: false,
+    default: true,
     group: 'artboard',
   },
 
@@ -50,14 +50,95 @@ export const visualOptions = {
 
   stacksPadding: {
     type: 'number',
-    label: 'Padding',
+    label: 'Padding between bars',
     default: 1,
     group: 'chart',
   },
 
+  barsOrientation: {
+    type: 'text',
+    label: 'Bars orientation',
+    group: 'chart',
+    options: [
+      { label: 'Vertically', value: 'vertical' },
+      { label: 'Horizontally', value: 'horizontal' },
+    ],
+    default: 'vertical',
+  },
+
+  showPercent: {
+    type: 'boolean',
+    label: 'Show as percentage (100 %)',
+    default: false,
+    group: 'chart',
+  },
+
+  valueManual: {
+    type: 'boolean',
+    label: 'Set Value range manually',
+    default: false,
+    group: 'chart',
+  },
+
+  valueMin: {
+    type: 'number',
+    label: 'Value minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      valueManual: false,
+    },
+  },
+
+  valueMax: {
+    type: 'number',
+    label: 'Value maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      valueManual: false,
+    },
+  },
+
+  barWidth: {
+    type: 'number',
+    label: 'Bar width (% of its space, 0 = use the padding)',
+    default: 0,
+    min: 0,
+    max: 100,
+    group: 'chart',
+  },
+
+  percentScale: {
+    type: 'text',
+    label: 'Scale in 100 % mode',
+    group: 'chart',
+    options: [
+      { label: 'Percentage (0–100 %)', value: 'percent' },
+      { label: 'Proportion (0–1)', value: 'proportion' },
+    ],
+    default: 'percent',
+    disabled: { showPercent: false },
+  },
+
+  legendTitle: {
+    type: 'text',
+    label: 'Legend title',
+    default: 'Colors',
+    group: 'artboard',
+    disabled: { showLegend: false },
+  },
+
+  showValues: {
+    type: 'boolean',
+    label: 'Show values on the parts',
+    default: false,
+    group: 'labels',
+  },
+
   stacksOrder: {
     type: 'text',
-    label: 'Sort stacks by',
+    label: 'Order of the parts in each bar',
     group: 'chart',
     options: ['Earliest', 'Ascending', 'Descending', 'None', 'Reverse'],
     default: 'None',

@@ -18,6 +18,8 @@ import styles from './ChartOptions.module.scss'
 import omit from 'lodash/omit'
 import StylePanel from '../Inspector'
 import { Group } from '../Inspector/controls'
+import { useOptionText, useT } from '../../igraphs/i18n'
+import { optionApplies, optionCategory } from '../../igraphs/inspectorCategories'
 
 const CHART_OPTION_COMPONENTS = {
   number: ChartOptionNumber,
@@ -148,7 +150,7 @@ function WrapControlComponent({
   }, [type, props.dimension, domainFromChart, props.mappedData])
 
   const handleControlChange = useCallback(
-    (nextValue) => {
+    (nextValue, meta) => {
       setVisualOptions((visualOptions) => {
         let newValue = nextValue
         if (repeatIndex !== undefined) {
@@ -159,7 +161,7 @@ function WrapControlComponent({
           ...visualOptions,
           [optionId]: newValue,
         }
-      })
+      }, meta) // meta.auto: the control set itself up, the user did not change it
     },
     [optionId, repeatIndex, setVisualOptions]
   )
@@ -194,6 +196,12 @@ function WrapControlComponent({
   )
 }
 
+// Category colours are picked in Style. The colour-scale editor of a category scale stays
+// mounted but out of sight: it also keeps the scale in step with the mapped data, and it
+// is what switches to a gradient (shown) when a number or date drives the colour.
+const isCategoryScale = (def, value) =>
+  def.type === 'colorScale' && ((Array.isArray(value) ? value[0] : value)?.scaleType ?? 'ordinal') === 'ordinal'
+
 const ChartOptions = ({
   chart,
   dataset,
@@ -205,15 +213,36 @@ const ChartOptions = ({
   mappedData,
   styleOptions,
   setStyleOptions,
+  category, // show only the options of this panel page (see inspectorCategories)
+  exclude, // option ids the page already edits with its own controls
+  flat, // no group headers
+  query, // only options whose name contains this text
+  legendBeside = true, // false when the legend is moved off the right side (Style)
 }) => {
+  const t = useT()
+  const tr = useOptionText()
   const optionsConfig = useMemo(() => {
     return getOptionsConfig(chart?.visualOptions)
   }, [chart])
+  const shownConfig = useMemo(() => {
+    if (!category) return optionsConfig
+    return Object.fromEntries(
+      Object.entries(optionsConfig).filter(
+        ([id, def]) =>
+          optionCategory(id, def) === category &&
+          !(exclude && exclude.includes(id)) &&
+          optionApplies(id, def, chart, mapping)
+      )
+    )
+  }, [optionsConfig, category, exclude, chart, mapping])
+  const needle = (query || '').trim().toLowerCase()
+  const matches = (def) =>
+    !needle || String(tr(def.label)).toLowerCase().includes(needle) || String(def.label).toLowerCase().includes(needle)
 
   const [collapseStatus, setCollapseStatus] = useState(() => {
     const groups = {}
-    for (const option in optionsConfig) {
-      const group = optionsConfig[option].group
+    for (const option in shownConfig) {
+      const group = shownConfig[option].group
       if (!groups.hasOwnProperty(group)) {
         groups[group] = true
       }
@@ -235,15 +264,16 @@ const ChartOptions = ({
     // update "collapseStatus" state
     // add/remove options groups when selected charts changes
     const groups = {}
-    for (const option in optionsConfig) {
-      const group = optionsConfig[option].group
+    for (const option in shownConfig) {
+      const group = shownConfig[option].group
       if (!groups.hasOwnProperty(group)) {
-        groups[group] = group === 'artboard' ? false : true
+        // on a category page the groups start open
+        groups[group] = category ? false : group !== 'artboard'
       }
     }
     setCollapseStatus(groups)
-    return Object.keys(optionsConfig).reduce((acc, optionId) => {
-      const option = optionsConfig[optionId]
+    return Object.keys(shownConfig).reduce((acc, optionId) => {
+      const option = shownConfig[optionId]
       const group = option?.group || ''
       if (!acc[group]) {
         acc[group] = {}
@@ -251,7 +281,7 @@ const ChartOptions = ({
       acc[group][optionId] = option
       return acc
     }, {})
-  }, [optionsConfig])
+  }, [shownConfig, category])
 
   const containerOptions = useMemo(() => {
     const defaultOptionsValues = getDefaultOptionsValues(optionsConfig, mapping)
@@ -262,13 +292,116 @@ const ChartOptions = ({
     return getContainerOptions(optionsConfig, opts)
   }, [mapping, optionsConfig, visualOptions])
 
+  const renderOption = (def, optionId) => {
+    if (!matches(def)) return null
+    // an option that depends on another switch (Y range needs "set manually", legend width needs
+    // "show legend") appears once that switch is on, instead of sitting there doing nothing
+    if (!enabledOptions[optionId]) return null
+    const hide = isCategoryScale(def, visualOptions?.[optionId])
+    // repeated options: notice that value is set to a default if undefined
+    // this is caused by changes in shapes of the mapping object
+    // (when a new value is dragged to the dimension that repeats the option)
+    // the same approach is applied in option validation by the raw core lib
+    const control = def.repeatFor ? (
+      get(
+        mapping,
+        `[${def.repeatFor}].value`,
+        []
+      ).map((v, repeatIndex) => (
+        <WrapControlComponent
+          className={styles['chart-option']}
+          key={optionId + repeatIndex}
+          repeatIndex={repeatIndex}
+          {...def}
+          label={tr(def.label)}
+          optionId={optionId}
+          error={error?.errors?.[optionId + repeatIndex]}
+          value={
+            visualOptions?.[optionId]?.[repeatIndex] ??
+            getDefaultForRepeat(def, repeatIndex)
+          }
+          mapping={
+            def.type === 'colorScale'
+              ? getPartialMapping(mapping, def.repeatFor, repeatIndex)
+              : undefined
+          }
+          chart={def.type === 'colorScale' ? chart : undefined}
+          dataset={def.type === 'colorScale' ? dataset : undefined}
+          dataTypes={
+            def.type === 'colorScale' ? dataTypes : undefined
+          }
+          visualOptions={
+            def.type === 'colorScale' ? visualOptions : undefined
+          }
+          mappedData={getPartialMappedData(
+            mappedData,
+            def.repeatFor,
+            repeatIndex
+          )}
+          setVisualOptions={setVisualOptions}
+          isEnabled={enabledOptions[optionId]}
+        />
+      ))
+    ) : (
+      <WrapControlComponent
+        className={styles['chart-option']}
+        key={optionId}
+        {...def}
+        label={tr(def.label)}
+        optionId={optionId}
+        error={error?.errors?.[optionId]}
+        value={visualOptions?.[optionId]}
+        mapping={def.type === 'colorScale' ? mapping : undefined}
+        chart={def.type === 'colorScale' ? chart : undefined}
+        dataset={def.type === 'colorScale' ? dataset : undefined}
+        dataTypes={def.type === 'colorScale' ? dataTypes : undefined}
+        visualOptions={
+          def.type === 'colorScale' ? visualOptions : undefined
+        }
+        mappedData={mappedData}
+        setVisualOptions={setVisualOptions}
+        isEnabled={enabledOptions[optionId]}
+      />
+    )
+    return hide ? (
+      <div key={optionId} style={{ display: 'none' }}>
+        {control}
+      </div>
+    ) : (
+      control
+    )
+  }
+
+  // chart groups are plain ids ("artboard", "labels"); unknown ones are shown as they are
+  const groupTitle = (name) => {
+    const key = 'optgroup.' + String(name).toLowerCase()
+    const label = t(key)
+    return label === key ? name : label
+  }
+
+  const legendNote = visualOptions.showLegend && legendBeside && (
+    <p className={styles['legend-note']}>
+      {t('insp.legendNote', { w: containerOptions?.width, h: containerOptions?.height })}
+    </p>
+  )
+
+  if (flat || needle) {
+    return (
+      <div className={styles['chart-options']}>
+        {Object.values(optionsDefinitionsByGroup).flatMap((options) => map(options, renderOption))}
+        {category === 'legend' && legendNote}
+      </div>
+    )
+  }
+
   return (
     <div className={styles['chart-options']}>
       {map(optionsDefinitionsByGroup, (options, groupName) => {
+        const allHidden = Object.keys(options).every((id) => isCategoryScale(options[id], visualOptions?.[id]))
         return (
+          <div key={groupName} style={allHidden ? { display: 'none' } : undefined}>
           <Group
-            key={groupName}
-            title={groupName}
+            title={groupTitle(groupName)}
             open={!collapseStatus[groupName]}
             onToggle={() =>
               setCollapseStatus({
@@ -277,78 +410,10 @@ const ChartOptions = ({
               })
             }
           >
-            {map(options, (def, optionId) => {
-              // repeated options: notice that value is set to a default if undefined
-              // this is caused by changes in shapes of the mapping object
-              // (when a new value is dragged to the dimension that repeats the option)
-              // the same approach is applied in option validation by the raw core lib
-              return def.repeatFor ? (
-                get(
-                  mapping,
-                  `[${def.repeatFor}].value`,
-                  []
-                ).map((v, repeatIndex) => (
-                  <WrapControlComponent
-                    className={styles['chart-option']}
-                    key={optionId + repeatIndex}
-                    repeatIndex={repeatIndex}
-                    {...def}
-                    optionId={optionId}
-                    error={error?.errors?.[optionId + repeatIndex]}
-                    value={
-                      visualOptions?.[optionId]?.[repeatIndex] ??
-                      getDefaultForRepeat(def, repeatIndex)
-                    }
-                    mapping={
-                      def.type === 'colorScale'
-                        ? getPartialMapping(mapping, def.repeatFor, repeatIndex)
-                        : undefined
-                    }
-                    chart={def.type === 'colorScale' ? chart : undefined}
-                    dataset={def.type === 'colorScale' ? dataset : undefined}
-                    dataTypes={
-                      def.type === 'colorScale' ? dataTypes : undefined
-                    }
-                    visualOptions={
-                      def.type === 'colorScale' ? visualOptions : undefined
-                    }
-                    mappedData={getPartialMappedData(
-                      mappedData,
-                      def.repeatFor,
-                      repeatIndex
-                    )}
-                    setVisualOptions={setVisualOptions}
-                    isEnabled={enabledOptions[optionId]}
-                  />
-                ))
-              ) : (
-                <WrapControlComponent
-                  className={styles['chart-option']}
-                  key={optionId}
-                  {...def}
-                  optionId={optionId}
-                  error={error?.errors?.[optionId]}
-                  value={visualOptions?.[optionId]}
-                  mapping={def.type === 'colorScale' ? mapping : undefined}
-                  chart={def.type === 'colorScale' ? chart : undefined}
-                  dataset={def.type === 'colorScale' ? dataset : undefined}
-                  dataTypes={def.type === 'colorScale' ? dataTypes : undefined}
-                  visualOptions={
-                    def.type === 'colorScale' ? visualOptions : undefined
-                  }
-                  mappedData={mappedData}
-                  setVisualOptions={setVisualOptions}
-                  isEnabled={enabledOptions[optionId]}
-                />
-              )
-            })}
-            {groupName === 'artboard' && visualOptions.showLegend && (
-              <p className="small">
-                The final output will be {containerOptions?.width}px *{' '}
-                {containerOptions?.height}px including the legend.
-              </p>
-            )}
+            {map(options, renderOption)}
+            {groupName === 'artboard' && legendNote}
           </Group>
+          </div>
         )
       })}
       {setStyleOptions && (

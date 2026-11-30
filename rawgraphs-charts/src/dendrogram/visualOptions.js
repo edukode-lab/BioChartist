@@ -103,6 +103,13 @@ export const visualOptions = {
     repeatDefault: ['labelPrimary', 'labelSecondary', 'labelItalic'],
   },
 
+  showLeafNames: {
+    type: 'boolean',
+    label: 'Name the leaves by their last level',
+    default: true,
+    group: 'labels',
+  },
+
   showHierarchyLabels: {
     type: 'boolean',
     label: 'Show hierarchy labels',

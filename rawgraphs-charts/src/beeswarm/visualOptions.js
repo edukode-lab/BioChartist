@@ -53,6 +53,7 @@ export const visualOptions = {
     label: 'Min diameter',
     default: 1,
     group: 'chart',
+    requiredDimensions: ['size'],
   },
 
   maxDiameter: {
@@ -64,28 +65,51 @@ export const visualOptions = {
 
   nodePadding: {
     type: 'number',
-    label: 'Padding',
+    label: 'Space between dots',
     default: 1,
     group: 'chart',
   },
 
   forceOnlyY: {
     type: 'boolean',
-    label: 'Apply forces only on y axis',
+    label: 'Dots keep their exact value',
     default: true,
     group: 'chart',
   },
 
+  swarmOrientation: {
+    type: 'text',
+    label: 'Value axis',
+    group: 'chart',
+    options: [
+      { label: 'Horizontal', value: 'horizontal' },
+      { label: 'Vertical', value: 'vertical' },
+    ],
+    default: 'horizontal',
+  },
+
+  summaryLine: {
+    type: 'text',
+    label: 'Summary line per group',
+    group: 'chart',
+    options: [
+      { label: 'None', value: 'none' },
+      { label: 'Median', value: 'median' },
+      { label: 'Mean', value: 'mean' },
+    ],
+    default: 'none',
+  },
+
   xTicksAuto: {
     type: 'boolean',
-    label: 'Auto-place ticks on x axis',
+    label: 'Auto-place ticks on the value axis',
     default: true,
     group: 'axes',
   },
 
   xTicksAmount: {
     type: 'number',
-    label: 'Max. ticks on x axis',
+    label: 'Max. ticks on the value axis',
     default: 1,
     group: 'axes',
     disabled: {
@@ -95,7 +119,7 @@ export const visualOptions = {
 
   xTicksOuter: {
     type: 'boolean',
-    label: 'Show min/max on x axis',
+    label: 'Show min/max on the value axis',
     default: false,
     group: 'axes',
     disabled: {
@@ -151,7 +175,7 @@ export const visualOptions = {
   autoHideLabels: {
     type: 'boolean',
     label: 'Auto hide labels',
-    default: false,
+    default: true,
     group: 'labels',
   },
 }

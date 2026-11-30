@@ -7,12 +7,12 @@ import { LangContext, defaultLang, saveLang, translate } from '../igraphs/i18n'
 import { profileColumns } from '../igraphs/columnProfile'
 import { autoMapChart, buildDimensionMapping, retypeMapping } from '../igraphs/autoMap'
 import { defaultVisualOptions } from '../igraphs/render'
-import { DEFAULT_STYLE } from '../igraphs/globalStyle'
+import { DEFAULT_STYLE, styleDefault } from '../igraphs/globalStyle'
 import { getExcelSession, setExcelSession, subscribeExcelSession } from '../igraphs/excelSession'
 import { chartInfo } from '../igraphs/chartGuide'
 import { diagnoseFit } from '../igraphs/fit'
 import { analyzeStructure, matrixToListCsv } from '../igraphs/structure'
-import { templateCsv, templateTable } from '../igraphs/templates'
+import { templateCsv } from '../igraphs/templates'
 import { sampleName } from '../igraphs/samples'
 import { analyzeTable } from '../igraphs/clean'
 import {
@@ -22,6 +22,8 @@ import {
   dateTypeFor,
   deleteColumn,
   deleteRows,
+  duplicateRows,
+  insertColumn,
   remapColumns,
   renameColumn,
   setColumnType,
@@ -29,20 +31,29 @@ import {
 import TopBar from './TopBar'
 import Studio, { PaneHead } from './Studio'
 import { StartPanel, SourceBar } from './StartPanel'
+import { loadHomeTheme, saveHomeTheme } from '../igraphs/homeThemes'
 import ChartStep from './ChartStep'
 import ColumnsPane from './ColumnsPane'
-import MappingPanel from './MappingPanel'
 import FitNotice from './FitNotice'
 import DataGridEditor from './DataGridEditor'
-import { Canvas, InspectorPane } from './Canvas'
+import { Canvas, EDITOR_ICON } from './Canvas'
+import { InspectorPane } from './Inspector'
+import FigureEditor from './FigureEditor'
+import TableEditor from './TableEditor'
+import { TableInWindow, useTableWindow } from './TableWindow'
 import TemplateDialog from './TemplateDialog'
 import FormatDialog from './FormatDialog'
 import CategoryDialog from './CategoryDialog'
-import ExportDialog, { downloadText } from './ExportDialog'
+import ExportDialog from './ExportDialog'
+import { askFile } from './saveFile'
+import { fillTurnedOnRanges } from '../igraphs/axisRange'
 
 // Test charts shipped with RAWGraphs are not useful to end users.
 const charts = baseCharts.filter((c) => c && c.metadata && !/test|empty/i.test(c.metadata.id || ''))
 const HISTORY = 40
+// changes to the look that come one after another (dragging a slider, a colour)
+// are a single undo step: a new step starts after this pause
+const LOOK_PAUSE = 600
 
 const usesUnknownColumns = (mapping, dataTypes) =>
   Object.values(mapping || {}).some((m) => (m.value || []).some((c) => !(c in dataTypes)))
@@ -58,6 +69,11 @@ export default function IGraphsApp() {
   const [rendered, setRendered] = useState(null)
   const [galleryOpen, setGalleryOpen] = useState(false)
   const [dialog, setDialog] = useState(null) // {kind: 'export'|'template'|'format'|'category', ...}
+  const [editorOpen, setEditorOpen] = useState(false)
+  const closeEditor = useCallback(() => setEditorOpen(false), [])
+  const [jump, setJump] = useState(null) // {cat}: a click on the figure opens that panel page
+  const onPick = useCallback((cat) => setJump({ cat }), [])
+  const preview = useRef(null) // live preview window for a second screen
   const [selectedCol, setSelectedCol] = useState(null)
   const [dragCol, setDragCol] = useState(null)
   const [history, setHistory] = useState({ undo: [], redo: [] })
@@ -65,6 +81,12 @@ export default function IGraphsApp() {
   // chart chosen on the home screen before loading data
   const [picked, setPicked] = useState(null)
   const t = useCallback((k, v) => translate(lang, k, v), [lang])
+  // the data table can fill the screen (table editor) or live in its own window
+  const [tableEditorOpen, setTableEditorOpen] = useState(false)
+  const closeTableEditor = useCallback(() => setTableEditorOpen(false), [])
+  const onWindowBlocked = useCallback(() => window.alert(translate(lang, 'editor.previewBlocked')), [lang])
+  const tableWin = useTableWindow(translate(lang, 'tableEditor.windowTitle'), onWindowBlocked)
+  const closeTableWindow = tableWin.closeWindow
   // the data loader reports known problems as codes, to be shown in the UI language
   const PARSE_MESSAGES = { JSON_NOT_TABLE: 'data.jsonNotTable', PARSE_EMPTY: 'data.parseEmpty', PARSE_FAILED: 'data.parseFailed' }
   // ...or as a technical message, introduced as such
@@ -77,6 +99,11 @@ export default function IGraphsApp() {
   const setLang = (l) => {
     setLangState(l)
     saveLang(l)
+  }
+  const [homeTheme, setHomeThemeState] = useState(loadHomeTheme)
+  const setHomeTheme = (id) => {
+    setHomeThemeState(id)
+    saveHomeTheme(id)
   }
 
   const profiles = useMemo(() => (data ? profileColumns(data.dataset, data.dataTypes) : null), [data])
@@ -93,7 +120,6 @@ export default function IGraphsApp() {
     () => (data && userData ? analyzeTable(userData, Object.keys(data.dataTypes), { mergedCols }) : []),
     [data, userData, mergedCols]
   )
-  const used = useMemo(() => new Set(Object.values(mapping).flatMap((m) => m.value || [])), [mapping])
 
   // New data replaces columns: keep the chart, but re-suggest its mapping.
   useEffect(() => {
@@ -131,12 +157,16 @@ export default function IGraphsApp() {
   }, [data])
 
   // ------------------------------------------------------------ data loading
-  const clearHistory = () => setHistory({ undo: [], redo: [] })
+  const clearHistory = () => {
+    setHistory({ undo: [], redo: [] })
+    quiet(1500) // the new data takes a moment to arrive
+  }
   // anything loaded from outside starts a fresh undo history
   const dataLoader = useMemo(
     () => ({
       ...loader,
       setUserInput: (...args) => {
+        isExample.current = false
         clearHistory()
         loader.setUserInput(...args)
       },
@@ -158,7 +188,76 @@ export default function IGraphsApp() {
     latest.current = { types: data ? data.dataTypes : null }
   }, [data])
   const currentTypes = () => latest.current.types || data.dataTypes
-  const snapshot = () => ({ rows: userData, types: latest.current.types, mapping })
+  // the newest state, for handlers that a child kept from an older render
+  const live = useRef({})
+  live.current = { rows: userData, mapping, visualOptions, style, chart }
+  const snapshot = (look) => {
+    const s = live.current
+    return { rows: s.rows, types: latest.current.types, mapping: s.mapping, visualOptions: s.visualOptions, style: s.style, chart: s.chart, look }
+  }
+
+  // ------------------------------------------------------------ look edits (undoable)
+  // mapping, chart options and style go through these: each call that comes
+  // after a pause saves the state as it was, so it can be brought back
+  const lastLook = useRef(0)
+  // After a chart pick, a data load, an undo... the colour scales and other
+  // options adjust themselves from effects: that is not the user's doing, so
+  // for a moment nothing is recorded (it joins the step that caused it).
+  const quiet = (ms = LOOK_PAUSE) => {
+    lastLook.current = Date.now() + ms
+  }
+  const recordLook = useCallback(() => {
+    const now = Date.now()
+    const fresh = now - lastLook.current > LOOK_PAUSE
+    lastLook.current = now
+    if (!fresh) return
+    const snap = snapshot(true)
+    setHistory((h) => ({ undo: [...h.undo, snap].slice(-HISTORY), redo: [] }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const setMappingU = useCallback((v) => { recordLook(); setMapping(v) }, [recordLook])
+  const drawnSvg = useRef(null) // the figure on screen, to read its axes
+  const setVisualOptionsU = useCallback(
+    (v, meta) => {
+      if (!(meta && meta.auto)) recordLook()
+      // a range turned on by hand starts from the one the figure has now
+      const drawn = drawnSvg.current
+      setVisualOptions((prev) => {
+        const next = typeof v === 'function' ? v(prev) : v
+        return next && typeof next === 'object' ? fillTurnedOnRanges(prev, next, drawn) : next
+      })
+    },
+    [recordLook]
+  )
+  const setStyleU = useCallback((v) => { recordLook(); setStyle(v) }, [recordLook])
+  // a text edited on the canvas: an axis title is the axis' own, any other name goes to the figure's names
+  const renameText = useCallback(
+    ({ orig, axis, text }) => {
+      recordLook()
+      setStyle((prev) => {
+        if (axis) return { ...prev, [axis === 'y' ? 'axisTitleY' : 'axisTitleX']: text.trim() }
+        const next = { ...(prev.labels || {}) }
+        if (text.trim() && text.trim() !== orig) next[orig] = text.trim()
+        else delete next[orig]
+        return { ...prev, labels: Object.keys(next).length ? next : null }
+      })
+    },
+    [recordLook]
+  )
+  const setGroups = useCallback(
+    (groups) => {
+      recordLook()
+      setStyle((prev) => ({ ...prev, groups }))
+    },
+    [recordLook]
+  )
+  const moveLabels = useCallback(
+    (labelOffsets) => {
+      recordLook()
+      setStyle((prev) => ({ ...prev, labelOffsets }))
+    },
+    [recordLook]
+  )
 
   // merged cells listed by the Excel file stop matching once the columns change
   const followMergedCells = (types, renamed) => {
@@ -174,6 +273,7 @@ export default function IGraphsApp() {
 
   const commit = (rows, types, nextMapping, renamed) => {
     setHistory((h) => ({ undo: [...h.undo, snapshot()].slice(-HISTORY), redo: [] }))
+    quiet()
     followMergedCells(types, renamed)
     latest.current = { types }
     loader.replaceData(rows, types)
@@ -183,10 +283,19 @@ export default function IGraphsApp() {
     const stack = history[from]
     if (!stack.length) return
     const prev = stack[stack.length - 1]
-    setHistory({ [from]: stack.slice(0, -1), [to]: [...history[to], snapshot()] })
-    latest.current = { types: prev.types }
-    loader.replaceData(prev.rows, prev.types)
-    setMapping(prev.mapping)
+    setHistory({ [from]: stack.slice(0, -1), [to]: [...history[to], snapshot(prev.look)] })
+    quiet()
+    // a step of the look alone leaves the table as it is
+    if (prev.rows !== userData || prev.types !== latest.current.types) {
+      latest.current = { types: prev.types }
+      loader.replaceData(prev.rows, prev.types)
+    }
+    // mapping and chart options belong to the chart they were made for
+    if (prev.chart === chart) {
+      setMapping(prev.mapping)
+      setVisualOptions(prev.visualOptions)
+    }
+    setStyle(prev.style)
   }
   const undo = () => restore('undo', 'redo')
   const redo = () => restore('redo', 'undo')
@@ -236,8 +345,9 @@ export default function IGraphsApp() {
       if (next === types) return
       commit(userData, next, retypeMapping(chart, mapping, col, next))
     },
-    deleteColumn: (col) => {
-      if (!window.confirm(t('col.confirmDelete', { name: col }))) return
+    /** `confirmed`: the caller already asked (the table's column menu does, in its own window) */
+    deleteColumn: (col, confirmed) => {
+      if (!confirmed && !window.confirm(t('col.confirmDelete', { name: col }))) return
       const res = deleteColumn(userData, currentTypes(), col)
       commit(res.rows, res.types, remapColumns(mapping, col, null))
       setSelectedCol(null)
@@ -247,11 +357,34 @@ export default function IGraphsApp() {
       commit(res.rows, res.types)
       setSelectedCol(res.name)
     },
+    insertColumn: (col, side) => {
+      const types = currentTypes()
+      const at = Object.keys(types).indexOf(col) + (side === 'right' ? 1 : 0)
+      const res = insertColumn(userData, types, t('col.newName'), at)
+      commit(res.rows, res.types)
+      setSelectedCol(res.name)
+    },
+    insertRows: (at) => commit(addRow(userData, Object.keys(currentTypes()), at), currentTypes()),
+    duplicateRows: (idx) => commit(duplicateRows(userData, idx), currentTypes()),
     editCategories: (col) => setDialog({ kind: 'category', col }),
   }
 
+  // a chart whose shapes overlap starts with its own fill opacity: follow it while the user has not
+  // moved the slider, so the control always shows what the figure is drawn with
+  const baseOpacity = useRef(DEFAULT_STYLE.fillOpacity)
+  const chartId = chart && chart.metadata.id
+  useEffect(() => {
+    const next = styleDefault('fillOpacity', chartId)
+    const was = baseOpacity.current
+    baseOpacity.current = next
+    if (next !== was) setStyle((prev) => (Number(prev.fillOpacity) === was ? { ...prev, fillOpacity: next } : prev))
+  }, [chartId])
+
   // ------------------------------------------------------------ chart
   const pickChart = useCallback((nextChart, nextMapping) => {
+    // the look of the previous chart cannot be brought back on this one
+    setHistory((h) => ({ undo: h.undo.filter((s) => !s.look), redo: h.redo.filter((s) => !s.look) }))
+    lastLook.current = Date.now() + LOOK_PAUSE
     setChart(nextChart)
     setMapping(nextMapping)
     setVisualOptions(defaultVisualOptions(nextChart, nextMapping))
@@ -270,6 +403,7 @@ export default function IGraphsApp() {
   // an example dataset opens the chart it was made for, variables chosen
   const loadExampleDataset = (sample, text) => {
     const sampleChart = charts.find((c) => c.metadata.id === sample.chartId)
+    isExample.current = true
     pendingTemplate.current = sampleChart ? { chart: sampleChart, map: sample.map, aggs: sample.aggs } : null
     setExcelSession({ fileName: sampleName(sample, lang), sheets: [], info: null })
     setPicked(null)
@@ -289,11 +423,43 @@ export default function IGraphsApp() {
     setDragCol(null)
     setDialog(null)
     setGalleryOpen(false)
+    setEditorOpen(false)
+    setTableEditorOpen(false)
+    closeTableWindow()
     setPicked(null)
     clearHistory()
-  }, [loader])
+  }, [loader, closeTableWindow])
 
-  const saveProject = () => {
+  // ---- unsaved work: the browser asks before leaving a figure made from the person's own data
+  const workNow = useRef({})
+  workNow.current = { data, chart, mapping, visualOptions, style }
+  const saved = useRef(null) // the state at the last save or open
+  const isExample = useRef(false) // the data is one of the examples: nothing to lose
+  const settleUntil = useRef(0) // a project just opened adjusts itself for a moment: that is not a change
+  const markSaved = () => {
+    saved.current = { ...workNow.current }
+  }
+  useEffect(() => {
+    if (Date.now() < settleUntil.current) markSaved()
+  }, [data, chart, mapping, visualOptions, style]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const warn = (e) => {
+      const now = workNow.current
+      const before = saved.current
+      const changed = !before || ['data', 'chart', 'mapping', 'visualOptions', 'style'].some((k) => now[k] !== before[k])
+      if (!now.chart || isExample.current || !changed) return
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [])
+
+  const saveProject = async () => {
+    const name = ((style.title || '').trim().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60) || 'biochartist-project') + '.igraphs'
+    // ask where first: the dialog needs the click; cancelling leaves everything as it was
+    const target = await askFile({ name, ext: '.igraphs', mime: 'application/json', description: 'BioChartist' })
+    if (!target) return
     const project = serializeProject({
       ...loader,
       data,
@@ -303,7 +469,8 @@ export default function IGraphsApp() {
       customChart: undefined,
       styleOptions: style,
     })
-    downloadText(JSON.stringify(project), 'igraphs-project.igraphs')
+    await target.write(new Blob([JSON.stringify(project)], { type: 'application/json' }))
+    markSaved()
   }
 
   const openProject = (text, fileName) => {
@@ -319,6 +486,8 @@ export default function IGraphsApp() {
     // the project replaces whatever file was open before
     setExcelSession({ fileName: fileName || t('data.project'), sheets: [], info: null })
     pendingTemplate.current = null
+    isExample.current = false
+    settleUntil.current = Date.now() + 3000
     loader.hydrateFromSavedProject(project)
     setChart(project.currentChart)
     setMapping(project.mapping)
@@ -330,64 +499,47 @@ export default function IGraphsApp() {
     setGalleryOpen(false)
   }
 
+  // the top bar's «Open project»: a bad file is reported in a message
+  const openProjectFile = async (file) => {
+    try {
+      openProject(await file.text(), file.name)
+    } catch (e) {
+      window.alert(e && e.forUser ? e.message : t('data.parseError', { msg: (e && e.message) || String(e) }))
+    }
+  }
+
   const svg = rendered && rendered.rawViz && rendered.rawViz._node && rendered.rawViz._node.firstChild
+  drawnSvg.current = svg
   const info = chart ? chartInfo(chart, lang) : null
   const sheetInfo = excelInfo
 
   // ------------------------------------------------------------ panes
   const columnsPane = data && profiles && (
-    <>
-      <PaneHead title={t('pane.columns')} extra={Object.keys(data.dataTypes).length} />
-      <ColumnsPane
-        data={data}
-        profiles={profiles}
-        selected={selectedCol}
-        setSelected={setSelectedCol}
-        used={used}
-        onDrag={setDragCol}
-        ops={ops}
-      />
-    </>
-  )
-
-  const variablesPane = (
-    <>
-      <PaneHead title={t('pane.variables')} />
-      <div className={S.paneBody}>
-        {chart && data && profiles ? (
-          <>
-            <div className={S.chartHead}>
-              <div className={S.cardName}>
-                <span style={{ fontSize: 15 }}>{info.name}</span>
-                <button type="button" className={S.link} onClick={() => setGalleryOpen(true)}>
-                  {t('edit.changeChart')}
-                </button>
-              </div>
-              <div className={S.cardPurpose}>{info.purpose}</div>
-            </div>
-            <MappingPanel
-              chart={chart}
-              data={data}
-              profiles={profiles}
-              mapping={mapping}
-              setMapping={setMapping}
-              dragCol={dragCol}
-              onAuto={() => setMapping(autoMapChart(chart, data, profiles).mapping)}
-              notice={
-                <FitNotice
-                  fit={fit}
-                  chart={chart}
-                  onReshape={(suggestion) => setDialog({ kind: 'format', suggestion })}
-                  onTemplate={() => setDialog({ kind: 'template', chartId: chart.metadata.id })}
-                />
-              }
-            />
-          </>
-        ) : (
-          <p className={S.paneHint}>{t('pane.noChart')}</p>
-        )}
-      </div>
-    </>
+    <ColumnsPane
+      chart={chart}
+      data={data}
+      profiles={profiles}
+      mapping={mapping}
+      setMapping={setMappingU}
+      selected={selectedCol}
+      setSelected={setSelectedCol}
+      dragCol={dragCol}
+      onDrag={setDragCol}
+      ops={ops}
+      onAuto={() => setMappingU(autoMapChart(chart, data, profiles).mapping)}
+      notice={
+        chart &&
+        fit &&
+        fit.status !== 'ok' && (
+          <FitNotice
+            fit={fit}
+            chart={chart}
+            onReshape={(suggestion) => setDialog({ kind: 'format', suggestion })}
+            onTemplate={() => setDialog({ kind: 'template', chartId: chart.metadata.id })}
+          />
+        )
+      }
+    />
   )
 
   const center =
@@ -400,23 +552,73 @@ export default function IGraphsApp() {
         onTemplate={(chartId) => setDialog({ kind: 'template', chartId })}
         onClose={chart ? () => setGalleryOpen(false) : null}
       />
+    ) : editorOpen ? (
+      <p className={S.editorPlaceholder}>{t('editor.isOpen')}</p>
     ) : (
-      <Canvas chart={chart} data={data} mapping={mapping} visualOptions={visualOptions} style={style} onRendered={setRendered} />
-    )
-
-  const inspector = chart ? (
-    <div className={S.paneBody}>
-      <InspectorPane
+      <Canvas
         chart={chart}
         data={data}
         mapping={mapping}
         visualOptions={visualOptions}
-        setVisualOptions={setVisualOptions}
         style={style}
-        setStyle={setStyle}
-        rendered={rendered}
+        onRendered={setRendered}
+        onOpenEditor={() => setEditorOpen(true)}
+        onPick={onPick}
+        onMoveLabels={moveLabels}
+        onRenameText={renameText}
+        onGroups={setGroups}
       />
-    </div>
+    )
+
+  const onExport = svg ? () => setDialog({ kind: 'export' }) : null
+
+  // the preview window shows a copy of the figure, refreshed after every change
+  const writePreview = () => {
+    const w = preview.current
+    if (!w || w.closed || !svg) return
+    const box = w.document.getElementById('figure')
+    if (box) box.innerHTML = svg.outerHTML
+  }
+  const openPreview = () => {
+    let w = preview.current
+    if (!w || w.closed) {
+      w = window.open('', 'igraphs-preview', 'popup,width=1000,height=760')
+      if (!w) {
+        window.alert(t('editor.previewBlocked'))
+        return
+      }
+      w.document.title = t('editor.previewTitle')
+      w.document.body.innerHTML = '<div id="figure"></div>'
+      const css = w.document.createElement('style')
+      css.textContent =
+        'html,body{margin:0;height:100%;background:#e9ecf1}' +
+        '#figure{height:100%;display:flex;align-items:center;justify-content:center}' +
+        '#figure svg{max-width:96vw;max-height:96vh;width:auto;height:auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.12)}'
+      w.document.head.appendChild(css)
+      preview.current = w
+    }
+    writePreview()
+    w.focus()
+  }
+  useEffect(writePreview) // eslint-disable-line react-hooks/exhaustive-deps
+  const inspectorPane = chart && (
+    <InspectorPane
+      chart={chart}
+      data={data}
+      mapping={mapping}
+      visualOptions={visualOptions}
+      setVisualOptions={setVisualOptionsU}
+      style={style}
+      setStyle={setStyleU}
+      rendered={rendered}
+      onExport={onExport}
+      jump={jump}
+    />
+  )
+  // while the editor is open it holds the only canvas and panel
+  const showEditor = editorOpen && chart && !galleryOpen
+  const inspector = chart ? (
+    showEditor ? <p className={S.editorPlaceholder}>{t('editor.isOpen')}</p> : inspectorPane
   ) : (
     <div className={S.paneBody}>
       <p className={S.paneHint}>{t('pane.noChartStyle')}</p>
@@ -437,6 +639,16 @@ export default function IGraphsApp() {
         onClick={() => setDialog({ kind: 'format', suggestion: fit && fit.reshape, initialKind: formatIssues.length ? 'clean' : null })}
       >
         ⇄ {t('reshape.button')}
+      </button>
+      <button
+        type="button"
+        className={`${S.zoomBtn} ${S.editorBtn}`}
+        disabled={tableWin.open}
+        onClick={() => setTableEditorOpen(true)}
+        title={t('tableEditor.openHint')}
+      >
+        {EDITOR_ICON}
+        {t('tableEditor.open')}
       </button>
     </PaneHead>
   )
@@ -484,24 +696,48 @@ export default function IGraphsApp() {
     </>
   )
 
-  const table = data && userData && (
+  const grid = data && userData && (
+    <DataGridEditor
+      rows={userData}
+      types={data.dataTypes}
+      errors={data.errors}
+      selectedCol={selectedCol}
+      onSelectCol={setSelectedCol}
+      onDragCol={setDragCol}
+      onEditCells={ops.editCells}
+      onDeleteRows={ops.deleteRows}
+      onAddRow={ops.addRow}
+      onInsertRows={ops.insertRows}
+      onDuplicateRows={ops.duplicateRows}
+      onRenameColumn={ops.rename}
+      onSetType={ops.setType}
+      onInsertColumn={ops.insertColumn}
+      onDeleteColumn={(col) => ops.deleteColumn(col, true)}
+    />
+  )
+  const tableWithNotices = grid && (
     <div className={S.tablePane}>
       {dataNotices}
-      <DataGridEditor
-        rows={userData}
-        types={data.dataTypes}
-        errors={data.errors}
-        selectedCol={selectedCol}
-        onSelectCol={setSelectedCol}
-        onDragCol={setDragCol}
-        onEditCells={ops.editCells}
-        onDeleteRows={ops.deleteRows}
-        onAddRow={ops.addRow}
-      />
+      {grid}
     </div>
+  )
+  const dataSummary = data ? t('data.summary', { rows: userData ? userData.length : 0, cols: Object.keys(data.dataTypes).length }) : ''
+  const sessionFile = (getExcelSession() || {}).fileName
+  // one grid at a time: in the studio's pane, full screen, or in its window
+  const showTableEditor = tableEditorOpen && !!grid && !tableWin.open
+  const table = tableWin.open ? (
+    <TableInWindow onBack={tableWin.closeWindow} onFocus={tableWin.openWindow} />
+  ) : showTableEditor ? (
+    <p className={S.editorPlaceholder}>{t('tableEditor.isOpen')}</p>
+  ) : (
+    tableWithNotices
   )
 
   const hasData = !!data
+  // the data is gone (new start): nothing left to show in the window
+  useEffect(() => {
+    if (!data) closeTableWindow()
+  }, [data, closeTableWindow])
   return (
     <LangContext.Provider value={lang}>
       <div className={S.app}>
@@ -518,11 +754,13 @@ export default function IGraphsApp() {
           onExport={chart ? () => setDialog({ kind: 'export' }) : null}
           onSave={chart ? saveProject : null}
           onNew={hasData ? reset : null}
+          onOpen={openProjectFile}
+          homeTheme={hasData ? null : homeTheme}
+          setHomeTheme={setHomeTheme}
         />
         {hasData ? (
           <Studio
             columns={columnsPane}
-            variables={variablesPane}
             center={center}
             inspector={inspector}
             table={table}
@@ -540,16 +778,75 @@ export default function IGraphsApp() {
                 dataLoader={dataLoader}
                 onOpenProject={openProject}
                 onTemplate={(chartId) => setDialog({ kind: 'template', chartId })}
-                onExample={(exChart) => loadTemplate(exChart, templateTable(exChart.metadata.id, lang))}
                 onSample={loadExampleDataset}
                 picked={picked}
                 setPicked={setPicked}
                 loadError={parseMessage}
+                theme={homeTheme}
               />
             )}
           </main>
         )}
 
+        {showEditor && (
+          <FigureEditor
+            chartName={info && info.name}
+            dialogOpen={!!dialog}
+            onClose={closeEditor}
+            onExport={onExport}
+            onPreview={openPreview}
+            inspector={inspectorPane}
+            canvas={
+              <Canvas
+                chart={chart}
+                data={data}
+                mapping={mapping}
+                visualOptions={visualOptions}
+                style={style}
+                onRendered={setRendered}
+                zoomLevels={[1, 2]}
+                fitUp
+                onPick={onPick}
+                onMoveLabels={moveLabels}
+        onRenameText={renameText}
+        onGroups={setGroups}
+              />
+            }
+          />
+        )}
+        {showTableEditor && (
+          <TableEditor
+            fileName={sessionFile}
+            summary={dataSummary}
+            table={tableWithNotices}
+            dialogOpen={!!dialog}
+            onClose={closeTableEditor}
+            onWindow={() => {
+              setTableEditorOpen(false)
+              tableWin.openWindow()
+            }}
+          >
+            <button
+              type="button"
+              className={S.btn}
+              onClick={() => setDialog({ kind: 'format', suggestion: fit && fit.reshape, initialKind: formatIssues.length ? 'clean' : null })}
+            >
+              ⇄ {t('reshape.button')}
+            </button>
+          </TableEditor>
+        )}
+        {tableWin.portal(
+          <div className={S.tableWin}>
+            <header className={S.tableWinHead}>
+              <b>{t('tableEditor.title')}</b>
+              <span className={S.muted}>
+                {sessionFile ? sessionFile + ' · ' : ''}
+                {dataSummary}
+              </span>
+            </header>
+            <div className={S.tablePane}>{grid}</div>
+          </div>
+        )}
         {dialog && dialog.kind === 'export' && (
           <ExportDialog
             svg={svg}

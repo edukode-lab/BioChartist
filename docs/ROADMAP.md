@@ -1,0 +1,62 @@
+# Hoja de ruta de BioChartist
+
+Lo que falta por hacer, ordenado por prioridad. Se actualiza al terminar cada punto.
+Última revisión: 2026-11-03.
+
+## 1. Gráficos nuevos
+
+| # | Gráfico | Para qué sirve | Esfuerzo |
+|---|---|---|---|
+| 1 | Curva rango-abundancia (Whittaker) | Dominancia y equidad de especies; complementa la rarefacción | Bajo |
+| 2 | Dispersión con recta de regresión e intervalo de confianza | Relaciones y su incertidumbre; R² y valor p escritos en la figura | Medio |
+| 3 | Ordenación (PCoA, NMDS, PCA) con elipses de confianza y flechas | Comparar comunidades por grupos. Entrada: coordenadas ya calculadas | Medio |
+| 4 | UpSet | Intersecciones de 5 o más conjuntos (el Venn llega a 4) | Medio |
+| 5 | Ridgeline (densidades apiladas) | Comparar la distribución de muchos grupos | Bajo |
+| 6 | Gráfico de bosque (forest plot) | Efectos con intervalo de confianza, metanálisis | Bajo |
+| 7 | Mapa de calor con dendrogramas (clustermap) | Agrupar especies y sitios por similitud | Alto |
+
+Según el campo de trabajo, a valorar más adelante: curvas de supervivencia (Kaplan–Meier), curva ROC,
+volcán y Manhattan (genómica), Bland–Altman y QQ plot, árbol filogenético con longitudes de rama,
+y mapas (puntos de registros y coropletas). Los mapas son lo más pedido en biodiversidad y lo más
+grande de construir: merecen una etapa propia.
+
+## 2. Mejoras a gráficos existentes
+
+- **Significancia en cajas, violín y barras.** Hoy solo existe en media ± error (t de Welch, ANOVA + Tukey,
+  Dunnett; estrellas o valor p). Llevarla a los demás y añadir Kruskal–Wallis con comparaciones por pares.
+- **Escala logarítmica** en los ejes continuos (junto al rango manual ya hecho). Solo valores positivos.
+- **Línea de referencia** con etiqueta (una media, un umbral) en gráficos con eje continuo.
+- **Orientación** horizontal o vertical con un solo control en barras y barras apiladas.
+- **Título del eje Y** en barras apiladas (hoy no lo dibuja y el campo del panel no tiene efecto ahí).
+- **Leyenda**: orden manual arrastrando las categorías y número de columnas.
+- **Iconos en el eje X** de barras apiladas pareadas.
+- **Árbol del dendrograma** con longitudes de rama.
+- **UpSet** para el caso de 5 o más conjuntos (ver punto 1.4).
+
+## 3. Edición de la figura
+
+Hecho: selección con clic y rectángulo, mover, girar, ocultar, alinear y distribuir, estilo por elemento,
+grupos, cuadrícula con ajuste, edición de textos sobre el lienzo.
+
+Pendiente:
+- Revisar que **Deshacer** cubre los cambios de nombre, el giro, los grupos y los movimientos de la selección.
+- Copiar el estilo de una figura y aplicarlo a otra.
+- Bloquear partes ya colocadas.
+
+Descartado: añadir anotaciones (texto, flechas, recuadros) dentro de la aplicación. La idea es
+exportar la figura y añadir esos elementos en PowerPoint.
+
+## 4. Verificaciones pendientes
+
+- Guardado real de un proyecto y recarga en el navegador para confirmar el aviso de cambios sin guardar
+  (se probó el aviso, pero no el camino de guardar de punta a punta).
+- Abrir un proyecto con grupos guardados.
+- Rango manual de ejes en líneas, burbujas e histograma (probado solo por código y pruebas automáticas).
+- Los proyectos guardados antes de las claves estables pueden tener textos movidos en la parte equivocada.
+- Distribuir y los demás botones de alinear se probaron con la misma lógica, pero no uno a uno.
+
+## 5. Notas
+
+- Las posiciones, giros, grupos y estilos propios se guardan con una clave por parte. Si cambian los datos
+  o el tipo de gráfico, el orden de las partes cambia y lo guardado puede quedar sobre otras.
+- Moverlas o girarlas es solo de maquetación: una barra desplazada ya no coincide con su valor en el eje.

@@ -2,7 +2,18 @@ import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles'
-import { createXAxis, createYAxis } from '../charts-utils'
+import { createXAxis, createYAxis, hideOverlappingLabels, manualRange } from '../charts-utils'
+
+// width of a text in the label font, to leave room for it before drawing
+function textWidth(text, font = '10px sans-serif') {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = font
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * 5.5
+  }
+}
 
 export function render(
   svgNode,
@@ -23,9 +34,14 @@ export function render(
     marginLeft,
     // chart options
     interpolation,
+    strokeWidth = 1,
+    smoothing = 0,
     showPoints,
     dotsDiameter,
     yOrigin,
+    yManual,
+    yMin,
+    yMax,
     // ticks options
     xTicksAuto,
     xTicksAmount,
@@ -43,6 +59,8 @@ export function render(
     // labels options
     showLabels,
     labelsPosition,
+    labelsInSeriesColor,
+    hideOverlappingLabels: hideOverlaps = true,
     // color options
     colorScale,
     // legend
@@ -89,6 +107,20 @@ export function render(
   // sort series
   nestedData.sort(seriesSortings[sortSeriesBy])
 
+  // Titles and labels used to sit over the lines or outside the drawing. The plot
+  // takes the room the margins do not have: titles above, the x title below the
+  // ticks, and the right side for the last tick and the names written there.
+  const yTitle = mapping['y'].value ? 18 : 0
+  const seriesTitle = showSeriesLabels && mapping.series.value ? 14 : 0
+  const extraTop = Math.max(0, yTitle + seriesTitle - margin.top)
+  const xTitle = mapping['x'].value ? 16 : 0
+  const extraBottom = Math.max(0, 15 + xTitle - margin.bottom)
+  const widestName =
+    showLabels && labelsPosition === 'side'
+      ? d3.max(data, (e) => textWidth(e.lines)) || 0
+      : 0
+  const extraRight = Math.max(0, Math.max(14, widestName + 8) - margin.right)
+
   // add background
   d3.select(svgNode)
     .append('rect')
@@ -117,7 +149,7 @@ export function render(
     .attr('id', 'serieClipPath')
     .append('rect')
     .attr('x', -margin.left)
-    .attr('y', -margin.top)
+    .attr('y', -margin.top - extraTop)
     .attr('width', griddingData[0].width)
     .attr('height', griddingData[0].height)
 
@@ -133,7 +165,8 @@ export function render(
     : null // @TODO it should be better to have always the same kind of object in mapping
 
   // add grid
-  if (showGrid) {
+  // the frame around each panel only separates panels: a single one needs none
+  if (showGrid && griddingData.length > 1) {
     svg
       .append('g')
       .attr('id', 'grid')
@@ -155,14 +188,18 @@ export function render(
     const selection = d3
       .select(this)
       .append('g')
-      .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+      .attr(
+        'transform',
+        'translate(' + margin.left + ',' + (margin.top + extraTop) + ')'
+      )
     // add the clip path
     // clip-path: url(#clipPath);
     selection.attr('clip-path', 'url(#serieClipPath)')
 
     // compute each serie width and height
-    const serieWidth = d.width - margin.right - margin.left
-    const serieHeight = d.height - margin.top - margin.bottom
+    const serieWidth = d.width - margin.right - margin.left - extraRight
+    const serieHeight =
+      d.height - margin.top - margin.bottom - extraTop - extraBottom
 
     // get domains
     const xDomain = d3.extent(data, (e) => e.x)
@@ -190,11 +227,12 @@ export function render(
     }
 
     // define the y scale
-    const yScale = d3
-      .scaleLinear()
-      .domain(yDomain)
-      .nice()
-      .range([serieHeight, 0])
+    const yRange = manualRange(yManual, yMin, yMax)
+    const yScale = d3.scaleLinear().domain(yRange || yDomain)
+    // typed by hand: the lines are cut at the ends of the range
+    if (yRange) yScale.clamp(true)
+    else yScale.nice()
+    yScale.range([serieHeight, 0])
 
     // define the line path function
     const line = d3
@@ -205,7 +243,13 @@ export function render(
       .y(function (d) {
         return yScale(d.y)
       })
-      .curve(d3[interpolation])
+      // smoothing passes through every point like Excel's "smoothed line":
+      // 0 is the selected curve, more rounds the corners (tension 1 -> 0)
+      .curve(
+        smoothing > 0
+          ? d3.curveCardinal.tension(1 - smoothing / 100)
+          : d3[interpolation]
+      )
 
     const xAxis = createXAxis({
       xScale,
@@ -217,6 +261,7 @@ export function render(
       xTicksAmount,
       xTicksOuter,
       label: mapping['x'].value,
+      labelOffset: 15 + 12,
       showLabel: serieIndex == 0 || repeatAxesLabels,
       axisLabelStyles: styles.axisLabel,
     })
@@ -231,6 +276,7 @@ export function render(
       yTicksAmount,
       yTicksOuter,
       label: mapping['y'].value,
+      labelAbove: -6,
       showLabel: serieIndex == 0 || repeatAxesLabels,
       axisLabelStyles: styles.axisLabel,
       tickSizeOuter: 0,
@@ -256,6 +302,7 @@ export function render(
       .append('path')
       .attr('d', (d) => line(d[1]))
       .attr('stroke', (d) => colorScale(d[1][0].color))
+      .attr('stroke-width', strokeWidth)
       .attr('fill', 'none')
 
     if (showPoints) {
@@ -277,13 +324,18 @@ export function render(
         .append('text')
         .attr('font-family', 'sans-serif')
         .attr('font-size', 10)
-        .attr('class', 'labels')
+        .attr('class', labelsInSeriesColor ? 'labels ig-colored' : 'labels')
+        .attr('fill', (d) => (labelsInSeriesColor ? colorScale(d[1][0].color) : null))
+        .attr('font-weight', labelsInSeriesColor ? 600 : null)
+        .attr('data-priority', (d) => d3.max(d[1], (e) => e.y)) // the app hides overlaps again if the text grows
         .text((d) => d[0])
 
       if (labelsPosition == 'side') {
         labels
           .attr('x', (d) => xScale(d[1].slice(-1)[0].x)) // get last x
-          .attr('y', (d) => yScale(d[1].slice(-1)[0].y)) // get last y
+          .attr('y', (d) =>
+            Math.min(yScale(d[1].slice(-1)[0].y), serieHeight - 8)
+          ) // get last y, never on the axis
           .attr('dx', 5)
           .attr('dy', 4)
           .attr('text-anchor', 'start')
@@ -295,11 +347,18 @@ export function render(
           })
           .attr('y', (d) => {
             const maxPos = d3.greatest(d[1], (e) => e.y)
-            return yScale(maxPos.y)
+            return Math.min(yScale(maxPos.y), serieHeight - 8) // never on the axis
           })
           .attr('dx', 0)
           .attr('dy', -4)
-          .attr('text-anchor', 'middle')
+          .attr('text-anchor', (d) => {
+            // a name at either end of the plot stays inside the figure
+            const x = xScale(d3.greatest(d[1], (e) => e.y).x)
+            const half = textWidth(d[0]) / 2
+            if (x + half > serieWidth + margin.right + extraRight) return 'end'
+            if (x - half < -margin.left) return 'start'
+            return 'middle'
+          })
       }
     }
 
@@ -307,12 +366,22 @@ export function render(
     if (showSeriesLabels) {
       d3.select(this)
         .append('text')
-        .attr('y', 4)
+        .attr('y', 12)
         .attr('x', 4)
         .text((d) => d[0])
         .styles(styles.seriesLabel)
     }
   })
+
+  // names that would be written over each other: the lines with the highest peak keep theirs
+  if (showLabels && hideOverlaps) {
+    hideOverlappingLabels(
+      svgNode.querySelectorAll('text.labels'),
+      (node) => d3.max(d3.select(node).datum()[1], (e) => e.y),
+      2,
+      svgNode.querySelectorAll('.tick text')
+    )
+  }
 
   if (showLegend) {
     // svg width is adjusted automatically because of the "container:height" annotation in legendWidth visual option

@@ -1,4 +1,4 @@
-// Shared styles for the iGraphs interface. Only reads tokens from igraphs/tokens.css.
+// Shared styles for the BioChartist interface. Only reads tokens from igraphs/tokens.css.
 
 .app {
   min-height: 100vh;
@@ -53,10 +53,29 @@
 }
 
 .logo {
-  width: 22px;
-  height: 22px;
+  width: 22.4px;
+  height: 28px;
   flex: none;
-  color: var(--ig-accent);
+}
+
+// the name in the logo's three tones: Bio (green), Chart (navy), ist (light)
+.wordmark {
+  display: inline-flex;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.wordBio {
+  color: #35b58a;
+}
+
+.wordChart {
+  color: #1b3a5c;
+}
+
+.wordIst {
+  color: #5b6b7c;
+  font-weight: 400;
 }
 
 .steps {
@@ -175,6 +194,18 @@
 
   &:hover:not(:disabled) {
     background: var(--ig-accent-hover);
+  }
+}
+
+.saveBtn {
+  background: #0f9d8a;
+  border-color: #0f9d8a;
+  color: #fff;
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    background: #0c8272;
+    border-color: #0c8272;
   }
 }
 
@@ -435,7 +466,11 @@
   color: var(--ig-text);
   font-size: var(--ig-fs-sm);
   max-width: 100%;
+  transition: border-color 0.12s;
 
+  &:hover:not(:disabled) {
+    border-color: var(--ig-accent);
+  }
   &:focus {
     outline: 2px solid var(--ig-accent-soft);
     border-color: var(--ig-accent);
@@ -876,10 +911,16 @@
   font-size: var(--ig-fs-xs);
 }
 
+// the foot of the columns pane: it does not scroll with the list
 .sideActions {
+  flex: none;
+  flex-wrap: wrap;
+  row-gap: 4px;
   display: flex;
   gap: var(--ig-space-3);
-  margin-top: var(--ig-space-3);
+  padding: 10px var(--ig-space-3);
+  border-top: 1px solid var(--ig-border);
+  background: var(--ig-surface);
 }
 
 .canvasArea {
@@ -888,6 +929,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  // a figure wider than the pane (zoomed in) starts at the left edge, so all of it can be scrolled to
+  align-items: safe center;
   gap: var(--ig-space-3);
 }
 
@@ -914,33 +957,6 @@
   color: var(--ig-text-2);
   text-align: center;
   padding: var(--ig-space-5);
-}
-
-.tabs {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  margin: 0 calc(-1 * var(--ig-space-4)) var(--ig-space-3);
-  background: var(--ig-surface);
-  border-bottom: 1px solid var(--ig-border);
-}
-
-.tab {
-  flex: 1;
-  padding: 12px 6px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--ig-text-2);
-  font-size: var(--ig-fs-sm);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.tabOn {
-  color: var(--ig-accent);
-  border-bottom-color: var(--ig-accent);
 }
 
 .presetGrid {
@@ -1057,3 +1073,4 @@
 
 @import 'studio';
 @import 'home';
+@import 'inspector';

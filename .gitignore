@@ -7,6 +7,9 @@ rawgraphs-app/build/
 # original RAWGraphs git history of each folder (kept locally, not published)
 .git-upstream/
 
+# generated chart thumbnail previews (regenerate with rawgraphs-charts/tools/thumbs/generate.mjs)
+docs/miniaturas/
+
 # local editor/agent settings
 .claude/
 

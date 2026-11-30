@@ -1,6 +1,6 @@
 {
   "name": "igraphs",
-  "homepage": "https://github.com/etovarluque/iGraphs",
+  "homepage": "https://github.com/etovarluque/BioChartist",
   "version": "1.0.0",
   "private": true,
   "dependencies": {
@@ -24,7 +24,8 @@
     "start": "vite",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "overrides": {
     "d3-color": "^3.1.0",
@@ -33,9 +34,11 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.7.0",
+    "jsdom": "^26.1.0",
     "prettier": "^2.1.2",
     "sass": "^1.63.6",
     "vite": "^7.3.6",
-    "vite-plugin-svgr": "^5.2.0"
+    "vite-plugin-svgr": "^5.2.0",
+    "vitest": "^3.2.4"
   }
 }

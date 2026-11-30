@@ -2,6 +2,17 @@ import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 
+// width of a text in the label font, to leave room for the names of the leaves
+function textWidth(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '10px Arial, sans-serif'
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * 5.5
+  }
+}
+
 export function render(
   svgNode,
   data,
@@ -31,6 +42,7 @@ export function render(
     // labels
     showHierarchyLabels,
     showLabelsOutline,
+    showLeafNames,
     labelStyles,
   } = visualOptions
 
@@ -48,7 +60,21 @@ export function render(
     }
   })
 
-  const chartWidth = width - margin.left - margin.right
+  // without a Label variable, each leaf is named by its last level
+  const hasLabel = !!(mapping.label && mapping.label.value && mapping.label.value.length)
+  const lastLevel = mapping.hierarchy.value[mapping.hierarchy.value.length - 1]
+  const leafNames = (d) =>
+    hasLabel
+      ? Array.isArray(d.label)
+        ? d.label
+        : [d.label]
+      : showLeafNames
+      ? [d.hierarchy.get(lastLevel)]
+      : []
+  // the names of the leaves sit beyond the last level: the plot leaves them the room
+  const namesRoom =
+    (d3.max(data, (d) => d3.max(leafNames(d), (n) => textWidth(n))) || 0) + maxDiameter / 2 + 10
+  const chartWidth = width - margin.left - Math.max(margin.right, namesRoom)
   const chartHeight = height - margin.top - margin.bottom
 
   // create the hierarchical structure
@@ -188,6 +214,7 @@ export function render(
   node
     .filter((d) => (showHierarchyLabels ? true : !d.children))
     .append('text')
+    .attr('class', 'ig-label') // lets the app hide the names (see globalStyle)
     .attr('text-anchor', (d) => (d.children ? 'end' : 'start'))
     .attr('dominant-baseline', 'text-before-edge')
     .selectAll('tspan')
@@ -205,7 +232,7 @@ export function render(
         // [d.data[0]]
         // .concat(d.data[1].label)
         // .map((d) => ({ string: d, x: xpos }))
-        return d.data[1].label.map((d) => ({ string: d, x: xpos + 2 }))
+        return leafNames(d.data[1]).map((d) => ({ string: d, x: xpos + 2 }))
       }
     })
     .join('tspan')
@@ -217,7 +244,7 @@ export function render(
       if (d.children) {
         return styles['labelSecondary']
       } else {
-        return styles[labelStyles[i]]
+        return styles[labelStyles[i]] || styles.labelPrimary
       }
     })
 

@@ -115,8 +115,8 @@ export const visualOptions = {
     label: 'Sort series by',
     group: 'series',
     options: [
-      { label: 'Total value (descending)', value: 'totalAscending' },
-      { label: 'Total value (ascending)', value: 'totalDescending' },
+      { label: 'Total value (descending)', value: 'totalDescending' },
+      { label: 'Total value (ascending)', value: 'totalAscending' },
       { label: 'Name', value: 'name' },
       { label: 'Original', value: 'original' },
     ],
@@ -225,6 +225,16 @@ export const visualOptions = {
     label: 'Show outline',
     default: false,
     group: 'Labels',
+    disabled: {
+      showLabels: false,
+    },
+  },
+
+  autoHideLabels: {
+    type: 'boolean',
+    label: 'Auto hide labels',
+    default: true,
+    group: 'labels',
     disabled: {
       showLabels: false,
     },

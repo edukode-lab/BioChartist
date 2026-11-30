@@ -69,6 +69,48 @@ function treatments() {
   return rows
 }
 
+// records of a community survey: one row per species found in each trap, at three sites
+function survey() {
+  const rand = rng(23)
+  const rows = []
+  ;[['Sitio A', 8, 60, 1.1], ['Sitio B', 8, 45, 1.4], ['Sitio C', 7, 35, 1.7]].forEach(([site, traps, pool, skew]) => {
+    const tag = site.slice(0, 2).toUpperCase()
+    for (let t = 1; t <= traps; t++) {
+      for (let s = 1; s <= pool; s++) {
+        // a few species are common, most are rare
+        if (rand() < Math.pow(1 / s, 1 / skew) * 1.6 + 0.01) rows.push([site, `${tag}-${t}`, `BIN-${tag}${String(s).padStart(3, '0')}`])
+      }
+    }
+  })
+  return rows
+}
+
+// elements (BINs) found at four sites; some are shared, most belong to one or two sites
+function sharedBins() {
+  const rand = rng(31)
+  const sites = ['Sitio A', 'Sitio B', 'Sitio C', 'Sitio D']
+  const rows = []
+  for (let b = 1; b <= 150; b++) {
+    const bin = `BIN-${String(b).padStart(3, '0')}`
+    // a species is found in a site with a probability that falls for the rarer BINs
+    const p = 0.15 + 0.5 * Math.pow(1 - b / 150, 2)
+    sites.forEach((site, k) => {
+      if (rand() < p * (0.7 + 0.1 * k)) rows.push([site, bin])
+    })
+  }
+  return rows
+}
+
+// body length of an insect at three sites: each one with its own mean and spread
+function bodyLengths() {
+  const rand = rng(41)
+  const rows = []
+  ;[['Sitio A', 9.5, 1.3], ['Sitio B', 12, 1.6], ['Sitio C', 14.5, 2]].forEach(([site, mean, sd]) => {
+    for (let i = 0; i < 60; i++) rows.push([site, r1(normal(rand, mean, sd))])
+  })
+  return rows
+}
+
 function morphometrics() {
   const rand = rng(11)
   const rows = []
@@ -166,6 +208,11 @@ const TEMPLATES = {
     // three groups summed in it
     map: { bars: [0], size: [2], series: [1], color: [0] },
   },
+  'igraphs.radialbarchart': {
+    cols: [['localidad', 'locality'], ['especies', 'species']],
+    rows: [['Sitio A', 187], ['Sitio B', 132], ['Sitio C', 167], ['Sitio D', 118], ['Sitio E', 96], ['Sitio F', 64]],
+    map: { bars: [0], size: [1], color: [0] },
+  },
   'rawgraphs.barchartstacked': {
     cols: [['localidad', 'locality'], ['aves', 'birds'], ['plantas', 'plants'], ['herpetos', 'herps']],
     rows: [['Sitio A', 37, 120, 28], ['Sitio B', 22, 95, 15], ['Sitio C', 18, 140, 9], ['Sitio D', 30, 88, 12]],
@@ -216,6 +263,26 @@ const TEMPLATES = {
     map: { x: [0], y: [1], size: [2], color: [2] },
   },
   'rawgraphs.boxplot': {
+    cols: [['tratamiento', 'treatment'], ['replica', 'replicate'], ['altura_cm', 'height_cm']],
+    rows: treatments(),
+    map: { value: [2], group: [0], color: [0] },
+  },
+  'igraphs.histogram': {
+    cols: [['sitio', 'site'], ['longitud_mm', 'length_mm']],
+    rows: bodyLengths(),
+    map: { value: [1], group: [0], color: [0] },
+  },
+  'igraphs.venn': {
+    cols: [['sitio', 'site'], ['bin', 'bin']],
+    rows: sharedBins(),
+    map: { set: [0], element: [1], color: [0] },
+  },
+  'igraphs.rarefaction': {
+    cols: [['sitio', 'site'], ['trampa', 'trap'], ['bin', 'bin']],
+    rows: survey(),
+    map: { sample: [1], species: [2], group: [0], color: [0] },
+  },
+  'igraphs.meanerror': {
     cols: [['tratamiento', 'treatment'], ['replica', 'replicate'], ['altura_cm', 'height_cm']],
     rows: treatments(),
     map: { value: [2], group: [0], color: [0] },

@@ -55,6 +55,42 @@ export const visualOptions = {
     group: 'chart',
   },
 
+  barWidth: {
+    type: 'number',
+    label: 'Bar width (% of its space, 0 = use the padding)',
+    default: 0,
+    min: 0,
+    max: 100,
+    group: 'chart',
+  },
+
+  valueManual: {
+    type: 'boolean',
+    label: 'Set Value range manually',
+    default: false,
+    group: 'chart',
+  },
+
+  valueMin: {
+    type: 'number',
+    label: 'Value minimum',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      valueManual: false,
+    },
+  },
+
+  valueMax: {
+    type: 'number',
+    label: 'Value maximum',
+    default: 100,
+    group: 'chart',
+    disabled: {
+      valueManual: false,
+    },
+  },
+
   barsOrientation: {
     type: 'text',
     label: 'Bars orientation',
@@ -118,6 +154,13 @@ export const visualOptions = {
     label: 'Repeat axis labels for each series',
     default: false,
     group: 'series',
+  },
+
+  showValues: {
+    type: 'boolean',
+    label: 'Show values on the bars',
+    default: false,
+    group: 'labels',
   },
 
   showGrid: {

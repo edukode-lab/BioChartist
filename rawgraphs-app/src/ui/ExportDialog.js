@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import S from './ui.module.scss'
 import { useT } from '../igraphs/i18n'
+import { withEmbeddedFonts } from '../igraphs/embedFonts'
+import { askFile } from './saveFile'
 
 function download(url, name) {
   const a = document.createElement('a')
@@ -25,39 +27,37 @@ function svgSize(svg) {
   }
 }
 
-function exportSvg(svg, format, scale, name) {
-  const source = new XMLSerializer().serializeToString(svg)
-  const svgUrl = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }))
-  if (format === 'svg') {
-    download(svgUrl, `${name}.svg`)
-    setTimeout(() => URL.revokeObjectURL(svgUrl), 1000)
-    return
-  }
+// the figure as a file of the chosen format, written where the person asked
+async function exportSvg(svg, format, scale, target) {
+  const source = new XMLSerializer().serializeToString(await withEmbeddedFonts(svg))
+  const svgBlob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' })
+  if (format === 'svg') return target.write(svgBlob)
+  const svgUrl = URL.createObjectURL(svgBlob)
   const { w, h } = svgSize(svg)
   const img = new Image()
-  img.onload = () => {
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(w * scale)
-    canvas.height = Math.round(h * scale)
-    const ctx = canvas.getContext('2d')
-    if (format === 'jpg') {
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-    }
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-    URL.revokeObjectURL(svgUrl)
-    const mime = format === 'jpg' ? 'image/jpeg' : 'image/png'
-    canvas.toBlob(
-      (blob) => {
-        const url = URL.createObjectURL(blob)
-        download(url, `${name}.${format}`)
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
-      },
-      mime,
-      0.95
-    )
+  await new Promise((resolve, reject) => {
+    img.onload = resolve
+    img.onerror = reject
+    img.src = svgUrl
+  })
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(w * scale)
+  canvas.height = Math.round(h * scale)
+  const ctx = canvas.getContext('2d')
+  if (format === 'jpg') {
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
   }
-  img.src = svgUrl
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  URL.revokeObjectURL(svgUrl)
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, format === 'jpg' ? 'image/jpeg' : 'image/png', 0.95))
+  return target.write(blob)
+}
+
+const FORMATS = {
+  png: { ext: '.png', mime: 'image/png', description: 'PNG' },
+  jpg: { ext: '.jpg', mime: 'image/jpeg', description: 'JPEG' },
+  svg: { ext: '.svg', mime: 'image/svg+xml', description: 'SVG' },
 }
 
 export default function ExportDialog({ svg, defaultName, onClose }) {
@@ -131,8 +131,17 @@ export default function ExportDialog({ svg, defaultName, onClose }) {
           <button
             type="button"
             className={`${S.btn} ${S.primary}`}
-            onClick={() => {
-              exportSvg(svg, format, scale, (name || 'chart').trim())
+            onClick={async () => {
+              const base = (name || 'chart').trim()
+              // the dialog asks where first (it needs the click); cancelling keeps this window open
+              const target = await askFile({ name: base + FORMATS[format].ext, ...FORMATS[format] })
+              if (!target) return
+              try {
+                await exportSvg(svg, format, scale, target)
+              } catch (e) {
+                window.alert(String((e && e.message) || e))
+                return
+              }
               onClose()
             }}
           >

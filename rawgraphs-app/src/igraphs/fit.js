@@ -13,6 +13,9 @@ import {
 // one value column + a category that says which group/series each row is
 const NEEDS_LONG = new Set([
   'rawgraphs.boxplot',
+  'igraphs.meanerror',
+  'igraphs.rarefaction',
+  'igraphs.venn',
   'rawgraphs.violinplot',
   'rawgraphs.beeswarm',
   'rawgraphs.linechart',

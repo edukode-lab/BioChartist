@@ -54,7 +54,7 @@ export function serializeProject({
   project.mapping = mapping
   project.visualOptions = visualOptions
 
-  /* iGraphs: chart-independent style (optional, absent in older projects) */
+  /* BioChartist: chart-independent style (optional, absent in older projects) */
   if (styleOptions) {
     project.styleOptions = styleOptions
   }

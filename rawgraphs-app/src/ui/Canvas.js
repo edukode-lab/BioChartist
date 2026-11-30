@@ -4,22 +4,113 @@ import { useLang, useT } from '../igraphs/i18n'
 import { renderChart } from '../igraphs/render'
 import { missingDimensions } from '../igraphs/autoMap'
 import { dimensionName } from '../igraphs/dimensionHelp'
-import StylePanel from '../components/Inspector'
-import ChartOptions from '../components/ChartOptions'
-
-const SIZE_PRESETS = [
-  { id: 'paper1', w: 500, h: 380 },
-  { id: 'paper2', w: 900, h: 560 },
-  { id: 'slide', w: 960, h: 540 },
-  { id: 'square', w: 600, h: 600 },
-  { id: 'poster', w: 700, h: 990 },
-]
+import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../igraphs/labelDrag'
+import { ALIGN_MODES, alignKeys, hideKeys, looksOf, rectsOf, rotateKeys, styleKeys, startGroupDrag, startMarquee } from '../igraphs/selection'
+import { findAxes } from '../igraphs/axesStyle'
+import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../igraphs/figurePick'
 
 // The chart is drawn at its real size and scaled down with a CSS transform to
 // fit the pane, so the exported SVG is never touched.
 const PAPER_PAD = 12
+const STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6]
+const nextStep = (scale, dir) =>
+  dir > 0 ? STEPS.find((z) => z > scale * 1.01) || STEPS[STEPS.length - 1] : [...STEPS].reverse().find((z) => z < scale / 1.01) || STEPS[0]
 
-export function Canvas({ chart, data, mapping, visualOptions, style, onRendered }) {
+// one cell of the alignment grid: dotted grey lines on its top and left edges
+const gridTile = (size) => {
+  const line = 'stroke="#9aa3af" stroke-opacity="0.7" stroke-width="1" stroke-dasharray="1.5 3"'
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><line x1="0.5" y1="0" x2="0.5" y2="${size}" ${line}/><line x1="0" y1="0.5" x2="${size}" y2="0.5" ${line}/></svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}
+
+// small drawings of the buttons: lines on half pixels, so they stay sharp at 16 px
+const ICONS = {
+  left: 'M2.5 1.5v13 M4.5 3.5h9v3h-9z M4.5 9.5h5v3h-5z',
+  centerX: 'M8.5 1.5v13 M2.5 3.5h12v3h-12z M4.5 9.5h8v3h-8z',
+  right: 'M13.5 1.5v13 M2.5 3.5h9v3h-9z M6.5 9.5h5v3h-5z',
+  top: 'M1.5 2.5h13 M3.5 4.5h3v9h-3z M9.5 4.5h3v5h-3z',
+  middle: 'M1.5 8.5h13 M3.5 2.5h3v12h-3z M9.5 4.5h3v8h-3z',
+  bottom: 'M1.5 13.5h13 M3.5 2.5h3v9h-3z M9.5 6.5h3v5h-3z',
+  distributeX: 'M2.5 1.5v13 M13.5 1.5v13 M6.5 3.5h4v9h-4z',
+  distributeY: 'M1.5 2.5h13 M1.5 13.5h13 M3.5 6.5h9v4h-9z',
+  align: 'M2.5 1.5v13 M4.5 3.5h9v3h-9z M4.5 9.5h5v3h-5z',
+  group: 'M1.5 1.5h13v13h-13z M4.5 4.5h3v3h-3z M8.5 8.5h3v3h-3z',
+  ungroup: 'M2.5 2.5h5v5h-5z M8.5 8.5h5v5h-5z',
+}
+const Icon = ({ name }) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges" aria-hidden="true">
+    <path d={ICONS[name]} />
+  </svg>
+)
+
+// a button that opens a small list of actions under it
+function MenuButton({ icon, label, disabled, open, onOpen, children }) {
+  return (
+    <span style={{ position: 'relative', display: 'inline-block' }}>
+      <button
+        type="button"
+        className={S.zoomBtn}
+        disabled={disabled}
+        title={label}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={onOpen}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+      >
+        <Icon name={icon} />
+        <span aria-hidden="true" style={{ fontSize: 9 }}>▾</span>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{ position: 'absolute', top: '100%', right: 0, zIndex: 20, marginTop: 4, minWidth: 220, padding: 4, background: '#fff', border: '1px solid #cfd5dd', borderRadius: 6, boxShadow: '0 6px 20px rgba(0,0,0,0.15)' }}
+        >
+          {children}
+        </div>
+      )}
+    </span>
+  )
+}
+const MenuItem = ({ icon, label, disabled, onClick }) => (
+  <button
+    type="button"
+    role="menuitem"
+    disabled={disabled}
+    onClick={onClick}
+    style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '5px 8px', border: 0, background: 'transparent', textAlign: 'left', fontSize: 12, color: disabled ? '#9aa3af' : '#1f2937', cursor: disabled ? 'default' : 'pointer', borderRadius: 4 }}
+    onMouseEnter={(e) => !disabled && (e.currentTarget.style.background = '#eef2f7')}
+    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+    onFocus={(e) => !disabled && (e.currentTarget.style.background = '#eef2f7')}
+    onBlur={(e) => (e.currentTarget.style.background = 'transparent')}
+  >
+    <Icon name={icon} />
+    {label}
+  </button>
+)
+
+export const EDITOR_ICON = (
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+    <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
+  </svg>
+)
+
+/**
+ * @param {number[]} zoomLevels  fixed zooms offered next to "Fit" (1 = 100%)
+ * @param {function} onOpenEditor  shows a button that opens the figure editor
+ * @param {function} onPick  called with a panel category when a part of the figure is clicked
+ * @param {function} onMoveLabels  called with the new style.labelOffsets after a text is dragged; enables dragging
+ * @param {function} onRenameText  called with {orig, axis, text} when a text is edited on the canvas (double-click)
+ * @param {function} onGroups  called with the new style.groups (lists of part keys that move together)
+ * @param {boolean} fitUp  Fit may enlarge a small figure to fill the pane (the full-window editor)
+ * @param {number} grid  step of the alignment grid in figure units (0 = none); screen only, never exported
+ * @param {boolean} rotate  shows the turn controls for the selection (the figure editor)
+ * @param {boolean} snap  a selection moved with the pointer sticks to the grid
+ * @param {string} vision  colour-vision preview (figurePick CVD_MODES); screen only, never exported
+ */
+export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, onMoveLabels, onRenameText, onGroups, fitUp = false, vision = 'none', grid = 0, snap = false, rotate = false }) {
   const t = useT()
   const lang = useLang()
   const ref = useRef(null)
@@ -27,9 +118,19 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
   const [error, setError] = useState(null)
   const [svgSize, setSvgSize] = useState(null)
   const [box, setBox] = useState(null)
-  const [fit, setFit] = useState(true)
+  const [zoom, setZoom] = useState('fit') // 'fit' or a fixed scale
   const [palette, setPalette] = useState(null)
   const missing = missingDimensions(chart, mapping)
+  const paper = useRef(null)
+  const skipPick = useRef(false) // a Shift + click only selects: the panel stays where it is
+  const [selected, setSelected] = useState([])
+  const [marquee, setMarquee] = useState(null) // screen rectangle while dragging
+  const [marks, setMarks] = useState([]) // boxes around the selected parts, relative to the paper
+  const [panning, setPanning] = useState(false)
+  const [menu, setMenu] = useState(null) // which toolbar menu is open: 'align' | 'group'
+  const [editing, setEditing] = useState(null) // a text being written over the figure
+  const [sheet, setSheet] = useState(null) // where the figure sits inside the paper (for the grid)
+  const [whole, setWhole] = useState(null) // the box around the whole selection (it carries the handle)
 
   useEffect(() => {
     if (missing.length) {
@@ -39,8 +140,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
     const id = setTimeout(() => {
       const node = ref.current
       if (!node) return
-      const result = renderChart(node, { chart, data, mapping, visualOptions, style })
+      const result = renderChart(node, { chart, data, mapping, visualOptions, style, lang })
       const svg = node.querySelector('svg')
+      if (svg && !result.error) applyOffsets(svg, style && style.labelOffsets)
       let size = null
       if (svg) {
         const w = parseFloat(svg.getAttribute('width'))
@@ -57,7 +159,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
     }, 120)
     return () => clearTimeout(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chart, data, mapping, visualOptions, style, missing.length])
+  }, [chart, data, mapping, visualOptions, style, lang, missing.length])
 
   useEffect(() => {
     const el = area.current
@@ -67,27 +169,402 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
     return () => ro.disconnect()
   }, [])
 
+  // Ctrl + wheel zooms (a plain wheel scrolls); it needs a non-passive listener
+  const scaleNow = useRef(1)
+  useEffect(() => {
+    const el = area.current
+    if (!el) return undefined
+    const onWheel = (e) => {
+      if (!e.ctrlKey) return
+      e.preventDefault()
+      setZoom(nextStep(scaleNow.current, e.deltaY < 0 ? 1 : -1))
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+
   const hidden = missing.length || error
-  let scale = 1
+  const fit = zoom === 'fit'
+  let scale = fit ? 1 : zoom
   if (fit && svgSize && box) {
     const pad = 2 * (PAPER_PAD + 20)
-    scale = Math.min(1, (box.w - pad) / svgSize.w, (box.h - pad - 30) / svgSize.h)
+    scale = Math.min(fitUp ? STEPS[STEPS.length - 1] : 1, (box.w - pad) / svgSize.w, (box.h - pad - 30) / svgSize.h)
     scale = Math.max(0.1, scale)
   }
+
+  scaleNow.current = scale
+  const offsets = style && style.labelOffsets
+  const svgNow = () => ref.current && ref.current.querySelector('svg')
+
+  // boxes around the selected parts, measured again after every drawing
+  useEffect(() => {
+    const svg = svgNow()
+    const p = paper.current
+    if (!svg || !p) return setSheet(null)
+    const a = svg.getBoundingClientRect()
+    const o = p.getBoundingClientRect()
+    setSheet({ left: a.left - o.left, top: a.top - o.top, width: a.width, height: a.height })
+  }, [svgSize, scale, box]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const measureMarks = () => {
+    const svg = svgNow()
+    const p = paper.current
+    if (!svg || !p || !selected.length) {
+      setMarks([])
+      setWhole(null)
+      return
+    }
+    const o = p.getBoundingClientRect()
+    const boxes = rectsOf(svg, selected).map((r) => ({ key: r.key, left: r.left - o.left, top: r.top - o.top, width: r.width, height: r.height }))
+    if (!boxes.length) {
+      setMarks([])
+      setWhole(null)
+      return
+    }
+    const l = Math.min(...boxes.map((b) => b.left))
+    const tp = Math.min(...boxes.map((b) => b.top))
+    const r = Math.max(...boxes.map((b) => b.left + b.width))
+    const bt = Math.max(...boxes.map((b) => b.top + b.height))
+    setWhole({ left: l - 4, top: tp - 4, width: r - l + 8, height: bt - tp + 8 })
+    // too many to tell apart: only the box around the whole selection
+    setMarks(boxes.length > 30 ? [] : boxes)
+  }
+  useEffect(measureMarks, [selected, svgSize, scale]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the offsets after the last key press, before the state (and the redraw that follows) catches up
+  const live = useRef(null)
+  useEffect(() => {
+    live.current = null
+  }, [style && style.labelOffsets])
+
+  // Delete hides the selected parts, Escape drops the selection
+  useEffect(() => {
+    if (!selected.length || !onMoveLabels) return undefined
+    const onKey = (e) => {
+      const el = e.target
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      const step = e.shiftKey ? 10 : 1
+      const arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
+      if (e.key === 'Escape') setSelected([])
+      else if (arrows[e.key]) {
+        // the arrow keys move the selection a pixel at a time (Shift: ten)
+        e.preventDefault()
+        const [mx, my] = arrows[e.key]
+        const next = { ...(live.current || (style && style.labelOffsets)) }
+        const nodes = itemKeys(svgNow())
+        const byKey = new Map(Array.from(nodes, ([node, k]) => [k, node]))
+        selected.forEach((k) => {
+          const c = { dx: 0, dy: 0, rot: 0, ...(next[k] || {}) }
+          next[k] = { ...c, dx: c.dx + mx, dy: c.dy + my }
+          // show it now; the chart is drawn again a moment later with the saved offsets
+          if (byKey.get(k)) setOffset(byKey.get(k), next[k].dx, next[k].dy, next[k].rot)
+        })
+        live.current = next
+        measureMarks()
+        onMoveLabels(next)
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault()
+        onMoveLabels(hideKeys(style && style.labelOffsets, selected))
+        setSelected([])
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selected, onMoveLabels, style])
+
+  // a zoomed figure larger than the pane is dragged by hand
+  const room = 2 * (PAPER_PAD + 20)
+  const overflowing = !!svgSize && !!box && (svgSize.w * scale + room > box.w + 1 || svgSize.h * scale + room + 30 > box.h + 1)
+
+  const startPan = (e) => {
+    const el = area.current
+    const x0 = e.clientX
+    const y0 = e.clientY
+    const left = el.scrollLeft
+    const top = el.scrollTop
+    setPanning(true)
+    const move = (ev) => {
+      el.scrollLeft = left - (ev.clientX - x0)
+      el.scrollTop = top - (ev.clientY - y0)
+    }
+    const up = (ev) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setPanning(false)
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) setSelected([]) // a click on empty space
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
+  // turns the selection (the angle is the one of its first part)
+  const angle = selected.length ? Math.round(((offsets && offsets[selected[0]]) || {}).rot || 0) : 0
+  const angleNow = () => Math.round(((live.current || offsets || {})[selected[0]] || {}).rot || 0)
+  const [draft, setDraft] = useState(null) // what is being typed in the angle box
+  useEffect(() => setDraft(null), [selected])
+  const turn = (delta) => {
+    const svg = svgNow()
+    if (!svg || !selected.length || !delta) return
+    const next = rotateKeys(svg, scale, live.current || offsets, selected, delta)
+    live.current = next
+    measureMarks()
+    onMoveLabels(next)
+  }
+
+  const startEdit = (node) => {
+    const svg = svgNow()
+    const p = paper.current
+    if (!svg || !p || !svg.contains(node)) return
+    // a number written on a tick is no name to edit
+    if (node.closest('.tick') && /^[-−+]?[\d.,%\s]+$/.test(node.textContent.trim())) return
+    const r = node.getBoundingClientRect()
+    const o = p.getBoundingClientRect()
+    const axis = findAxes(svg).find((a) => a.g === node.parentNode)
+    const size = (parseFloat(getComputedStyle(node).fontSize) || 12) * scale
+    setEditing({
+      left: r.left - o.left - 4,
+      top: r.top - o.top - 2,
+      width: Math.max(90, r.width + 24),
+      height: Math.max(r.height + 4, size * 1.5),
+      size,
+      orig: node.getAttribute('data-ig-orig') || node.textContent.trim(),
+      axis: axis && !node.closest('.tick') ? (axis.vertical ? 'y' : 'x') : null,
+      value: node.textContent.trim(),
+    })
+  }
+  const finishEdit = (save) => {
+    const ed = editing
+    setEditing(null)
+    if (save && ed && ed.value !== undefined) onRenameText({ orig: ed.orig, axis: ed.axis, text: ed.value })
+  }
+
+  const restyle = (patch) => {
+    const svg = svgNow()
+    if (!svg || !selected.length) return
+    const next = styleKeys(svg, live.current || offsets, selected, patch)
+    live.current = next
+    onMoveLabels(next)
+  }
+  const look = selected.length && rotate ? looksOf(svgNow(), selected[0]) : null
+
+  // the groups: lists of part keys that are selected and moved as one
+  const groups = (style && style.groups) || []
+  const expand = (keys) => {
+    const out = new Set(keys)
+    groups.forEach((g) => g.some((k) => out.has(k)) && g.forEach((k) => out.add(k)))
+    return Array.from(out)
+  }
+  const inGroup = selected.some((k) => groups.some((g) => g.includes(k)))
+  const oneGroup = groups.some((g) => g.length === selected.length && selected.every((k) => g.includes(k)))
+  const group = () => {
+    if (selected.length < 2 || !onGroups) return
+    // a part belongs to one group: it leaves the others, and a group left with one part is dissolved
+    const rest = groups.map((g) => g.filter((k) => !selected.includes(k))).filter((g) => g.length > 1)
+    onGroups([...rest, selected.slice()])
+    setMenu(null)
+  }
+  const ungroup = () => {
+    if (!onGroups) return
+    const rest = groups.filter((g) => !g.some((k) => selected.includes(k)))
+    onGroups(rest.length ? rest : null)
+    setMenu(null)
+  }
+  useEffect(() => {
+    if (!menu) return undefined
+    const close = () => setMenu(null)
+    const onKey = (e) => e.key === 'Escape' && setMenu(null)
+    window.addEventListener('pointerdown', close)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menu])
+
+  const align = (mode) => {
+    const svg = svgNow()
+    if (!svg || selected.length < 2) return
+    setMenu(null)
+    const next = alignKeys(svg, scale, live.current || offsets, selected, mode)
+    live.current = next
+    measureMarks()
+    onMoveLabels(next)
+  }
+
+  const onDown = (e) => {
+    const svg = svgNow()
+    if (!svg) return
+    const node = e.target.closest && e.target.closest('text, rect, circle, ellipse, path, line, polygon, polyline')
+    const key = node && svg.contains(node) ? itemKeys(svg).get(node) : null
+    if (key && e.button === 0) {
+      // Shift + click adds the part to the selection or takes it out
+      if (e.shiftKey) {
+        skipPick.current = true
+        const whole = expand([key])
+        setSelected((cur) => (cur.includes(key) ? cur.filter((k) => !whole.includes(k)) : Array.from(new Set([...cur, ...whole]))))
+        return
+      }
+      // Alt + drag turns a text
+      if (e.altKey) {
+        startDrag(e, svg, scale, offsets, onMoveLabels)
+        return
+      }
+      // a click selects the part; dragging moves it, or the whole selection when it belongs to it
+      const keys = selected.includes(key) ? selected : expand([key])
+      if (keys !== selected) setSelected(keys)
+      startGroupDrag(e, svg, scale, offsets, keys, onMoveLabels, snap ? grid : 0)
+      return
+    }
+    // empty space (the background, the paper): a rectangle selects what it covers
+    if (overflowing && !key && !e.ctrlKey && e.button === 0) {
+      e.preventDefault()
+      startPan(e)
+      return
+    }
+    // (when the figure overflows, the rectangle needs Ctrl: a plain drag pans)
+    if (!key) {
+      const p = paper.current.getBoundingClientRect()
+      startMarquee(e, svg, selected, {
+        onBox: (r) => setMarquee(r && { left: r.left - p.left, top: r.top - p.top, width: r.right - r.left, height: r.bottom - r.top }),
+        onSelect: (keys) => setSelected(expand(keys)),
+      })
+    }
+  }
+  const moved = !!offsets && Object.keys(offsets).length > 0
 
   return (
     <div ref={area} className={`${S.canvasArea} ${S.canvasFit}`}>
       {svgSize && !hidden && (
         <div className={S.zoomBar}>
-          <button type="button" className={`${S.zoomBtn} ${fit ? S.zoomOn : ''}`} onClick={() => setFit(true)}>
+          {onMoveLabels && (
+            // always in its place (hidden until something is moved), so the other buttons never shift under the pointer
+            <button
+              type="button"
+              className={S.zoomBtn}
+              style={{ marginRight: 'auto', visibility: moved ? 'visible' : 'hidden' }}
+              tabIndex={moved ? 0 : -1}
+              onClick={() => onMoveLabels(null)}
+            >
+              {t('canvas.resetLabels')}
+            </button>
+          )}
+          {rotate && onMoveLabels && (
+            <span className={S.turnBox}>
+              <button type="button" className={S.zoomBtn} disabled={!selected.length} title={t('canvas.turnLeft')} onClick={() => turn(-90)}>
+                ⟲
+              </button>
+              <button type="button" className={S.zoomBtn} disabled={!selected.length} title={t('canvas.turnRight')} onClick={() => turn(90)}>
+                ⟳
+              </button>
+              <input
+                type="number"
+                className={S.turnInput}
+                disabled={!selected.length}
+                value={draft !== null ? draft : selected.length ? angle : ''}
+                title={t('canvas.turnAngle')}
+                aria-label={t('canvas.turnAngle')}
+                onChange={(e) => {
+                  // the figure follows every keystroke
+                  setDraft(e.target.value)
+                  const v = parseFloat(e.target.value)
+                  if (Number.isFinite(v)) turn(v - angleNow())
+                }}
+                onBlur={() => setDraft(null)}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              />
+              <span>°</span>
+            </span>
+          )}
+          {rotate && onMoveLabels && (
+            <span className={S.turnBox}>
+              <MenuButton icon="align" label={t('canvas.align')} disabled={selected.length < 2} open={menu === 'align'} onOpen={() => setMenu(menu === 'align' ? null : 'align')}>
+                {ALIGN_MODES.map((m) => (
+                  <MenuItem key={m} icon={m} label={t('canvas.align.' + m)} disabled={selected.length < (m.startsWith('distribute') ? 3 : 2)} onClick={() => align(m)} />
+                ))}
+              </MenuButton>
+              {onGroups && (
+                <MenuButton icon="group" label={t('canvas.group')} disabled={selected.length < 2 && !inGroup} open={menu === 'group'} onOpen={() => setMenu(menu === 'group' ? null : 'group')}>
+                  <MenuItem icon="group" label={t('canvas.group.make')} disabled={selected.length < 2 || oneGroup} onClick={group} />
+                  <MenuItem icon="ungroup" label={t('canvas.group.break')} disabled={!inGroup} onClick={ungroup} />
+                </MenuButton>
+              )}
+            </span>
+          )}
+          {rotate && onMoveLabels && (
+            <span className={S.turnBox}>
+              <label title={t('canvas.look.fill')}>
+                {t('canvas.look.fillShort')}
+                <input type="color" disabled={!look} value={look ? look.fill : '#888888'} onChange={(e) => restyle({ fill: e.target.value })} />
+              </label>
+              <label title={t('canvas.look.stroke')}>
+                {t('canvas.look.strokeShort')}
+                <input type="color" disabled={!look} value={look ? look.stroke : '#ffffff'} onChange={(e) => restyle({ stroke: e.target.value, strokeWidth: look && look.strokeWidth ? look.strokeWidth : 1 })} />
+              </label>
+              <input
+                type="number"
+                className={S.turnInput}
+                min={0}
+                max={20}
+                step={0.5}
+                disabled={!look}
+                value={look ? look.strokeWidth : ''}
+                title={t('canvas.look.width')}
+                aria-label={t('canvas.look.width')}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value)
+                  if (Number.isFinite(v)) restyle({ strokeWidth: v, ...(look && !look.strokeWidth ? { stroke: look.stroke } : {}) })
+                }}
+              />
+              <input
+                type="number"
+                className={S.turnInput}
+                min={0}
+                max={100}
+                step={5}
+                disabled={!look}
+                value={look ? look.opacity : ''}
+                title={t('canvas.look.opacity')}
+                aria-label={t('canvas.look.opacity')}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value)
+                  if (Number.isFinite(v)) restyle({ opacity: Math.max(0, Math.min(100, v)) })
+                }}
+              />
+              <span>%</span>
+              <button
+                type="button"
+                className={S.zoomBtn}
+                disabled={!look}
+                title={t('canvas.look.reset')}
+                onClick={() => restyle({ fill: null, stroke: null, strokeWidth: null, opacity: null })}
+              >
+                ⌫
+              </button>
+            </span>
+          )}
+          <button type="button" className={S.zoomBtn} title={t('canvas.zoomOut')} onClick={() => setZoom(nextStep(scale, -1))}>
+            −
+          </button>
+          <button type="button" className={S.zoomBtn} title={t('canvas.zoomIn')} onClick={() => setZoom(nextStep(scale, 1))}>
+            +
+          </button>
+          <button type="button" className={`${S.zoomBtn} ${fit ? S.zoomOn : ''}`} onClick={() => setZoom('fit')}>
             {t('canvas.fit')}
           </button>
-          <button type="button" className={`${S.zoomBtn} ${!fit ? S.zoomOn : ''}`} onClick={() => setFit(false)}>
-            100%
-          </button>
-          <span className={S.small}>
-            {svgSize.w} × {svgSize.h} px{fit && scale < 1 ? ` · ${Math.round(scale * 100)}%` : ''}
+          {zoomLevels.map((z) => (
+            <button key={z} type="button" className={`${S.zoomBtn} ${zoom === z ? S.zoomOn : ''}`} onClick={() => setZoom(z)}>
+              {Math.round(z * 100)}%
+            </button>
+          ))}
+          <span className={S.small} title={onMoveLabels ? t('canvas.dragHint') : undefined}>
+            {svgSize.w} × {svgSize.h} px · {Math.round(scale * 100)}%
           </span>
+          {onOpenEditor && (
+            <button type="button" className={`${S.zoomBtn} ${S.editorBtn}`} onClick={onOpenEditor} title={t('editor.openHint')}>
+              {EDITOR_ICON}
+              {t('editor.open')}
+            </button>
+          )}
         </div>
       )}
       {missing.length > 0 && (
@@ -96,135 +573,126 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered 
         </div>
       )}
       {error && <div className={`${S.notice} ${S.error}`}>{t('edit.error', { msg: error })}</div>}
-      {!hidden && palette && palette.status === 'tooMany' && (
+      {!hidden && palette && palette.status === 'extended' && (
         <div className={`${S.notice} ${S.warn}`}>{t('style.paletteTooMany', { colors: palette.colors, n: palette.categories })}</div>
       )}
       {!hidden && palette && palette.status === 'continuous' && (
         <div className={`${S.notice} ${S.warn}`}>{t('style.paletteContinuous')}</div>
       )}
+      {CVD_MATRICES[vision] && (
+        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+          <filter id={`ig-cvd-${vision}`}>
+            <feColorMatrix type="matrix" values={colorMatrixValues(CVD_MATRICES[vision])} />
+          </filter>
+        </svg>
+      )}
       <div
-        className={`${S.canvasPaper} ${S.canvasSheet}`}
+        ref={paper}
+        className={`${S.canvasPaper} ${S.canvasSheet} ${onPick ? S.pickable : ''} ${onMoveLabels ? S.draggable : ''}`}
         style={{
+          position: 'relative',
+          userSelect: onMoveLabels ? 'none' : undefined, // dragging selects parts of the figure, not the browser's text
+          cursor: panning ? 'grabbing' : overflowing ? 'grab' : 'default',
           display: hidden ? 'none' : 'block',
           width: svgSize ? svgSize.w * scale + 2 * PAPER_PAD : undefined,
           height: svgSize ? svgSize.h * scale + 2 * PAPER_PAD : undefined,
+          filter: vision === 'grayscale' ? 'grayscale(1)' : CVD_MATRICES[vision] ? `url(#ig-cvd-${vision})` : undefined,
         }}
+        onPointerDown={onMoveLabels ? onDown : undefined}
+        onDoubleClick={(e) => {
+          // on a text: Alt resets its place, otherwise it is edited; elsewhere it toggles Fit / 100%
+          const textNode = e.target.closest && e.target.closest('text')
+          if (textNode) {
+            if (onMoveLabels && e.altKey) resetLabel(e, ref.current && ref.current.querySelector('svg'), offsets, onMoveLabels)
+            else if (onRenameText) startEdit(textNode)
+            return
+          }
+          setZoom(fit && (fitUp ? scale !== 1 : scale < 1) ? 1 : 'fit')
+        }}
+        onClick={
+          onPick
+            ? (e) => {
+                if (skipPick.current) {
+                  skipPick.current = false
+                  return
+                }
+                const cat = pickCategory(e.target, ref.current && ref.current.querySelector('svg'))
+                if (cat) onPick(cat)
+              }
+            : undefined
+        }
       >
-        <div ref={ref} style={{ transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: '0 0' }} />
-      </div>
-    </div>
-  )
-}
-
-const MIN_SIZE = 100
-const MAX_SIZE = 5000
-
-/** A size field: the chart only follows complete, sensible values. */
-function SizeInput({ value, onChange }) {
-  const [draft, setDraft] = useState(value ?? '')
-  useEffect(() => setDraft(value ?? ''), [value])
-  const valid = (n) => Number.isFinite(n) && n >= MIN_SIZE && n <= MAX_SIZE
-  // typing "500" goes through "5" and "50": wait until it is a real size
-  const commit = () => {
-    const n = Math.round(Number(draft))
-    if (valid(n)) onChange(n)
-    else setDraft(value ?? '')
-  }
-  return (
-    <input
-      className={S.input}
-      type="number"
-      min={MIN_SIZE}
-      max={MAX_SIZE}
-      step="10"
-      value={draft}
-      onChange={(e) => {
-        setDraft(e.target.value)
-        const n = Number(e.target.value)
-        // arrows of the field step by 10: follow them at once
-        if (valid(n) && Math.abs(n - (value || 0)) <= 10) onChange(n)
-      }}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === 'Enter' && commit()}
-    />
-  )
-}
-
-function SizePanel({ visualOptions, setVisualOptions }) {
-  const t = useT()
-  const w = visualOptions.width
-  const h = visualOptions.height
-  const set = (patch) => setVisualOptions((v) => ({ ...v, ...patch }))
-  return (
-    <div>
-      <span className={S.label} style={{ marginTop: 0 }}>
-        {t('size.format')}
-      </span>
-      <div className={S.presetGrid}>
-        {SIZE_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={`${S.preset} ${p.w === w && p.h === h ? S.presetOn : ''}`}
-            onClick={() => set({ width: p.w, height: p.h })}
-          >
-            {t('size.' + p.id)}
-            <small>
-              {p.w} × {p.h}
-            </small>
-          </button>
-        ))}
-      </div>
-      <label className={S.fieldRow}>
-        {t('size.width')}
-        <SizeInput value={w} onChange={(width) => set({ width })} />
-      </label>
-      <label className={S.fieldRow}>
-        {t('size.height')}
-        <SizeInput value={h} onChange={(height) => set({ height })} />
-      </label>
-      <p className={S.small}>{t('size.hint')}</p>
-    </div>
-  )
-}
-
-/** Right pane: style, size and the chart's own options. */
-export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOptions, style, setStyle, rendered }) {
-  const t = useT()
-  const [tab, setTab] = useState('style')
-  return (
-    <>
-      <div className={S.tabs} role="tablist">
-        {['style', 'size', 'advanced'].map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className={`${S.tab} ${tab === id ? S.tabOn : ''}`}
-            onClick={() => setTab(id)}
-          >
-            {t('tab.' + id)}
-          </button>
-        ))}
-      </div>
-      {tab === 'style' && <StylePanel style={style} setStyle={setStyle} />}
-      {tab === 'size' && <SizePanel visualOptions={visualOptions} setVisualOptions={setVisualOptions} />}
-      {tab === 'advanced' && (
-        <>
-          <p className={S.small}>{t('tab.advancedHelp')}</p>
-          <ChartOptions
-            chart={chart}
-            dataset={data.dataset}
-            mapping={mapping}
-            dataTypes={data.dataTypes}
-            visualOptions={visualOptions}
-            setVisualOptions={setVisualOptions}
-            error={null}
-            mappedData={rendered ? rendered.mappedData : null}
+        <div
+          ref={ref}
+          style={{
+            // the real size, so a zoomed-in figure adds no empty scroll space
+            width: svgSize ? svgSize.w : undefined,
+            transform: scale !== 1 ? `scale(${scale})` : undefined,
+            transformOrigin: '0 0',
+          }}
+        />
+        {grid > 0 && sheet && (
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: sheet.left,
+              top: sheet.top,
+              width: sheet.width,
+              height: sheet.height,
+              pointerEvents: 'none',
+              // a soft grey dotted line along the top and left edge of each cell
+              backgroundImage: gridTile(grid * scale),
+              backgroundSize: `${grid * scale}px ${grid * scale}px`,
+            }}
           />
-        </>
-      )}
-    </>
+        )}
+        {whole && (
+          <>
+            <div
+              style={{ position: 'absolute', left: whole.left, top: whole.top, width: whole.width, height: whole.height, border: '1px solid rgba(37,99,235,0.5)', pointerEvents: 'none' }}
+            />
+            <div
+              title={t('canvas.handle')}
+              onPointerDown={(e) => {
+                e.stopPropagation()
+                startGroupDrag(e, svgNow(), scale, offsets, selected, onMoveLabels, snap ? grid : 0)
+              }}
+              style={{ position: 'absolute', left: whole.left + whole.width - 1, top: whole.top + whole.height - 1, width: 12, height: 12, background: '#2563eb', border: '2px solid #fff', borderRadius: 3, cursor: 'move', boxSizing: 'border-box', transition: 'transform 0.12s' }}
+              onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.3)')}
+              onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+            />
+          </>
+        )}
+        {marks.map((m) => (
+          <div
+            key={m.key}
+            style={{ position: 'absolute', left: m.left, top: m.top, width: m.width, height: m.height, outline: '1.5px dashed #2563eb', outlineOffset: 1, pointerEvents: 'none' }}
+          />
+        ))}
+        {editing && (
+          <input
+            autoFocus
+            value={editing.value}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+            onBlur={() => finishEdit(true)}
+            onKeyDown={(e) => {
+              e.stopPropagation()
+              if (e.key === 'Enter') finishEdit(true)
+              else if (e.key === 'Escape') finishEdit(false)
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            style={{ position: 'absolute', left: editing.left, top: editing.top, width: editing.width, height: editing.height, fontSize: editing.size, padding: '0 4px', border: '1.5px solid #2563eb', borderRadius: 3, outline: 'none', background: '#fff', color: '#111', boxSizing: 'border-box', userSelect: 'text' }}
+          />
+        )}
+        {marquee && (
+          <div
+            style={{ position: 'absolute', left: marquee.left, top: marquee.top, width: marquee.width, height: marquee.height, border: '1px solid #2563eb', background: 'rgba(37,99,235,0.1)', pointerEvents: 'none' }}
+          />
+        )}
+      </div>
+    </div>
   )
 }

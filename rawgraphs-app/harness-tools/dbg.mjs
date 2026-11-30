@@ -1,0 +1,12 @@
+import { chromium } from 'playwright-core'
+const [id, vo, style, pat] = process.argv.slice(2)
+const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true })
+const p = await b.newPage({ viewport: { width: 1400, height: 1000 } })
+await p.goto('http://127.0.0.1:3100/harness.html')
+await p.waitForFunction(() => window.harnessReady, null, { timeout: 120000 })
+const r = await p.evaluate(([i, v, s]) => window.debugDraw(i, JSON.parse(v || '{}'), JSON.parse(s || '{}')), [id, vo, style])
+console.log(r.error || '')
+const re = new RegExp(pat || 'ig-grid.{0,300}', 'g')
+console.log((r.svg.match(re) || ['(no match)']).slice(0, 4).join('\n---\n'))
+console.log('LEN', r.svg.length)
+await b.close()

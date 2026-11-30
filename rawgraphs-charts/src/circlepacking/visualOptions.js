@@ -99,6 +99,13 @@ export const visualOptions = {
     group: 'labels',
   },
 
+  showLeafNames: {
+    type: 'boolean',
+    label: 'Name the circles by their last level',
+    default: true,
+    group: 'labels',
+  },
+
   showHierarchyLabels: {
     type: 'boolean',
     label: 'Show hierarchy labels',
@@ -123,7 +130,7 @@ export const visualOptions = {
   autoHideLabels: {
     type: 'boolean',
     label: 'Auto hide labels',
-    default: false,
+    default: true,
     group: 'labels',
   },
 }

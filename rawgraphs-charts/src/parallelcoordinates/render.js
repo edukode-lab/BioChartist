@@ -7,6 +7,17 @@ Credits:
 Inspired by https://observablehq.com/@d3/parallel-coordinates
 */
 
+// width of a text in the axis font, to leave room for the numbers and titles of the axes
+function textWidth(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '10px Arial, sans-serif'
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * 5.5
+  }
+}
+
 export function render(
   node,
   data,
@@ -44,8 +55,20 @@ export function render(
     left: marginLeft,
   }
 
-  let chartWidth = width - margin.left - margin.right
-  let chartHeight = height - margin.top - margin.bottom
+  const horizontal = orientation == 'horizontal'
+  const keys = mapping.dimensions.value
+
+  // The numbers of an axis stand on its left and its title above it: the plot leaves room for the
+  // first axis' numbers, the last title's half width and one line above (what the margins lack).
+  const firstScale = d3.scaleLinear(d3.extent(data, (d) => d.dimensions[0]), [0, 100])
+  const firstTick = firstScale.tickFormat(10)
+  const numbersWidth = d3.max(firstScale.ticks(10), (t) => textWidth(firstTick(t))) || 0
+  const titleHalf = (d3.max(keys, (k) => textWidth(k)) || 0) / 2
+  const extraLeft = Math.max(0, (horizontal ? titleHalf : Math.max(numbersWidth + 12, titleHalf)) - margin.left)
+  const extraRight = Math.max(0, titleHalf + 4 - margin.right)
+  const extraTop = Math.max(0, 18 - margin.top)
+  let chartWidth = width - margin.left - margin.right - extraLeft - extraRight
+  let chartHeight = height - margin.top - margin.bottom - extraTop
 
   // select the SVG element
   const svg = d3.select(node)
@@ -62,13 +85,9 @@ export function render(
   let viz = svg
     .append('g')
     .attr('id', 'viz')
-    .attr('transform', `translate(${margin.left},${margin.top})`)
+    .attr('transform', `translate(${margin.left + extraLeft},${margin.top + extraTop})`)
 
   // create a boolean variable for simplicity
-
-  const horizontal = orientation == 'horizontal'
-
-  const keys = mapping.dimensions.value
 
   const axesScales = new Map(
     Array.from(keys, (key, i) => [
@@ -128,9 +147,10 @@ export function render(
       g
         .append('text')
         .attr('y', -6)
-        .attr('text-anchor', 'start')
+        .attr('text-anchor', horizontal ? 'start' : 'middle')
         .attr('fill', 'currentColor')
         .text((d) => d)
+        .styles(styles.axisLabel)
     )
 
   if (showLegend) {

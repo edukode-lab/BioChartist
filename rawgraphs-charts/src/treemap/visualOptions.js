@@ -101,6 +101,13 @@ export const visualOptions = {
     group: 'labels',
   },
 
+  showLeafNames: {
+    type: 'boolean',
+    label: 'Name the rectangles by their last level',
+    default: true,
+    group: 'labels',
+  },
+
   showHierarchyLabels: {
     type: 'boolean',
     label: 'Show hierarchy labels',

@@ -10796,6 +10796,21 @@
    */
   var scaleTypes = Object.keys(colorPresets);
 
+  // A fixed scheme (e.g. 10 colours) with more categories than colours: repeat it
+  // with shifted lightness so every category still gets its own colour.
+  function extendRange(colors, n) {
+    if (colors.length >= n) return colors;
+    var shifts = [-0.14, 0.16, -0.26, 0.28, -0.36, 0.38];
+    var out = [].concat(colors);
+    for (var i = colors.length; i < n; i++) {
+      var shift = shifts[(Math.floor(i / colors.length) - 1) % shifts.length];
+      var c = hsl(colors[i % colors.length]);
+      c.l = Math.min(0.92, Math.max(0.12, c.l + shift));
+      out.push(c.formatHex());
+    }
+    return out;
+  }
+
   /**
    *
    * @param {*} scaleType
@@ -10819,12 +10834,8 @@
         throw new RawGraphsError("interpolator " + interpolator + " not valid for ordinal scaletype");
       }
       var interpolatorValue = colorPresets.ordinal[interpolator].value;
-      var scaleRange = Array.isArray(interpolatorValue) ? interpolatorValue : quantize(interpolatorValue, domain.length);
-      var finalDomain = domain;
-      if (scaleRange.length < domain.length) {
-        finalDomain = domain.slice(0, scaleRange.length);
-      }
-      return ordinal$1().domain(finalDomain).range(scaleRange).unknown(NO_COLOR);
+      var scaleRange = Array.isArray(interpolatorValue) ? extendRange(interpolatorValue, domain.length) : quantize(interpolatorValue, domain.length);
+      return ordinal$1().domain(domain).range(scaleRange).unknown(NO_COLOR);
     }
   }
 

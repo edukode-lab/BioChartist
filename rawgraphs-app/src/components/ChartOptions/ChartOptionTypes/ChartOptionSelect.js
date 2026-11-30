@@ -2,6 +2,7 @@ import React from 'react'
 import isObject from 'lodash/isObject'
 import { Field } from '../../Inspector/controls'
 import S from '../../Inspector/Inspector.module.scss'
+import { useOptionText } from '../../../igraphs/i18n'
 
 const ChartOptionSelect = ({
   options = [],
@@ -13,7 +14,9 @@ const ChartOptionSelect = ({
   isEnabled = true,
   disabled,
   ...props
-}) => (
+}) => {
+  const tr = useOptionText()
+  return (
   <Field label={label} hint={error}>
     <select
       className={S.input}
@@ -27,17 +30,18 @@ const ChartOptionSelect = ({
       {options.map((option) =>
         isObject(option) ? (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {tr(option.label, 'value')}
           </option>
         ) : (
           <option key={option} value={option}>
-            {option}
+            {tr(option, 'value')}
           </option>
         )
       )}
     </select>
   </Field>
-)
+  )
+}
 
 export default React.memo(ChartOptionSelect)
 

@@ -7,7 +7,7 @@ Credits:
 Inspired by https://observablehq.com/@d3/box-plot
 */
 
-// iGraphs: quartiles computed in floating point show as 31.849999999999998
+// BioChartist: quartiles computed in floating point show as 31.849999999999998
 const cleanNumber = (v) => (typeof v === 'number' ? Number(v.toPrecision(12)) : v)
 
 export function render(
@@ -32,6 +32,12 @@ export function render(
     iqrMultiplier, // to compute otuliers
     dotsDiameter,
     yOrigin,
+    showPoints,
+    pointsJitter,
+    yLog,
+    yManual,
+    yMin,
+    yMax,
     //legend
     showLegend,
     legendWidth,
@@ -39,6 +45,8 @@ export function render(
     colorScale,
     // labels
     showValues,
+    whiskersDashed,
+    pointsColored,
   } = visualOptions
 
   // Margin convention
@@ -49,8 +57,12 @@ export function render(
     left: marginLeft,
   }
 
+  // The axis titles sit outside the drawing (y above the axis, x below the names); the plot
+  // gives them the room the margins do not have
+  const extraTop = Math.max(0, (mapping['value'].value ? 18 : 0) - margin.top)
+  const extraBottom = Math.max(0, 15 + (mapping['group'].value ? 18 : 0) - margin.bottom)
   const chartWidth = width - margin.left - margin.right
-  const chartHeight = height - margin.top - margin.bottom
+  const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom
 
   // add background
   d3.select(svgNode)
@@ -65,14 +77,26 @@ export function render(
   const svg = d3
     .select(svgNode)
     .append('g')
-    .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+    .attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')')
     .attr('id', 'viz')
 
-  const yDomain = yOrigin
-    ? [0, d3.max(data, (d) => d.value)]
-    : d3.extent(data, (d) => d.value)
+  const yScale = boxplotYScale(data, { yOrigin, yLog, yManual, yMin, yMax }).range([
+    chartHeight,
+    0,
+  ])
+  const yAxis = d3.axisLeft(yScale)
+  if (yScale.base) yAxis.ticks(6, '~g')
 
-  const yScale = d3.scaleLinear().domain(yDomain).nice().range([chartHeight, 0])
+  // BioChartist: marks outside a manual range are cut at the plot edges
+  const clipId = 'ig-box-clip-' + Math.random().toString(36).slice(2, 8)
+  svg
+    .append('clipPath')
+    .attr('id', clipId)
+    .append('rect')
+    .attr('x', -margin.left)
+    .attr('y', 0)
+    .attr('width', chartWidth + margin.left + margin.right)
+    .attr('height', chartHeight)
 
   const groupsDomain = [...new Set(data.map((d) => d.group))]
 
@@ -112,12 +136,12 @@ export function render(
   svg
     .append('g')
     .attr('id', 'y axis')
-    .call(d3.axisLeft(yScale))
+    .call(yAxis)
     .append('text')
     .styles(styles.axisLabel)
-    .attr('x', 4)
+    .attr('x', 0)
+    .attr('y', -6)
     .attr('text-anchor', 'start')
-    .attr('dominant-baseline', 'hanging')
     .text(mapping['value'].value)
 
   svg
@@ -125,12 +149,22 @@ export function render(
     .attr('id', 'x axis')
     .attr('transform', 'translate(0,' + chartHeight + ')')
     .call(d3.axisBottom(xScale))
+    .call((g) => {
+      if (!mapping['group'].value) return
+      g.append('text')
+        .styles(styles.axisLabel)
+        .attr('x', chartWidth / 2)
+        .attr('y', 29)
+        .attr('text-anchor', 'middle')
+        .text(mapping['group'].value)
+    })
 
   //append boxplots
 
   const boxplots = svg
     .append('g')
     .attr('id', 'boxplots')
+    .attr('clip-path', yManual ? `url(#${clipId})` : null)
     .selectAll('g')
     .data(nestedData)
     .join('g')
@@ -142,8 +176,9 @@ export function render(
     .attr('x2', (d) => xScale(d[1].group))
     .attr('y1', (d) => yScale(d[1].range[1]))
     .attr('y2', (d) => yScale(d[1].range[0]))
+    .attr('class', 'ig-whisker')
     .attr('stroke', (d) => colorScale(d[1].color))
-    .attr('stroke-dasharray', 4)
+    .attr('stroke-dasharray', whiskersDashed ? 4 : null)
 
   // add lines at top and bottom
   boxplots
@@ -152,6 +187,7 @@ export function render(
     .attr('x2', (d) => xScale(d[1].group) + barsWidth / 2)
     .attr('y1', (d) => yScale(d[1].range[1]))
     .attr('y2', (d) => yScale(d[1].range[1]))
+    .attr('class', 'ig-whisker')
     .attr('stroke', (d) => colorScale(d[1].color))
 
   boxplots
@@ -160,6 +196,7 @@ export function render(
     .attr('x2', (d) => xScale(d[1].group) + barsWidth / 2)
     .attr('y1', (d) => yScale(d[1].range[0]))
     .attr('y2', (d) => yScale(d[1].range[0]))
+    .attr('class', 'ig-whisker')
     .attr('stroke', (d) => colorScale(d[1].color))
 
   // add the boxes
@@ -181,6 +218,7 @@ export function render(
     .attr('y1', (d) => yScale(d[1].quartiles[1]))
     .attr('x2', (d) => xScale(d[1].group) + barsWidth / 2)
     .attr('y2', (d) => yScale(d[1].quartiles[1]))
+    .attr('class', 'ig-median')
     .attr('stroke', background)
 
   boxplots
@@ -193,7 +231,26 @@ export function render(
     .attr('fill', background)
     .attr('stroke', (d) => colorScale(d.color))
 
-  if (showValues) {
+  // BioChartist: every measurement, spread sideways so equal values stay visible
+  if (showPoints) {
+    const spread = barsWidth * Math.max(0, Math.min(1, pointsJitter || 0))
+    const random = d3.randomLcg(42)
+    boxplots
+      .append('g')
+      .attr('class', 'ig-points')
+      .selectAll('circle')
+      .data((d) => (yScale.base ? d[1].values.filter((v) => v.value > 0) : d[1].values))
+      .join('circle')
+      .attr('r', Math.max(dotsDiameter, 1) / 2 + (pointsColored ? 1 : 0.5))
+      .attr('cx', (d) => xScale(d.group) + (random() - 0.5) * spread)
+      .attr('cy', (d) => yScale(d.value))
+      .attr('fill', (d) => (pointsColored ? colorScale(d.color) : '#333333'))
+      .attr('fill-opacity', pointsColored ? 0.9 : 0.6)
+      .attr('stroke', '#ffffff')
+      .attr('stroke-width', pointsColored ? 1 : 0.5)
+  }
+
+  if (showValues && !showPoints) {
     const valuesLabels = svg
       .append('g')
       .attr('id', 'boxplots')
@@ -261,4 +318,27 @@ export function render(
 
     legendLayer.call(chartLegend)
   }
+}
+
+// BioChartist: the Y scale of the box plot, from the chart options
+export function boxplotYScale(data, { yOrigin, yLog, yManual, yMin, yMax } = {}) {
+  const values = data.map((d) => d.value)
+  const positive = values.filter((v) => v > 0)
+  const log = yLog && positive.length > 0
+  let domain
+  if (yManual && Number.isFinite(yMin) && Number.isFinite(yMax) && yMin !== yMax) {
+    domain = [Math.min(yMin, yMax), Math.max(yMin, yMax)]
+    if (log && domain[0] <= 0) domain[0] = d3.min(positive)
+    if (log && domain[1] <= domain[0]) domain[1] = d3.max(positive)
+  } else if (log) {
+    // a little room on both sides, or the lowest whisker sits on the axis
+    const [lo, hi] = d3.extent(positive)
+    domain = [lo / 1.1, hi * 1.1]
+  } else {
+    domain = yOrigin ? [0, d3.max(values)] : d3.extent(values)
+  }
+  const scale = log ? d3.scaleLog() : d3.scaleLinear()
+  scale.domain(domain)
+  // a nice log domain jumps to whole powers of ten and wastes the plot
+  return yManual || log ? scale : scale.nice()
 }

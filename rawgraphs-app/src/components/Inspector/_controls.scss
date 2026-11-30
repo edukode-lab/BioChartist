@@ -1,0 +1,321 @@
+// Switch, segmented buttons and the colour field/popover. Imported by Inspector.module.scss.
+
+// ---------------------------------------------------------------- switch
+.switch {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ig-border-strong);
+  cursor: pointer;
+  transition: background 0.15s;
+  vertical-align: middle;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: left 0.15s;
+  }
+  &:hover:not(:disabled) {
+    background: var(--ig-text-3);
+  }
+  &:active:not(:disabled)::after {
+    width: 17px;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ig-accent);
+    outline-offset: 2px;
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+.switchOn {
+  &:hover:not(:disabled) {
+    background: var(--ig-accent-hover);
+  }
+  background: var(--ig-accent);
+  &::after {
+    left: 16px;
+  }
+}
+
+// ---------------------------------------------------------------- segmented
+.segmented {
+  display: flex;
+  width: 100%;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: var(--ig-radius-sm);
+  overflow: hidden;
+  background: var(--ig-surface);
+
+  button {
+    flex: 1;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 6px;
+    border: 0;
+    border-left: 1px solid var(--ig-border);
+    background: transparent;
+    color: var(--ig-text-2);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &:first-child {
+      border-left: 0;
+    }
+    &:hover:not(:disabled) {
+      background: var(--ig-surface-2);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--ig-accent);
+      outline-offset: -2px;
+    }
+  }
+  .segOn,
+  .segOn:hover:not(:disabled) {
+    background: var(--ig-accent-soft);
+    color: var(--ig-accent);
+    font-weight: 600;
+  }
+}
+
+// ---------------------------------------------------------------- colour field
+.colorBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: var(--ig-radius-sm);
+  background: var(--ig-surface);
+  color: var(--ig-text);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--ig-accent);
+  }
+  &[aria-expanded="true"] {
+    border-color: var(--ig-accent);
+    box-shadow: 0 0 0 3px var(--ig-accent-soft);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+.colorChip {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.colorChipEmpty {
+  background: linear-gradient(135deg, #fff 45%, #d33 45%, #d33 55%, #fff 55%);
+}
+.colorHex {
+  font-family: var(--ig-font-mono);
+  font-size: 11.5px;
+  color: var(--ig-text-2);
+}
+
+// ---------------------------------------------------------------- colour popover (portal)
+.pop {
+  position: fixed;
+  z-index: 200;
+  padding: 10px;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: 10px;
+  background: var(--ig-surface);
+  box-shadow: 0 12px 32px rgba(20, 30, 50, 0.22);
+  font-family: var(--ig-font);
+  font-size: var(--ig-fs-sm);
+  color: var(--ig-text);
+}
+.popHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+
+  b {
+    font-weight: 600;
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.popClose {
+  border: 0;
+  background: transparent;
+  color: var(--ig-text-3);
+  cursor: pointer;
+  font-size: 13px;
+  &:hover {
+    color: var(--ig-text);
+  }
+}
+.popGroup {
+  margin-bottom: 8px;
+}
+.popLabel {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 10.5px;
+  color: var(--ig-text-3);
+}
+.popSwatches {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+}
+.popSwatch {
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+
+  &:hover {
+    transform: scale(1.1);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ig-accent);
+    outline-offset: 1px;
+  }
+}
+.popSwatchOn {
+  box-shadow: 0 0 0 2px var(--ig-surface), 0 0 0 4px var(--ig-accent);
+}
+.popArea {
+  position: relative;
+  height: 120px;
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--ig-accent);
+    outline-offset: 2px;
+  }
+}
+.popThumb {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.popHue {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 10px 0 8px;
+  border-radius: 5px;
+  appearance: none;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: pointer;
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+  }
+  &::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+  }
+}
+.popRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.popIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: 5px;
+  background: var(--ig-surface);
+  color: var(--ig-text-2);
+  cursor: pointer;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+  &:hover {
+    border-color: var(--ig-accent);
+    color: var(--ig-accent);
+  }
+}
+.popHex {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: 5px;
+  color: var(--ig-text-3);
+  font-family: var(--ig-font-mono);
+  font-size: 12px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ig-text);
+    font: inherit;
+    text-transform: uppercase;
+  }
+  &:focus-within {
+    border-color: var(--ig-accent);
+  }
+}
+.popPreview {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}

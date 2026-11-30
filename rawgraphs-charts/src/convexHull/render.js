@@ -47,7 +47,11 @@ export function render(
   }
 
   const chartWidth = width - margin.left - margin.right
-  const chartHeight = height - margin.top - margin.bottom
+  // The titles of the axes used to sit over the data. The plot gives them the room the margins do not
+  // have: the title of x below the ticks, the title of y above the axis.
+  const extraTop = Math.max(0, (mapping['y'].value ? 18 : 0) - margin.top)
+  const extraBottom = Math.max(0, 15 + (mapping['x'].value ? 16 : 0) - margin.bottom)
+  const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom
 
   // x scale
   const xDomain = xOrigin
@@ -79,6 +83,7 @@ export function render(
     xTicksAmount,
     xTicksOuter,
     label: mapping['x'].value,
+    labelOffset: 15 + 12,
     showLabel: true,
     axisLabelStyles: styles.axisLabel,
   })
@@ -89,6 +94,7 @@ export function render(
     yTicksAmount,
     yTicksOuter,
     label: mapping['y'].value,
+    labelAbove: -6,
     showLabel: true,
     axisLabelStyles: styles.axisLabel,
   })
@@ -106,7 +112,7 @@ export function render(
   const svg = d3
     .select(svgNode)
     .append('g')
-    .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+    .attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')')
     .attr('id', 'visualization')
 
   const vizLayer = svg.append('g').attr('id', 'viz')

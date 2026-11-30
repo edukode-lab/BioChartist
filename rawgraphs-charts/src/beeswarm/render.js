@@ -1,7 +1,18 @@
 import * as d3 from 'd3'
 import { legend, dateFormats, labelsOcclusion } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
-import { createXAxis } from '../charts-utils'
+import { getAxisTickValues } from '../charts-utils'
+
+// width of a text in the axis font, to know before drawing whether labels collide
+function textWidth(text) {
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '10px Arial, sans-serif'
+    return ctx.measureText(String(text)).width
+  } catch (e) {
+    return String(text).length * 5.5
+  }
+}
 
 export function render(
   svgNode,
@@ -31,6 +42,8 @@ export function render(
     nodePadding,
     sortSeriesBy,
     forceOnlyY,
+    swarmOrientation,
+    summaryLine,
     xTicksAuto,
     xTicksAmount,
     xTicksOuter,
@@ -48,6 +61,8 @@ export function render(
     bottom: marginBottom,
     left: marginLeft,
   }
+  // with a vertical value axis the groups sit side by side along the x axis
+  const vertical = swarmOrientation === 'vertical'
 
   //check if there are negative values, in case throw error
   data.forEach((d) => {
@@ -63,10 +78,6 @@ export function render(
     map[d[0]] = d3.sum(d[1], (e) => e.size)
     return map
   }, {})
-
-  // define chart dimension
-  const chartWidth = width - margin.left - margin.right
-  const chartHeight = height - margin.top - margin.bottom
 
   // sort series
   switch (sortSeriesBy) {
@@ -86,17 +97,42 @@ export function render(
       })
     : null // @TODO it should be better to have always the same kind of object in mapping
 
-  let xScale
+  const isDate = mapping.xValue.dataType.type === 'date'
   const xDomain = d3.extent(data, (d) => d.xValue)
+  const newValueScale = (range) =>
+    (isDate ? d3.scaleTime() : d3.scaleLinear()).domain(xDomain).nice().range(range)
 
-  switch (mapping.xValue.dataType.type) {
-    case 'number':
-      xScale = d3.scaleLinear().domain(xDomain).nice().range([0, chartWidth])
-      break
-    case 'date':
-      xScale = d3.scaleTime().domain(xDomain).nice().range([0, chartWidth])
-      break
-  }
+  // The room the texts need outside the plot: the names of the groups and the tick labels of
+  // the value axis, and the titles of both axes. The plot gives them what the margins lack.
+  const widest = d3.max(grouped, (g) => textWidth(g[0])) || 0
+  const groupTitle = mapping.series.value
+  const valueTitle = mapping.xValue.value
+  const probe = newValueScale([0, 100])
+  const tickFormat = probe.tickFormat(10)
+  const tickWidth =
+    d3.max(probe.ticks(10), (t) => textWidth(tickFormat(t))) || 0
+  const extraLeft = Math.max(0, (vertical ? tickWidth : widest) + 14 - margin.left)
+  const baseWidth = width - margin.left - margin.right - extraLeft
+  const turnLabels = vertical && widest + 6 > baseWidth / Math.max(1, grouped.length)
+  const tickBlock = turnLabels ? 9 + widest * 0.71 + 6 : 15
+  const bottomTitle = vertical ? groupTitle : valueTitle
+  const extraBottom = Math.max(0, tickBlock + (bottomTitle ? 16 : 0) - margin.bottom)
+  const extraTop = Math.max(0, ((vertical ? valueTitle : groupTitle) ? 18 : 0) - margin.top)
+
+  // define chart dimension
+  const chartWidth = baseWidth
+  const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom
+
+  // the value scale, along the width (horizontal) or the height (vertical)
+  const valueScale = newValueScale(vertical ? [chartHeight, 0] : [0, chartWidth])
+  // the lanes of the groups, along the other direction
+  const laneScale = d3
+    .scaleBand()
+    .rangeRound([0, vertical ? chartWidth : chartHeight])
+    .domain(grouped.map((d) => d[0]))
+    .align(0.5)
+    .padding(0)
+
   // create scale for sizes
   const sizeDomain = d3.extent(data, (d) => d.size)
   const sizeScale = d3
@@ -109,20 +145,18 @@ export function render(
   const resolvedSize = (d) =>
     isFlatSizeDomain ? maxDiameter / 2 : sizeScale(d.size)
 
-  // create y scale
-  const yScale = d3
-    .scaleBand()
-    .rangeRound([0, chartHeight])
-    .domain(grouped.map((d) => d[0]))
-    .align(0.5)
-    .padding(0)
-
   // prepare data with initial vales, so the simulation won't start from 0,0
+  // (the "value" coordinate is x when horizontal and y when vertical)
+  const valuePos = (d) => valueScale(d.xValue)
+  const lanePos = (d) => laneScale(d.series) + laneScale.bandwidth() / 2
   data.forEach((d) => {
-    d.x = xScale(d.xValue);
-    d.y = yScale(d.series) + yScale.bandwidth() / 2
-    if(forceOnlyY) {
-      d.fx = d.x
+    d.x = vertical ? lanePos(d) : valuePos(d)
+    d.y = vertical ? valuePos(d) : lanePos(d)
+    d.fx = null
+    d.fy = null
+    if (forceOnlyY) {
+      if (vertical) d.fy = d.y
+      else d.fx = d.x
     }
   })
 
@@ -131,15 +165,15 @@ export function render(
 
   if (!forceOnlyY) {
     simulation = simulation.force(
-      'x',
-      d3.forceX().x((d) => xScale(d.xValue))
+      vertical ? 'y' : 'x',
+      (vertical ? d3.forceY() : d3.forceX())[vertical ? 'y' : 'x'](valuePos)
     )
   }
 
   simulation
     .force(
-      'y',
-      d3.forceY((d) => yScale(d.series) + yScale.bandwidth() / 2)
+      vertical ? 'x' : 'y',
+      (vertical ? d3.forceX : d3.forceY)(lanePos)
     )
     .force(
       'collision',
@@ -160,59 +194,84 @@ export function render(
   const svg = d3
     .select(svgNode)
     .append('g')
-    .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
+    .attr(
+      'transform',
+      'translate(' + (margin.left + extraLeft) + ',' + (margin.top + extraTop) + ')'
+    )
     .attr('id', 'viz')
 
-  const xAxis = createXAxis({
-    xScale,
-    yScale: d3.scaleLinear().domain([0, 1]).range([0, chartHeight]),
-    serieHeight: chartHeight,
-    serieWidth: chartWidth,
-    yDomain: [0, 1],
-    xTicksAuto,
-    xTicksAmount,
-    xTicksOuter,
-    label: mapping['xValue'].value,
-    showLabel: true,
-    axisLabelStyles: styles.axisLabel,
+  // the axis of the values, with about one tick label every 60 px
+  const valueTicks = getAxisTickValues({
+    scale: valueScale,
+    auto: xTicksAuto ?? true,
+    amount: xTicksAmount,
+    outer: xTicksOuter ?? false,
+    count: Math.max(2, Math.min(10, Math.floor((vertical ? chartHeight : chartWidth) / (vertical ? 30 : 60)))),
   })
 
-  const yAxis = (g) => {
-    return g
+  // the axis of the groups: its lines mark the lane of each group
+  const laneAxis = (g) =>
+    g
       .call(
-        d3.axisLeft(yScale).tickSize(Math.round(-chartWidth)).tickSizeOuter(0)
+        (vertical
+          ? d3.axisBottom(laneScale).tickSize(Math.round(-chartHeight))
+          : d3.axisLeft(laneScale).tickSize(Math.round(-chartWidth))
+        ).tickSizeOuter(0)
       )
       .call((g) => g.selectAll('line').styles(styles.axisLine))
-      .call((g) =>
-        g
-          .append('text')
-          .attr('x', 4)
-          .attr('text-anchor', 'start')
-          .attr('dominant-baseline', 'hanging')
-          .text(mapping['series'].value)
-          .styles(styles.axisLabel)
-      )
-  }
 
-  // draw the scale and axes
   const axisLayer = svg.append('g').attr('id', 'axis')
 
-  axisLayer.append('g').call(xAxis)
-  axisLayer.append('g').call(yAxis)
-  // // draw y axis
-  // axisLayer
-  //   .append('g')
-  //   .attr('id', 'y axis')
-  //   .call(
-  //     d3.axisLeft(yScale).tickSize(Math.round(-chartWidth)).tickSizeOuter(0)
-  //   )
+  // value axis
+  axisLayer
+    .append('g')
+    .attr('id', 'value axis')
+    .attr('transform', vertical ? null : `translate(0,${chartHeight})`)
+    .call(
+      vertical
+        ? d3.axisLeft(valueScale).tickValues(valueTicks)
+        : d3.axisBottom(valueScale).tickValues(valueTicks)
+    )
+    .call((g) => {
+      if (!valueTitle) return
+      const text = g.append('text').text(valueTitle).styles(styles.axisLabel)
+      if (vertical) {
+        text.attr('x', 0).attr('y', -8).attr('text-anchor', 'start')
+      } else {
+        text
+          .attr('x', chartWidth / 2)
+          .attr('y', tickBlock + 12)
+          .attr('text-anchor', 'middle')
+      }
+    })
 
-  // // draw x axis
-  // axisLayer
-  //   .append('g')
-  //   .attr('id', 'y axis')
-  //   .attr('transform', `translate(0,${chartHeight})`)
-  //   .call(d3.axisBottom(xScale).tickSizeOuter(0))
+  // groups axis
+  axisLayer
+    .append('g')
+    .attr('id', 'groups axis')
+    .attr('transform', vertical ? `translate(0,${chartHeight})` : null)
+    .call(laneAxis)
+    .call((g) => {
+      if (turnLabels) {
+        g.selectAll('.tick text')
+          .attr('transform', 'rotate(-45)')
+          .attr('text-anchor', 'end')
+          .attr('dx', '-0.4em')
+          .attr('dy', '0.2em')
+      }
+    })
+    .call((g) => {
+      if (!groupTitle) return
+      const text = g.append('text').text(groupTitle).styles(styles.axisLabel)
+      if (vertical) {
+        text
+          .attr('x', chartWidth / 2)
+          .attr('y', tickBlock + 12)
+          .attr('text-anchor', 'middle')
+      } else {
+        text.attr('x', 0).attr('y', -8).attr('text-anchor', 'start')
+      }
+    })
 
   // draw the viz
   const vizLayer = svg
@@ -225,7 +284,6 @@ export function render(
 
   // let the simulation run in background
   // @TODO move this to a web worker
-  //console.log("---------------new simulation---------------")
   for (
     var i = 0,
       n = Math.ceil(
@@ -234,10 +292,8 @@ export function render(
     i < n;
     ++i
   ) {
-    //console.log(i+"/"+n+"("+ (i/n*100) + ")")
     simulation.tick()
   }
-  //console.log("---------------end of simulation---------------")
 
   //add all the circles
   vizLayer
@@ -251,6 +307,27 @@ export function render(
     .attr('cy', (d) => d.y)
     .attr('r', (d) => resolvedSize(d))
     .style('fill', (d) => colorScale(d.color))
+
+  // BioChartist: the median or the mean of each group, as a line across its lane
+  if (summaryLine && summaryLine !== 'none' && !isDate) {
+    const stat = summaryLine === 'mean' ? d3.mean : d3.median
+    const half = laneScale.bandwidth() * 0.4
+    vizLayer
+      .append('line')
+      .attr('class', 'ig-summary')
+      .attr('stroke', '#1b1f27')
+      .attr('stroke-width', 2.5)
+      .attr('stroke-linecap', 'round')
+      .each(function (g) {
+        const at = valueScale(stat(g[1], (d) => d.xValue))
+        const lane = laneScale(g[0]) + laneScale.bandwidth() / 2
+        d3.select(this)
+          .attr('x1', vertical ? lane - half : at)
+          .attr('x2', vertical ? lane + half : at)
+          .attr('y1', vertical ? at : lane - half)
+          .attr('y2', vertical ? at : lane + half)
+      })
+  }
 
   const labelsLayer = vizLayer.append('g').attr('id', 'labels')
 

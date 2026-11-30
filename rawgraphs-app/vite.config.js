@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react(), svgr()],
   // rawgraphs-charts carries its own (older, npm) copy of rawgraphs-core in
   // its node_modules; without this every import would end up on that copy
-  // instead of the local ../rawgraphs-core with the iGraphs changes.
+  // instead of the local ../rawgraphs-core with the BioChartist changes.
   resolve: {
     dedupe: ['@rawgraphs/rawgraphs-core'],
   },
@@ -51,6 +51,11 @@ export default defineConfig({
   },
   build: {
     outDir: 'build',
+  },
+  // unit tests for the pure styling helpers (npm test)
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.test.js'],
   },
   // The app has JSX in plain .js files (a create-react-app convention),
   // rather than .jsx. Production builds skip @vitejs/plugin-react's babel

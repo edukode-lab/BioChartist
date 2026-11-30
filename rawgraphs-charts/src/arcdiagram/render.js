@@ -6,7 +6,9 @@ Credits:
 Inspired by https://observablehq.com/@d3/arc-diagram
 */
 
-export function render(svgNode, data, visualOptions, mapping, originalData) {
+import '../d3-styles.js'
+
+export function render(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
     // artboard
     width,
@@ -23,6 +25,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData) {
     orderNodesBy,
     linkOpacity,
     sameSide,
+    showLabels,
   } = visualOptions
 
   const margin = {
@@ -33,7 +36,20 @@ export function render(svgNode, data, visualOptions, mapping, originalData) {
   }
 
   const chartWidth = width - margin.left - margin.right
-  const chartHeight = height - margin.top - margin.bottom
+
+  // the names hang below the nodes, turned: the plot leaves them the room
+  let labelRoom = 0
+  if (showLabels) {
+    try {
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.font = `${parseFloat(styles.labelPrimary.fontSize) || 10}px Arial, sans-serif`
+      labelRoom = (d3.max(data.flatMap((e) => [e.source, e.target]), (n) => ctx.measureText(String(n)).width) || 0) + 12
+    } catch (e) {
+      labelRoom = 70
+    }
+    labelRoom = Math.min(labelRoom, (height - margin.top - margin.bottom) * 0.4)
+  }
+  const chartHeight = height - margin.top - margin.bottom - labelRoom
 
   // create a graph data file from the incoming data
   let graph = graphFromEdgesTable(data)
@@ -58,6 +74,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData) {
   // 'Name', 'Links count (degree)', 'Total value'
   graph.nodes.sort((a, b) => {
     switch (orderNodesBy) {
+      case 'Size':
       case 'Total value':
         return d3.descending(a.totalValue, b.totalValue)
       case 'Links count (degree)':
@@ -147,9 +164,12 @@ export function render(svgNode, data, visualOptions, mapping, originalData) {
     .attr('cx', (d) => d.x)
     .attr('cy', (d) => d.y)
     .attr('r', (d) => sizeScale(d[nodeSize]))
+    .attr('fill', '#4e79a7') // a colour of its own, so the style can repaint the nodes
   // add labels
   nodes
+    .filter(() => showLabels)
     .append('text')
+    .attr('class', 'ig-label')
     // .attr('x', (d) => d.x)
     // .attr('y', (d) => d.y + sizeScale(d[nodeSize]))
     .text((d) => d.id)
@@ -158,9 +178,11 @@ export function render(svgNode, data, visualOptions, mapping, originalData) {
       (d) => `translate(${d.x},${d.y + sizeScale(d[nodeSize]) + 5}) rotate(-90)`
     )
     .attr('alignment-baseline', 'middle')
-    .attr('font-family', 'Helvetica, Arial, sans-serif')
-    .attr('font-size', 12)
+    .attr('font-family', 'Arial, sans-serif')
     .attr('text-anchor', 'end')
+    .each(function () {
+      d3.select(this).styles(styles.labelPrimary)
+    })
 }
 
 /*

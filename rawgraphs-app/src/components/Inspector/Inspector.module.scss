@@ -75,7 +75,11 @@
   background: var(--ig-surface);
   color: var(--ig-text);
   font-size: var(--ig-fs-sm);
+  transition: border-color 0.12s;
 
+  &:hover:not(:disabled) {
+    border-color: var(--ig-accent);
+  }
   &:focus {
     outline: 2px solid var(--ig-accent-soft);
     border-color: var(--ig-accent);
@@ -91,6 +95,12 @@
     flex: 1;
     min-width: 0;
     accent-color: var(--ig-accent);
+    cursor: pointer;
+    transition: filter 0.12s;
+
+    &:hover:not(:disabled) {
+      filter: brightness(0.85);
+    }
   }
 }
 
@@ -167,12 +177,57 @@
 
 .swatches {
   display: flex;
+  flex-wrap: wrap;
   gap: 3px;
   margin: 0 0 var(--ig-space-2);
 }
 
 .swatch {
-  flex: 1;
-  height: 14px;
+  flex: 1 0 18px;
+  height: 22px;
+  padding: 0;
+  border: 0;
   border-radius: 3px;
+  cursor: pointer;
+  background: none;
+  transition: transform 0.1s;
+
+  &:hover {
+    transform: scale(1.25);
+  }
 }
+
+.section {
+  padding: var(--ig-space-3) 0;
+  border-bottom: 1px solid var(--ig-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+  &:first-child {
+    padding-top: 0;
+  }
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--ig-space-2);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ig-text-3);
+}
+
+@import 'controls';
+@import 'colors';
+@import 'size';
+@import 'names';
+@import 'themes';
+@import 'stats';

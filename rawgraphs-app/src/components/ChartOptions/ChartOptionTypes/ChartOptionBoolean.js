@@ -1,17 +1,10 @@
 import React from 'react'
-import { Field } from '../../Inspector/controls'
+import { Field, Switch } from '../../Inspector/controls'
 
 const ChartOptionBoolean = ({ optionId, label, value, error, onChange, isEnabled }) => (
   <Field label={label} hint={error}>
-    <input
-      id={optionId}
-      type="checkbox"
-      checked={!!value}
-      disabled={!isEnabled}
-      onChange={(e) => onChange(e.target.checked)}
-    />
+    <Switch id={optionId} checked={!!value} disabled={!isEnabled} onChange={onChange} />
   </Field>
 )
 
 export default React.memo(ChartOptionBoolean)
-
