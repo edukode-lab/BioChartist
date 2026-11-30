@@ -818,28 +818,29 @@ charts.radarchart = (S) => {
   return tr(CX, CY + 2, s)
 }
 
+// Concentric rings drawn as exact SVG arcs: constant stroke, square ends, one track per ring and
+// a hairline at the start angle, so every mark sits on a precise radius and angle
 charts.radialbarchart = (S) => {
-  const sweep = (270 * Math.PI) / 180
-  const vals = [0.92, 0.76, 0.6, 0.44, 0.3]
-  const outerMax = 70
-  const hole = 16
-  const step = (outerMax - hole) / vals.length
-  const bw = step - 4
-  const ring = (i, to) =>
-    d3
-      .arc()
-      .innerRadius(outerMax - i * step - bw)
-      .outerRadius(outerMax - i * step)
-      .startAngle(0)
-      .endAngle(to)
-      .cornerRadius(bw / 2)()
+  const vals = [0.95, 0.78, 0.62, 0.46, 0.3]
+  const sweep = 270
+  const outer = 67
+  const step = 11
+  const width = 7.5
+  const at = (r, deg) => {
+    const a = (deg * Math.PI) / 180
+    return [r * Math.sin(a), -r * Math.cos(a)]
+  }
+  const arc = (r, deg) => {
+    const [x, y] = at(r, deg)
+    return `M0 ${-r}A${r} ${r} 0 ${deg > 180 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}`
+  }
+  const ring = (r, deg, color, opacity = 1) =>
+    pth(arc(r, deg), `fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="${width}" stroke-linecap="butt"`)
   let s = ''
-  vals.forEach((v, i) => {
-    s += pth(ring(i, sweep), `fill="${S.muted}" fill-opacity="0.35"`)
-  })
-  vals.forEach((v, i) => {
-    s += pth(ring(i, sweep * v), S.fill(i, { sw: 1.75 }))
-  })
+  vals.forEach((v, i) => (s += ring(outer - i * step, sweep, S.muted, 0.45)))
+  vals.forEach((v, i) => (s += ring(outer - i * step, sweep * v, S.hue(i))))
+  // start line, from the innermost ring to the outermost
+  s += line(0, -(outer - 4 * step - width / 2 - 2), 0, -(outer + width / 2 + 2), S.ink, 1.25)
   return tr(CX, CY, s)
 }
 
