@@ -1,10 +1,11 @@
-// Generates modern chart thumbnails (320x160) in two styles.
-//   node tools/thumbs/generate.mjs            -> docs/miniaturas/{A,B}/*.svg + index.html
-//   node tools/thumbs/generate.mjs --apply A  -> copies style A over src/<chart>/<name>_thumb.svg
+// Generates modern chart thumbnails (320x160) in four styles.
+//   node tools/thumbs/generate.mjs            -> docs/miniaturas/{A,B,C,S}/*.svg + index.html
+//   node tools/thumbs/generate.mjs --apply S  -> copies style S over src/<chart>/<name>_thumb.svg
 //
 // Style A "Contorno": translucent fill + strong outline, transparent background (the app's reference look).
 // Style B "Sólido":   gradient solid fills on a dark rounded tile.
 // Style C "Journal":  flat colour-blind-safe (Okabe-Ito) fills, thin dark outlines, L-shaped axes with ticks, white background.
+// Style S "Sober":    flat opaque fills in the logo colours with one coral accent, transparent background (used by the app).
 // No text is drawn, so the thumbnails do not depend on any font.
 import * as d3 from 'd3'
 import { sankey, sankeyLinkHorizontal } from 'd3-sankey'
@@ -140,6 +141,44 @@ const C = {
   },
   stroke(i, w = 2.25) {
     return `fill="none" stroke="${OKI[i % 5]}" stroke-width="${Math.max(1.25, w - 0.5)}" stroke-linecap="round" stroke-linejoin="round"`
+  },
+}
+
+// Thin marks (trees, curves, grid) are drawn darker and thicker than the fills need,
+// so that they hold up at the size of a gallery card.
+const SOBER = ['#136E86', '#6CC5C0', '#A9B8C4', '#F98466', '#1C3D57']
+const SOBER_LINE = ['#0D5468', '#2FA39E', '#708394', '#E0633F', '#1C3D57']
+
+const Sb = {
+  key: 'S',
+  hue: (i) => SOBER[i % 5],
+  line: (i) => SOBER_LINE[i % 5],
+  grid: '#DFE5EA',
+  axis: '#7F909E',
+  muted: '#BFCAD3',
+  ink: '#1C3D57',
+  edge: '#FFFFFF',
+  flow: 0.38,
+  defs: '',
+  bg: '',
+  tree: { color: '#5B7083', width: 2.5, leaf: 7 },
+  fill(i, o = {}) {
+    const c = SOBER[i % 5]
+    if (o.soft) return `fill="${c}" fill-opacity="0.3" stroke="${SOBER_LINE[i % 5]}" stroke-width="2.25" stroke-linejoin="round"`
+    const sep = o.sep === false ? '' : ` stroke="#fff" stroke-width="${o.sw ?? 1.5}" stroke-linejoin="round"`
+    return `fill="${c}"${o.k == null ? '' : ` fill-opacity="${(0.25 + 0.75 * o.k).toFixed(2)}"`}${sep}`
+  },
+  solid(i) {
+    return `fill="${SOBER[i % 5]}"`
+  },
+  tint(i, k) {
+    return `fill="${SOBER[i % 5]}" fill-opacity="${(0.25 + 0.75 * k).toFixed(2)}"`
+  },
+  dot(i) {
+    return `fill="${SOBER_LINE[i % 5]}" stroke="#fff" stroke-width="1.25"`
+  },
+  stroke(i, w = 2.25) {
+    return `fill="none" stroke="${SOBER_LINE[i % 5]}" stroke-width="${w + 0.75}" stroke-linecap="round" stroke-linejoin="round"`
   },
 }
 
@@ -479,6 +518,8 @@ charts.circlepacking = (S) => {
   return tr(CX - 73, CY - 73, s)
 }
 
+const treeLink = (S) => `fill="none" stroke="${S.tree?.color ?? S.axis}" stroke-width="${S.tree?.width ?? 1.5}" stroke-linecap="round"`
+
 function clusterTree() {
   return {
     children: [
@@ -498,12 +539,12 @@ charts.circularDendrogram = (S) => {
     .radius((d) => d.y)
   const pt = (d) => [Math.sin(d.x) * d.y, -Math.cos(d.x) * d.y]
   let s = ''
-  for (const l of root.links()) s += pth(link(l), `fill="none" stroke="${S.axis}" stroke-width="1.5" stroke-linecap="round"`)
+  for (const l of root.links()) s += pth(link(l), treeLink(S))
   for (const n of root.descendants()) {
     const [x, y] = pt(n)
-    if (n.depth === 0) s += circle(x, y, 4, `fill="${S.axis}"`)
-    else if (n.children) s += circle(x, y, 3.5, `fill="${S.muted}" stroke="${S.axis}" stroke-width="1.5"`)
-    else s += circle(x, y, 5.5, S.fill(root.children.indexOf(n.parent), { sw: 1.75 }))
+    if (n.depth === 0) s += circle(x, y, 4, `fill="${S.tree?.color ?? S.axis}"`)
+    else if (n.children) s += circle(x, y, 3.5, `fill="${S.muted}" stroke="${S.tree?.color ?? S.axis}" stroke-width="1.5"`)
+    else s += circle(x, y, S.tree?.leaf ?? 5.5, S.fill(root.children.indexOf(n.parent), { sw: 1.75 }))
   }
   return tr(CX, CY, s)
 }
@@ -516,11 +557,11 @@ charts.dendrogram = (S) => {
     .x((d) => d.y)
     .y((d) => d.x)
   let s = ''
-  for (const l of root.links()) s += pth(link(l), `fill="none" stroke="${S.axis}" stroke-width="1.5" stroke-linecap="round"`)
+  for (const l of root.links()) s += pth(link(l), treeLink(S))
   for (const n of root.descendants()) {
-    if (n.depth === 0) s += circle(n.y, n.x, 4, `fill="${S.axis}"`)
-    else if (n.children) s += circle(n.y, n.x, 3.5, `fill="${S.muted}" stroke="${S.axis}" stroke-width="1.5"`)
-    else s += circle(n.y, n.x, 5.5, S.fill(root.children.indexOf(n.parent), { sw: 1.75 }))
+    if (n.depth === 0) s += circle(n.y, n.x, 4, `fill="${S.tree?.color ?? S.axis}"`)
+    else if (n.children) s += circle(n.y, n.x, 3.5, `fill="${S.muted}" stroke="${S.tree?.color ?? S.axis}" stroke-width="1.5"`)
+    else s += circle(n.y, n.x, S.tree?.leaf ?? 5.5, S.fill(root.children.indexOf(n.parent), { sw: 1.75 }))
   }
   return tr(L + 6, T + 8, s)
 }
@@ -567,7 +608,7 @@ charts.convexHull = (S) => {
   clusters.forEach(({ c, s: sp, g }) => {
     const pts = d3.range(9).map(() => [c[0] + (rand() - 0.5) * sp[0] * 2, c[1] + (rand() - 0.5) * sp[1] * 2])
     const h = hull(pts)
-    s += pth('M' + h.map((p) => p.map(n1).join(' ')).join('L') + 'Z', S.fill(g, { sw: 2 }))
+    s += pth('M' + h.map((p) => p.map(n1).join(' ')).join('L') + 'Z', S.fill(g, { sw: 2, soft: S.key === 'S' }))
     for (const p of pts) s += circle(p[0], p[1], 3.2, S.dot(g))
   })
   return s
@@ -644,31 +685,20 @@ charts.horizongraph = (S) => {
   return s
 }
 
+// Three logistic growth curves, computed (not hand-placed) so they are smooth at any size
 charts.linechart = (S) => {
-  const series = [
-    [0.2, 0.34, 0.3, 0.52, 0.46, 0.7, 0.62, 0.86],
-    [0.5, 0.42, 0.56, 0.4, 0.5, 0.36, 0.44, 0.3],
-    [0.12, 0.2, 0.16, 0.26, 0.34, 0.28, 0.4, 0.5],
-  ]
+  const logistic = (top, mid, k) => (t) => top / (1 + Math.exp(-(t - mid) / k))
+  const series = [logistic(0.94, 0.36, 0.075), logistic(0.68, 0.5, 0.085), logistic(0.42, 0.62, 0.09)]
   const order = [0, 1, 3]
-  const x = d3.scaleLinear([0, 7], [L + 8, R - 8])
-  const y = d3.scaleLinear([0, 1], [B - 6, T + 4])
+  const x = (t) => L + 8 + t * (R - L - 16)
+  const y = (v) => B - 4 - v * (B - T - 26)
+  const ts = d3.range(0, 1.0001, 0.005)
+  const path = (f) => d3.line().x(x).y((t) => y(f(t)))(ts)
   let s = frame(S, 3)
-  const area = d3
-    .area()
-    .x((_, i) => x(i))
-    .y0(B)
-    .y1((d) => y(d))
-    .curve(d3.curveMonotoneX)
-  s += pth(area(series[0]), `fill="${S.hue(order[0])}" fill-opacity="${S.key === 'B' ? 0.18 : 0.1}"`)
-  series.forEach((v, i) => {
-    const ln = d3
-      .line()
-      .x((_, k) => x(k))
-      .y((d) => y(d))
-      .curve(d3.curveMonotoneX)
-    s += pth(ln(v), S.stroke(order[i], 2.5))
-    s += circle(x(7), y(v[7]), 4.5, S.dot(order[i]))
+  s += pth(`${path(series[0])}L${x(1)} ${B}L${x(0)} ${B}Z`, `fill="${S.hue(order[0])}" fill-opacity="${S.key === 'B' ? 0.18 : 0.1}"`)
+  series.forEach((f, i) => {
+    s += pth(path(f), S.stroke(order[i], 2.5))
+    s += circle(x(1), y(f(1)), 4.5, S.dot(order[i]))
   })
   return s
 }
@@ -995,6 +1025,47 @@ charts.voronoitreemap = (S) => {
   return s
 }
 
+charts.histogram = (S) => {
+  const hs = [10, 22, 44, 74, 108, 120, 98, 66, 38, 20, 8]
+  const w = (R - L - 8) / hs.length
+  let s = frame(S, 3)
+  hs.forEach((h, i) => (s += rect(L + 4 + i * w, B - h, S.axes ? w : w - 2, h, S.fill(0, { sep: false }), S.axes ? 0 : 1.5)))
+  return s
+}
+
+// Interpolated part as a solid line, extrapolated part dashed, confidence band behind
+charts.rarefaction = (S) => {
+  const curves = [
+    { top: 122, k: 70, end: 200, g: 0 },
+    { top: 88, k: 55, end: 175, g: 1 },
+    { top: 56, k: 40, end: 150, g: 3 },
+  ]
+  let s = frame(S, 3)
+  for (const { top, k, end, g } of curves) {
+    const y = (x) => B - top * (1 - Math.exp(-(x - L) / k))
+    const path = (a, b) => d3.line((x) => x, y)([...d3.range(a, b, 4), b])
+    const band = d3
+      .area()
+      .x((x) => x)
+      .y0((x) => y(x) + (x - L) / 24)
+      .y1((x) => y(x) - (x - L) / 24)([...d3.range(L, R, 4), R])
+    s += pth(band, `fill="${S.hue(g)}" fill-opacity="0.2"`)
+    s += pth(path(L, end), S.stroke(g, 2.25))
+    s += pth(path(end, R), S.stroke(g, 2.25).replace('stroke-linecap="round" ', '') + ' stroke-dasharray="6 4"')
+    s += circle(end, y(end), 5, S.dot(g))
+  }
+  return s
+}
+
+charts.venn = (S) =>
+  [
+    [132, 60, 0],
+    [188, 60, 1],
+    [160, 104, 3],
+  ]
+    .map(([x, y, g]) => circle(x, y, 48, `fill="${S.hue(g)}" fill-opacity="0.5" stroke="${S.line(g)}" stroke-width="2"`))
+    .join('')
+
 // ---------------------------------------------------------------- output
 const FILES = {
   alluvialdiagram: 'alluvialdiagram/alluvialdiagram_thumb.svg',
@@ -1014,6 +1085,7 @@ const FILES = {
   dendrogram: 'dendrogram/dendrogram_thumb.svg',
   ganttChart: 'ganttChart/ganttChart_thumb.svg',
   hexagonalBinning: 'hexagonalBinning/hexagonalBinning_thumb.svg',
+  histogram: 'histogram/histogram_thumb.svg',
   horizongraph: 'horizongraph/horizongraph_thumb.svg',
   linechart: 'linechart/linechart_thumb.svg',
   matrixplot: 'matrixplot/heatmap_thumb.svg',
@@ -1025,11 +1097,13 @@ const FILES = {
   piechart: 'piechart/piechart_thumb.svg',
   radarchart: 'radarchart/radarchart_thumb.svg',
   radialbarchart: 'radialbarchart/radialbarchart_thumb.svg',
+  rarefaction: 'rarefaction/rarefaction_thumb.svg',
   sankeydiagram: 'sankeydiagram/sankeydiagram_thumb.svg',
   slopechart: 'slopechart/slopechart_thumb.svg',
   streamgraph: 'streamgraph/streamgraph_thumb.svg',
   sunburst: 'sunburst/sunburst_thumb.svg',
   treemap: 'treemap/treemap_thumb.svg',
+  venn: 'venn/venn_thumb.svg',
   violinplot: 'violinplot/violinplot_thumb.svg',
   voronoidiagram: 'voronoidiagram/voronoidiagram_thumb.svg',
   voronoitreemap: 'voronoitreemap/voronoitreemap_thumb.svg',
@@ -1046,12 +1120,12 @@ export function render(style, id) {
   return roundPaths(svg)
 }
 
-const styles = { A, B: Bs, C }
+const styles = { A, B: Bs, C, S: Sb }
 const arg = process.argv.indexOf('--apply')
 
 if (arg > -1) {
   const key = process.argv[arg + 1]
-  if (!styles[key]) throw new Error('--apply A|B|C')
+  if (!styles[key]) throw new Error('--apply A|B|C|S')
   // --only <id>: touch a single thumbnail (a new chart) and leave the others as they are
   const only = process.argv.indexOf('--only')
   const ids = only > -1 ? [process.argv[only + 1]] : Object.keys(FILES)
@@ -1069,7 +1143,7 @@ if (arg > -1) {
   const cards = Object.keys(FILES)
     .map((id) => {
       const f = path.basename(FILES[id])
-      return `<section><h3>${id}</h3><div class="row"><div class="a"><img src="A/${f}"></div><div><img src="B/${f}"></div><div class="c"><img src="C/${f}"></div></div></section>`
+      return `<section><h3>${id}</h3><div class="row"><div class="a"><img src="A/${f}"></div><div><img src="B/${f}"></div><div class="c"><img src="C/${f}"></div><div><img src="S/${f}"></div></div></section>`
     })
     .join('\n')
   fs.writeFileSync(
@@ -1077,8 +1151,8 @@ if (arg > -1) {
     `<!doctype html><meta charset="utf-8"><title>Miniaturas</title><style>body{margin:0;padding:20px;font:13px system-ui;background:#f1f5f9;color:#334155}
 h1{font-size:18px}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(900px,1fr));gap:14px}
 section{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px}h3{margin:0 0 8px;font-size:13px}
-.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.row img{width:100%;display:block}.a{background:linear-gradient(180deg,#f4f8fb,#fff)}</style>
-<h1>Miniaturas — A (contorno) · B (sólido) · C (journal)</h1><main>${cards}</main>`
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.row img{width:100%;display:block}.a{background:linear-gradient(180deg,#f4f8fb,#fff)}</style>
+<h1>Miniaturas — A (contorno) · B (sólido) · C (journal) · S (sobrio)</h1><main>${cards}</main>`
   )
   console.log('Wrote', OUT)
 }
