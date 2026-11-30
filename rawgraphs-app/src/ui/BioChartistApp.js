@@ -745,7 +745,7 @@ export default function BioChartistApp() {
           lang={lang}
           setLang={setLang}
           chartName={info && info.name}
-          chartIcon={chart && chart.metadata.icon}
+          chartIcon={chart && chart.metadata.thumbnail}
           galleryOpen={galleryOpen || (hasData && !chart)}
           onGallery={hasData ? () => setGalleryOpen((v) => (chart ? !v : true)) : null}
           history={hasData ? { canUndo: history.undo.length > 0, canRedo: history.redo.length > 0, undo, redo } : null}

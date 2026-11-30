@@ -54,7 +54,7 @@ export default function TemplateDialog({ charts, initialChartId, onClose, onLoad
                   className={`${S.tplItem} ${chart.metadata.id === id ? S.tplItemOn : ''}`}
                   onClick={() => setId(chart.metadata.id)}
                 >
-                  <img src={chart.metadata.icon} alt="" />
+                  <img src={chart.metadata.thumbnail} alt="" />
                   {info.name}
                 </button>
               </li>

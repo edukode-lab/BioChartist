@@ -220,7 +220,7 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSa
 
         {picked && (
           <div className={S.picked}>
-            <img src={picked.metadata.icon} alt="" />
+            <img src={picked.metadata.thumbnail} alt="" />
             <span>{t('home.picked', { name: pickedInfo.name })}</span>
             <button type="button" className={S.iconBtn} onClick={() => setPicked(null)} aria-label={t('home.unpick')} title={t('home.unpick')}>
               ✕
@@ -287,7 +287,7 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSa
                 {samples.map((s) => (
                   <li key={s.url + s.chartId}>
                     <button type="button" className={S.sampleItem} onClick={() => loadRawSample(s)}>
-                      <img src={byId[s.chartId].metadata.icon} alt="" />
+                      <img src={byId[s.chartId].metadata.thumbnail} alt="" />
                       <span>
                         <b>{sampleName(s, lang)}</b>
                         <small>

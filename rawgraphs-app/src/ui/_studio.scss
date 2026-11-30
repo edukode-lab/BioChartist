@@ -22,8 +22,9 @@
   cursor: pointer;
 
   img {
-    width: 20px;
+    width: 40px;
     height: 20px;
+    object-fit: contain;
   }
   span:first-of-type {
     overflow: hidden;
@@ -1043,8 +1044,9 @@ td.gridActive {
   cursor: pointer;
 
   img {
-    width: 22px;
+    width: 44px;
     height: 22px;
+    object-fit: contain;
   }
   &:hover {
     background: var(--ig-surface-2);
