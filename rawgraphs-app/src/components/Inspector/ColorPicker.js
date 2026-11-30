@@ -6,8 +6,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import S from './Inspector.module.scss'
-import { hexToHsv, hsvToHex, loadRecent, normalizeHex, pushRecent } from '../../igraphs/color'
-import { useT } from '../../igraphs/i18n'
+import { hexToHsv, hsvToHex, loadRecent, normalizeHex, pushRecent } from '../../biochartist/color'
+import { useT } from '../../biochartist/i18n'
 
 const POP_W = 252
 const GAP = 6

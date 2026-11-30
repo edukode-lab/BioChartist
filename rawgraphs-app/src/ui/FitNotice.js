@@ -2,9 +2,9 @@
 // the fix: change the layout, or look at (and download) an example table.
 import React from 'react'
 import S from './ui.module.scss'
-import { useLang, useT } from '../igraphs/i18n'
-import { acceptedTypes, dimensionName } from '../igraphs/dimensionHelp'
-import { hasTemplate } from '../igraphs/templates'
+import { useLang, useT } from '../biochartist/i18n'
+import { acceptedTypes, dimensionName } from '../biochartist/dimensionHelp'
+import { hasTemplate } from '../biochartist/templates'
 
 function issueText(t, lang, issue) {
   const dim = issue.dim ? dimensionName(issue.dim, lang) : ''

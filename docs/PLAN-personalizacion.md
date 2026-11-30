@@ -31,7 +31,7 @@ Cada fase es uno o varios commits y termina con la etiqueta `fase-N`.
 | 15 | Estilo suave de referencia (paleta «Índigo suave», contorno intenso con relleno al 20 %), apiladas y violín con el estilo moderno, marcas `ig-bar-mark` | hecha |
 | 16 | Destacar una categoría (resto en tono claro o gris) en la página Colores | hecha |
 
-Reglas de todas las fases: cada texto nuevo en ES y EN (`src/igraphs/i18n.js`);
+Reglas de todas las fases: cada texto nuevo en ES y EN (`src/biochartist/i18n.js`);
 cada campo de estilo nuevo con valor por defecto en `DEFAULT_STYLE`, para que los
 proyectos `.igraphs` guardados antes sigan abriéndose; `npm test` y la lista de
 comprobación en verde antes de etiquetar la fase.

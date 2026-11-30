@@ -18,8 +18,8 @@ import styles from './ChartOptions.module.scss'
 import omit from 'lodash/omit'
 import StylePanel from '../Inspector'
 import { Group } from '../Inspector/controls'
-import { useOptionText, useT } from '../../igraphs/i18n'
-import { optionApplies, optionCategory } from '../../igraphs/inspectorCategories'
+import { useOptionText, useT } from '../../biochartist/i18n'
+import { optionApplies, optionCategory } from '../../biochartist/inspectorCategories'
 
 const CHART_OPTION_COMPONENTS = {
   number: ChartOptionNumber,

@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core'
-const { STYLE_PRESETS } = await import('file:///E:/Biotools_LGC/iGraphs/rawgraphs-app/src/igraphs/presets.js')
+const { STYLE_PRESETS } = await import('../../src/biochartist/presets.js')
 const th = (id) => STYLE_PRESETS.find((p) => p.id === id).style
 console.log(STYLE_PRESETS.map(p=>p.id).join(' '))
 const [id, theme, vo] = process.argv.slice(2)

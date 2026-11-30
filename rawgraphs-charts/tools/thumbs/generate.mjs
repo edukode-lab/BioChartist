@@ -1020,7 +1020,7 @@ const FILES = {
   meanerror: 'meanerror/meanerror_thumb.svg',
   // Not in rawgraphs-charts: the calendar heatmap comes from its own package, so its thumbnail
   // is applied through an override in rawgraphs-app/src/charts.js.
-  calendarHeatmap: '../../rawgraphs-app/src/igraphs/calendarheatmap_thumb.svg',
+  calendarHeatmap: '../../rawgraphs-app/src/biochartist/calendarheatmap_thumb.svg',
   parallelcoordinates: 'parallelcoordinates/parallelcoordinates_thumb.svg',
   piechart: 'piechart/piechart_thumb.svg',
   radarchart: 'radarchart/radarchart_thumb.svg',

@@ -6,10 +6,10 @@
 //  - transpose: rows become columns
 import React, { useEffect, useMemo, useState } from 'react'
 import S from './ui.module.scss'
-import { useT } from '../igraphs/i18n'
-import { typeOf } from '../igraphs/autoMap'
-import { AGGREGATIONS, longToWide, wideToLong } from '../igraphs/reshape'
-import { analyzeTable, applyFixes, transpose } from '../igraphs/clean'
+import { useT } from '../biochartist/i18n'
+import { typeOf } from '../biochartist/autoMap'
+import { AGGREGATIONS, longToWide, wideToLong } from '../biochartist/reshape'
+import { analyzeTable, applyFixes, transpose } from '../biochartist/clean'
 
 const PREVIEW = 6
 const PREVIEW_COLS = 40 // a transposed long table can have thousands of columns

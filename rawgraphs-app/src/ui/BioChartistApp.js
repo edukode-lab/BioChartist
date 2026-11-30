@@ -3,18 +3,18 @@ import { serializeProject, deserializeProject } from '@rawgraphs/rawgraphs-core'
 import S from './ui.module.scss'
 import baseCharts from '../charts'
 import useDataLoader from '../hooks/useDataLoader'
-import { LangContext, defaultLang, saveLang, translate } from '../igraphs/i18n'
-import { profileColumns } from '../igraphs/columnProfile'
-import { autoMapChart, buildDimensionMapping, retypeMapping } from '../igraphs/autoMap'
-import { defaultVisualOptions } from '../igraphs/render'
-import { DEFAULT_STYLE, styleDefault } from '../igraphs/globalStyle'
-import { getExcelSession, setExcelSession, subscribeExcelSession } from '../igraphs/excelSession'
-import { chartInfo } from '../igraphs/chartGuide'
-import { diagnoseFit } from '../igraphs/fit'
-import { analyzeStructure, matrixToListCsv } from '../igraphs/structure'
-import { templateCsv } from '../igraphs/templates'
-import { sampleName } from '../igraphs/samples'
-import { analyzeTable } from '../igraphs/clean'
+import { LangContext, defaultLang, saveLang, translate } from '../biochartist/i18n'
+import { profileColumns } from '../biochartist/columnProfile'
+import { autoMapChart, buildDimensionMapping, retypeMapping } from '../biochartist/autoMap'
+import { defaultVisualOptions } from '../biochartist/render'
+import { DEFAULT_STYLE, styleDefault } from '../biochartist/globalStyle'
+import { getExcelSession, setExcelSession, subscribeExcelSession } from '../biochartist/excelSession'
+import { chartInfo } from '../biochartist/chartGuide'
+import { diagnoseFit } from '../biochartist/fit'
+import { analyzeStructure, matrixToListCsv } from '../biochartist/structure'
+import { templateCsv } from '../biochartist/templates'
+import { sampleName } from '../biochartist/samples'
+import { analyzeTable } from '../biochartist/clean'
 import {
   addColumn,
   addRow,
@@ -27,11 +27,11 @@ import {
   remapColumns,
   renameColumn,
   setColumnType,
-} from '../igraphs/dataOps'
+} from '../biochartist/dataOps'
 import TopBar from './TopBar'
 import Studio, { PaneHead } from './Studio'
 import { StartPanel, SourceBar } from './StartPanel'
-import { loadHomeTheme, saveHomeTheme } from '../igraphs/homeThemes'
+import { loadHomeTheme, saveHomeTheme } from '../biochartist/homeThemes'
 import ChartStep from './ChartStep'
 import ColumnsPane from './ColumnsPane'
 import FitNotice from './FitNotice'
@@ -46,7 +46,7 @@ import FormatDialog from './FormatDialog'
 import CategoryDialog from './CategoryDialog'
 import ExportDialog from './ExportDialog'
 import { askFile } from './saveFile'
-import { fillTurnedOnRanges } from '../igraphs/axisRange'
+import { fillTurnedOnRanges } from '../biochartist/axisRange'
 
 // Test charts shipped with RAWGraphs are not useful to end users.
 const charts = baseCharts.filter((c) => c && c.metadata && !/test|empty/i.test(c.metadata.id || ''))
@@ -58,7 +58,7 @@ const LOOK_PAUSE = 600
 const usesUnknownColumns = (mapping, dataTypes) =>
   Object.values(mapping || {}).some((m) => (m.value || []).some((c) => !(c in dataTypes)))
 
-export default function IGraphsApp() {
+export default function BioChartistApp() {
   const loader = useDataLoader()
   const { data, userData, parseError, loading } = loader
   const [lang, setLangState] = useState(defaultLang)
@@ -582,7 +582,7 @@ export default function IGraphsApp() {
   const openPreview = () => {
     let w = preview.current
     if (!w || w.closed) {
-      w = window.open('', 'igraphs-preview', 'popup,width=1000,height=760')
+      w = window.open('', 'biochartist-preview', 'popup,width=1000,height=760')
       if (!w) {
         window.alert(t('editor.previewBlocked'))
         return

@@ -1,6 +1,6 @@
 {
-  "name": "igraphs",
-  "homepage": "https://github.com/etovarluque/BioChartist",
+  "name": "biochartist",
+  "homepage": "https://github.com/edukode-lab/BioChartist",
   "version": "1.0.0",
   "private": true,
   "dependencies": {

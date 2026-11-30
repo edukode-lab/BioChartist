@@ -6,7 +6,7 @@
 import React from 'react'
 import S from './Inspector.module.scss'
 import { Section } from './controls'
-import { useT } from '../../igraphs/i18n'
+import { useT } from '../../biochartist/i18n'
 
 const MAX_VALUES = 40
 const typeName = (t) => (t && typeof t === 'object' ? t.type : t)

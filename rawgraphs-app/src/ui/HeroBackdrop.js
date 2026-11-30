@@ -1,5 +1,5 @@
 // Decorative background of the home band, one drawing per theme (see
-// igraphs/homeThemes.js). Everything is aria-hidden and sits under the title.
+// biochartist/homeThemes.js). Everything is aria-hidden and sits under the title.
 import React from 'react'
 import S from './ui.module.scss'
 

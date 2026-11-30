@@ -1,12 +1,12 @@
 // Axes page (lines, gridlines, tick labels, numbers) and the shape outline and
 // patterns of the Shapes page. They work on the drawn figure, for every chart
-// that has d3 axes or data shapes (see igraphs/axesStyle.js).
+// that has d3 axes or data shapes (see biochartist/axesStyle.js).
 import React from 'react'
 import S from './Inspector.module.scss'
 import { ColorField, Section, SegmentedField, SelectField, SliderField, TextField, ToggleField } from './controls'
-import { useT } from '../../igraphs/i18n'
+import { useT } from '../../biochartist/i18n'
 import PatternList from './PatternList'
-import { strokeFor } from '../../igraphs/globalStyle'
+import { strokeFor } from '../../biochartist/globalStyle'
 
 const setter = (setStyle) => (key) => (value) => setStyle((prev) => ({ ...prev, [key]: value }))
 

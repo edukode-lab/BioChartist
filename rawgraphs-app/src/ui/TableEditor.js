@@ -3,7 +3,7 @@
 // studio's edit too.
 import React, { useEffect, useRef } from 'react'
 import S from './ui.module.scss'
-import { useT } from '../igraphs/i18n'
+import { useT } from '../biochartist/i18n'
 
 export default function TableEditor({ fileName, summary, table, onClose, onWindow, children, dialogOpen }) {
   const t = useT()

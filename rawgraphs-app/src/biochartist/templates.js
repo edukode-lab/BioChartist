@@ -421,7 +421,7 @@ function save(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const fileBase = (chartId) => 'igraphs-template-' + chartId.replace('rawgraphs.', '')
+const fileBase = (chartId) => 'biochartist-template-' + chartId.replace('rawgraphs.', '')
 
 export async function downloadTemplate(chartId, lang = 'es', format = 'xlsx') {
   const t = templateTable(chartId, lang)

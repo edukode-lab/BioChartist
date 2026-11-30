@@ -4,7 +4,7 @@ import React, { useRef, useState } from 'react'
 import S from './Inspector.module.scss'
 import { Section } from './controls'
 import { PresetsSection } from './StylePanel'
-import { FONT_OPTIONS, PALETTES, paletteColors } from '../../igraphs/globalStyle'
+import { FONT_OPTIONS, PALETTES, paletteColors } from '../../biochartist/globalStyle'
 import {
   applyTheme,
   copiedStyle,
@@ -14,8 +14,8 @@ import {
   importThemes,
   loadThemes,
   saveTheme,
-} from '../../igraphs/themes'
-import { useT } from '../../igraphs/i18n'
+} from '../../biochartist/themes'
+import { useT } from '../../biochartist/i18n'
 import { downloadText } from '../../ui/ExportDialog'
 
 function ThemeSwatch({ style }) {
@@ -110,7 +110,7 @@ export default function ThemesPage({ style, setStyle }) {
           </button>
         </div>
         <div className={S.themeActions}>
-          <button type="button" className={S.link} disabled={!themes.length} onClick={() => downloadText(exportThemes(themes), 'igraphs-temas.json')}>
+          <button type="button" className={S.link} disabled={!themes.length} onClick={() => downloadText(exportThemes(themes), 'biochartist-temas.json')}>
             {t('themes.export')}
           </button>
           <button type="button" className={S.link} onClick={() => file.current && file.current.click()}>

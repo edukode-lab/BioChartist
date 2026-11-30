@@ -4,8 +4,8 @@
 import React, { useMemo, useState } from 'react'
 import S from './ui.module.scss'
 import { NumberParser } from '@rawgraphs/rawgraphs-core'
-import { useT } from '../igraphs/i18n'
-import { detectNumberFormat } from '../igraphs/numberFormat'
+import { useT } from '../biochartist/i18n'
+import { detectNumberFormat } from '../biochartist/numberFormat'
 
 const PREVIEW_ROWS = 50
 const letter = (i) => (i >= 26 ? letter(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26))

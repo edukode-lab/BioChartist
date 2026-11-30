@@ -3,9 +3,9 @@
 // before it is applied. The drawing is generic, not the user's chart.
 import React from 'react'
 import S from './Inspector.module.scss'
-import { CONTENT_KEYS, darken, DEFAULT_STYLE, PALETTES, paletteColors, STYLE_PRESETS } from '../../igraphs/globalStyle'
-import { PRESET_GROUPS } from '../../igraphs/presets'
-import { useT } from '../../igraphs/i18n'
+import { CONTENT_KEYS, darken, DEFAULT_STYLE, PALETTES, paletteColors, STYLE_PRESETS } from '../../biochartist/globalStyle'
+import { PRESET_GROUPS } from '../../biochartist/presets'
+import { useT } from '../../biochartist/i18n'
 
 const W = 150
 const H = 92

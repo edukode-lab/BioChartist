@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import S from './ui.module.scss'
-import { useLang, useT } from '../igraphs/i18n'
-import { GOALS, chartInfo } from '../igraphs/chartGuide'
-import { autoMapChart } from '../igraphs/autoMap'
-import { renderThumbnail } from '../igraphs/render'
-import { analyzeStructure } from '../igraphs/structure'
-import { dimensionName } from '../igraphs/dimensionHelp'
+import { useLang, useT } from '../biochartist/i18n'
+import { GOALS, chartInfo } from '../biochartist/chartGuide'
+import { autoMapChart } from '../biochartist/autoMap'
+import { renderThumbnail } from '../biochartist/render'
+import { analyzeStructure } from '../biochartist/structure'
+import { dimensionName } from '../biochartist/dimensionHelp'
 
 const PREVIEW_ROWS = 2000
 

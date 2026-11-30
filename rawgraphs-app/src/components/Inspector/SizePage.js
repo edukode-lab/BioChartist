@@ -4,7 +4,7 @@
 import React, { useEffect, useState } from 'react'
 import S from './Inspector.module.scss'
 import { Section, Segmented } from './controls'
-import { useT } from '../../igraphs/i18n'
+import { useT } from '../../biochartist/i18n'
 
 export const SIZE_PRESETS = [
   { id: 'paper1', w: 500, h: 380 },

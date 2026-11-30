@@ -6,8 +6,8 @@ import React, { useState } from 'react'
 import S from './Inspector.module.scss'
 import { ColorField, Section, SegmentedField, SelectField, SliderField } from './controls'
 import { ColorInput } from './ColorPicker'
-import { cssToHex, PALETTE_GROUPS, PALETTES, paletteColors } from '../../igraphs/globalStyle'
-import { useT } from '../../igraphs/i18n'
+import { cssToHex, PALETTE_GROUPS, PALETTES, paletteColors } from '../../biochartist/globalStyle'
+import { useT } from '../../biochartist/i18n'
 
 const CATS_SHOWN = 12
 

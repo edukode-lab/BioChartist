@@ -8,7 +8,7 @@ Registro para retomar el trabajo en otra sesión. Rama `personalizacion` (nada f
 
 El usuario quiere gráficas más profesionales y modernas, con el motor actual (D3). Se decidió **no cambiar de motor**:
 D3 es el que más personalización permite; lo que se veía poco moderno eran los valores por defecto. Se añadió una capa
-común de estilo (`rawgraphs-app/src/igraphs/`) que retoca el SVG ya dibujado y llega a todos los gráficos y a la exportación.
+común de estilo (`rawgraphs-app/src/biochartist/`) que retoca el SVG ya dibujado y llega a todos los gráficos y a la exportación.
 
 **Estilo de referencia** (el usuario lo eligió viendo una página de comparación «antes / después»): relleno muy transparente
 (~20 %) y contorno de 1,75 px del mismo color a plena intensidad, paleta viva (índigo `#4F46E5`, esmeralda `#10B981`,
@@ -33,19 +33,19 @@ Otras preferencias del usuario:
 | 15 | `ed10a74`, `b82bb13` | Apiladas y violín con el estilo moderno (nombres que giran, títulos de eje fuera del gráfico, recorte de puntas); marco de panel solo con varios paneles; tema «Moderno suave» + paleta `indigo`; control «Oscurecer el contorno» (0 por defecto); barras marcadas con `ig-bar-mark` |
 | 16 | `95d3a17` | «Destacar una categoría» en Colores (`highlight`, `highlightRest`: resto en tono claro o gris) |
 | 17 | `6044fe0` | «Valores de los ejes» (`axisValues`: ambos/horiz./vert./no); bigotes y mediana siguen el grosor del contorno; «Puntos del color del grupo» y «Bigotes discontinuos» pasan a Formas |
-| 18 | (ver `git log fase-18`) | Panel izquierdo rediseñado («B: columna primero»): un solo panel **Columnas** en vez de Columnas + Variables del gráfico. Cada fila dice para qué se usa la columna (etiqueta de color por variable) y `Usar como ▾` abre un menú con las variables que le sirven (y por qué no las demás); tira «Partes del gráfico» con lo que falta (pulsar una parte marca las columnas válidas; también admite arrastrar); agregación («Varias filas en …») bajo la fila; orden numerado en variables con varias columnas. Editar nombre/tipo/categorías/eliminar pasa al ⋯ de cada fila. Se quita la ficha del gráfico y «Cambiar gráfico» del panel (siguen en la barra superior); el aviso de formato solo aparece si hay algo que corregir. Lógica pura en `igraphs/useAs.js` (+ pruebas); se elimina `MappingPanel.js` |
+| 18 | (ver `git log fase-18`) | Panel izquierdo rediseñado («B: columna primero»): un solo panel **Columnas** en vez de Columnas + Variables del gráfico. Cada fila dice para qué se usa la columna (etiqueta de color por variable) y `Usar como ▾` abre un menú con las variables que le sirven (y por qué no las demás); tira «Partes del gráfico» con lo que falta (pulsar una parte marca las columnas válidas; también admite arrastrar); agregación («Varias filas en …») bajo la fila; orden numerado en variables con varias columnas. Editar nombre/tipo/categorías/eliminar pasa al ⋯ de cada fila. Se quita la ficha del gráfico y «Cambiar gráfico» del panel (siguen en la barra superior); el aviso de formato solo aparece si hay algo que corregir. Lógica pura en `biochartist/useAs.js` (+ pruebas); se elimina `MappingPanel.js` |
 
 Restaurar un punto: `git checkout fase-N` (o `git reset --hard fase-N` en la rama, solo si se quiere descartar lo posterior).
 Cada fase = commit + etiqueta anotada; `npm test` y `npx vite build` en verde antes de etiquetar.
 
 ## Dónde está cada cosa
 
-- `src/igraphs/globalStyle.js`: `DEFAULT_STYLE` (todos los campos de estilo con valor por defecto), `PALETTES`, recoloreado
+- `src/biochartist/globalStyle.js`: `DEFAULT_STYLE` (todos los campos de estilo con valor por defecto), `PALETTES`, recoloreado
   (`recolor`), `roundMarks`, `darken`, `fadeColor`, título/pie/marco.
-- `src/igraphs/axesStyle.js`: ejes, rejilla, números. `presets.js`: temas (`STYLE_PRESETS`, `PRESET_GROUPS`).
-- `src/igraphs/inspectorCategories.js`: a qué página del panel va cada opción (`MARKS`, `STYLE_KEYS`, `BY_ID`).
+- `src/biochartist/axesStyle.js`: ejes, rejilla, números. `presets.js`: temas (`STYLE_PRESETS`, `PRESET_GROUPS`).
+- `src/biochartist/inspectorCategories.js`: a qué página del panel va cada opción (`MARKS`, `STYLE_KEYS`, `BY_ID`).
 - `src/components/Inspector/`: `ColorsPage.js`, `AxesPage.js` (Ejes y Formas), `ThemeCards.js`, `StylePanel.js`.
-- Textos ES/EN: `src/igraphs/i18n.js`, `i18n.inspector.js`, `i18n.options.js` (clave = etiqueta inglesa del gráfico).
+- Textos ES/EN: `src/biochartist/i18n.js`, `i18n.inspector.js`, `i18n.options.js` (clave = etiqueta inglesa del gráfico).
 - Gráficos: `rawgraphs-charts/src/<tipo>/render.js` y `visualOptions.js`. **Tras tocarlos: `npm run build` en
   `rawgraphs-charts`** (`lib/` está versionado) y reiniciar Vite.
 - Convenciones que usan los gráficos para hablar con la capa común: clases `ig-bar-mark` (barras; el redondeo «solo el

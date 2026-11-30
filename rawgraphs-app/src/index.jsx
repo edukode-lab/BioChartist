@@ -1,8 +1,8 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/index.scss'
-import './igraphs/tokens.css'
-import App from './ui/IGraphsApp'
+import './biochartist/tokens.css'
+import App from './ui/BioChartistApp'
 import * as serviceWorker from './serviceWorker'
 
 const root = createRoot(document.getElementById('root'))

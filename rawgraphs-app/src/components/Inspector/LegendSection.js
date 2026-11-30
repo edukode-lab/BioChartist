@@ -1,10 +1,10 @@
-// Where the legend goes (see igraphs/legendPlace.js).
+// Where the legend goes (see biochartist/legendPlace.js).
 import React from 'react'
 import S from './Inspector.module.scss'
 import { Section, Segmented, SegmentedField, SliderField, TextField } from './controls'
-import { useT } from '../../igraphs/i18n'
-import { LEGEND_POSITIONS } from '../../igraphs/legendPlace'
-import { LEGEND_ORDERS } from '../../igraphs/legendStyle'
+import { useT } from '../../biochartist/i18n'
+import { LEGEND_POSITIONS } from '../../biochartist/legendPlace'
+import { LEGEND_ORDERS } from '../../biochartist/legendStyle'
 
 export default function LegendSection({ style, setStyle, legendOn }) {
   const t = useT()

@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core'
-const { STYLE_PRESETS } = await import('file:///E:/Biotools_LGC/iGraphs/rawgraphs-app/src/igraphs/presets.js')
+const { STYLE_PRESETS } = await import('../../src/biochartist/presets.js')
 const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true })
 const p = await b.newPage({ viewport: { width: 1200, height: 900 } })
 p.on('pageerror', (e) => console.error('PAGEERR', e.message))

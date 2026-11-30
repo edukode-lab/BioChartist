@@ -33,7 +33,7 @@ rem Reinstall when something is missing, or when a package.json /
 rem package-lock.json changed since the last install (their hashes are stored).
 rem rawgraphs-core and rawgraphs-charts are linked local folders: npm does not
 rem install their own dependencies, so they get their own install first.
-set "STAMP=node_modules\.igraphs-deps"
+set "STAMP=node_modules\.biochartist-deps"
 set "OLD="
 call :hashDeps
 if exist "%STAMP%" set /p OLD=<"%STAMP%"

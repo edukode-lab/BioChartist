@@ -2,10 +2,10 @@
 // goes to which variable, and buttons to download it or try it.
 import React, { useEffect, useMemo, useState } from 'react'
 import S from './ui.module.scss'
-import { useLang, useT } from '../igraphs/i18n'
-import { chartInfo } from '../igraphs/chartGuide'
-import { dimensionName } from '../igraphs/dimensionHelp'
-import { downloadTemplate, hasTemplate, templateTable } from '../igraphs/templates'
+import { useLang, useT } from '../biochartist/i18n'
+import { chartInfo } from '../biochartist/chartGuide'
+import { dimensionName } from '../biochartist/dimensionHelp'
+import { downloadTemplate, hasTemplate, templateTable } from '../biochartist/templates'
 
 const PREVIEW = 8
 

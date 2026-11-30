@@ -8,7 +8,7 @@
 //  └──────────┴──────────────┴────────┘
 import React, { useState } from 'react'
 import S from './ui.module.scss'
-import { useT } from '../igraphs/i18n'
+import { useT } from '../biochartist/i18n'
 import { Gutter, usePaneSize } from './Splitter'
 
 const BAR = 34 // height of a collapsed pane header

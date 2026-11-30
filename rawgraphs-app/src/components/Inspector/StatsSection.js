@@ -5,7 +5,7 @@ import React, { useMemo, useState } from 'react'
 import S from './Inspector.module.scss'
 import { Section } from './controls'
 import { significance, stars, summarize } from '@rawgraphs/rawgraphs-charts'
-import { useT } from '../../igraphs/i18n'
+import { useT } from '../../biochartist/i18n'
 
 const fmt = (v, digits = 2) => (Number.isFinite(v) ? v.toFixed(digits) : '–')
 export const formatP = (p) => (!Number.isFinite(p) ? '–' : p < 0.0001 ? '< 0.0001' : p.toFixed(4))

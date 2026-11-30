@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core'
-const { STYLE_PRESETS } = await import('file:///E:/Biotools_LGC/iGraphs/rawgraphs-app/src/igraphs/presets.js')
+const { STYLE_PRESETS } = await import('../../src/biochartist/presets.js')
 const th = (id) => STYLE_PRESETS.find((p) => p.id === id).style
 const [id, tag, ...themes] = process.argv.slice(2)
 const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true })

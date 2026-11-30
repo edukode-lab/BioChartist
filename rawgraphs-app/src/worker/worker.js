@@ -2,7 +2,7 @@
 // not freeze the page.
 import * as Comlink from 'comlink'
 import { inferTypes, parseDataset } from '@rawgraphs/rawgraphs-core'
-import { inferTypesWithDates } from '../igraphs/dataOps'
+import { inferTypesWithDates } from '../biochartist/dataOps'
 
 const obj = {
   parseDataset(data, dataTypes, parsingOptions) {

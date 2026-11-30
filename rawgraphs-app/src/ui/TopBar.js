@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import S from './ui.module.scss'
-import { useT } from '../igraphs/i18n'
-import { HOME_THEMES } from '../igraphs/homeThemes'
+import { useT } from '../biochartist/i18n'
+import { HOME_THEMES } from '../biochartist/homeThemes'
 
 // picker for the home page background
 function ThemeMenu({ value, onChange }) {

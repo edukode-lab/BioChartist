@@ -40,7 +40,7 @@ Keep the window open while you use the app; close it to stop BioChartist.
 
 | Folder | Contents |
 | --- | --- |
-| `rawgraphs-app/` | The application (React + Vite). The BioChartist interface lives in `src/ui` and `src/igraphs`. |
+| `rawgraphs-app/` | The application (React + Vite). The BioChartist interface lives in `src/ui` and `src/biochartist`. |
 | `rawgraphs-core/` | RAWGraphs core with BioChartist changes. The app runs on its build in `lib/`. |
 | `rawgraphs-charts/` | RAWGraphs charts with BioChartist changes. The app runs on its build in `lib/`. |
 | `samples/` | Synthetic sample data for testing. |
@@ -59,6 +59,8 @@ cd rawgraphs-app && npm install && npm run dev
 ```
 
 npm links `rawgraphs-core` and `rawgraphs-charts` but does not install their own dependencies, which is why those two folders need their own `npm install` (the launcher does this for you). To rebuild one of them, run a full `npm install` there (without `--omit=dev`) and then `npm run build`.
+
+Tests: `npm test` in `rawgraphs-app`. They also need the development dependencies of `rawgraphs-charts`, so run a full `npm install` there first (without `--omit=dev`).
 
 Production build: `npm run build` in `rawgraphs-app`, which writes `rawgraphs-app/build/`.
 

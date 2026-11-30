@@ -1,12 +1,12 @@
 import { inferTypes, parseDataset, getOptionsConfig, getEnabledOptions } from '@rawgraphs/rawgraphs-core'
 import * as d3 from 'd3'
 import charts from '../charts'
-import { renderChart, defaultVisualOptions } from '../igraphs/render'
-import { DEFAULT_STYLE } from '../igraphs/globalStyle'
-import { inferTypesWithDates } from '../igraphs/dataOps'
-import { buildDimensionMapping } from '../igraphs/autoMap'
-import { templateTable } from '../igraphs/templates'
-import { SAMPLES } from '../igraphs/samples'
+import { renderChart, defaultVisualOptions } from '../biochartist/render'
+import { DEFAULT_STYLE } from '../biochartist/globalStyle'
+import { inferTypesWithDates } from '../biochartist/dataOps'
+import { buildDimensionMapping } from '../biochartist/autoMap'
+import { templateTable } from '../biochartist/templates'
+import { SAMPLES } from '../biochartist/samples'
 
 const host = document.getElementById('host')
 window.chartIds = charts.map((c) => c.metadata.id)

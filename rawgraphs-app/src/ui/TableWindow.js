@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import S from './ui.module.scss'
-import { useT } from '../igraphs/i18n'
+import { useT } from '../biochartist/i18n'
 
 /** @returns {{open: boolean, openWindow: function, closeWindow: function, portal: function}} */
 export function useTableWindow(title, onBlocked) {
@@ -23,7 +23,7 @@ export function useTableWindow(title, onBlocked) {
       ref.current.focus()
       return
     }
-    const w = window.open('', 'igraphs-table', 'popup,width=1100,height=760')
+    const w = window.open('', 'biochartist-table', 'popup,width=1100,height=760')
     if (!w) {
       onBlocked && onBlocked()
       return

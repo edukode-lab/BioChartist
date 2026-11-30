@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core'
-const { STYLE_PRESETS } = await import('file:///E:/Biotools_LGC/iGraphs/rawgraphs-app/src/igraphs/presets.js')
+const { STYLE_PRESETS } = await import('../../src/biochartist/presets.js')
 const soft = STYLE_PRESETS.find((p) => p.id === 'soft').style
 const jobs = [
   ['s-bar', 'rawgraphs.barchart', { width: 720, height: 440, barsOrientation: 'horizontal', sortBarsBy: 'totalDescending', padding: 9, showValues: true }, { title: 'Netflix original series', subtitle: 'Total by genre' }],

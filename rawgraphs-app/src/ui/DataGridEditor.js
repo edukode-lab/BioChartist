@@ -7,9 +7,9 @@
 // duplicated from the bar.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import S from './ui.module.scss'
-import { useT } from '../igraphs/i18n'
-import { typeOf } from '../igraphs/autoMap'
-import { findMatches, replaceInText } from '../igraphs/dataOps'
+import { useT } from '../biochartist/i18n'
+import { typeOf } from '../biochartist/autoMap'
+import { findMatches, replaceInText } from '../biochartist/dataOps'
 import { startColumnDrag } from './ColumnsPane'
 
 const ROW_H = 28

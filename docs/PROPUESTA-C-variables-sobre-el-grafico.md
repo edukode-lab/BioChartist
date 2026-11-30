@@ -39,7 +39,7 @@ Las variables salen del panel izquierdo y viven **en el lienzo**, donde el usuar
 
 ## Cómo encajaría en el código de hoy
 
-- **Lógica ya hecha y reutilizable**: `rawgraphs-app/src/igraphs/useAs.js` (`relation`, `assign`, `unassign`, `moveIn`,
+- **Lógica ya hecha y reutilizable**: `rawgraphs-app/src/biochartist/useAs.js` (`relation`, `assign`, `unassign`, `moveIn`,
   `setAggregation`, `missingDims`, `usesOf`) con pruebas en `useAs.test.js` y `useAs.charts.test.js` (todos los
   gráficos). C no necesita lógica nueva de asignación: solo otra interfaz sobre estas funciones.
 - **Arrastre ya hecho**: `DRAG_TYPE` y `startColumnDrag` en `ui/ColumnsPane.js` (también los usa la cabecera de la

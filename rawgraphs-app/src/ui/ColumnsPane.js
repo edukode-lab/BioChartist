@@ -4,13 +4,13 @@
 // is missing; clicking a part marks the columns that fit it.
 import React, { useEffect, useRef, useState } from 'react'
 import S from './ui.module.scss'
-import { useLang, useT } from '../igraphs/i18n'
-import { typeOf } from '../igraphs/autoMap'
-import { acceptedTypes, dimensionHelp, dimensionName } from '../igraphs/dimensionHelp'
-import { assign, aggsOf, columnsOf, isDone, missingDims, moveIn, relation, setAggregation, unassign, usesOf } from '../igraphs/useAs'
+import { useLang, useT } from '../biochartist/i18n'
+import { typeOf } from '../biochartist/autoMap'
+import { acceptedTypes, dimensionHelp, dimensionName } from '../biochartist/dimensionHelp'
+import { assign, aggsOf, columnsOf, isDone, missingDims, moveIn, relation, setAggregation, unassign, usesOf } from '../biochartist/useAs'
 import { ROLE_ICON, columnRole, roleDescription } from './columnRoles'
 
-export const DRAG_TYPE = 'application/x-igraphs-column'
+export const DRAG_TYPE = 'application/x-biochartist-column'
 
 export function startColumnDrag(e, name, onDrag) {
   e.dataTransfer.setData(DRAG_TYPE, name)

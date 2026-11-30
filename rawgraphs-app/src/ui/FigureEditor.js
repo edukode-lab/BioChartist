@@ -4,8 +4,8 @@
 // studio's change too.
 import React, { useEffect, useRef, useState } from 'react'
 import S from './ui.module.scss'
-import { useT } from '../igraphs/i18n'
-import { CVD_MODES } from '../igraphs/figurePick'
+import { useT } from '../biochartist/i18n'
+import { CVD_MODES } from '../biochartist/figurePick'
 
 export default function FigureEditor({ chartName, canvas, inspector, onClose, onExport, onPreview, dialogOpen }) {
   const t = useT()

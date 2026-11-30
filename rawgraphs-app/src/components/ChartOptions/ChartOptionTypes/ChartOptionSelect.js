@@ -2,7 +2,7 @@ import React from 'react'
 import isObject from 'lodash/isObject'
 import { Field } from '../../Inspector/controls'
 import S from '../../Inspector/Inspector.module.scss'
-import { useOptionText } from '../../../igraphs/i18n'
+import { useOptionText } from '../../../biochartist/i18n'
 
 const ChartOptionSelect = ({
   options = [],

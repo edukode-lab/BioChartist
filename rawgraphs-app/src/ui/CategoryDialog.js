@@ -2,8 +2,8 @@
 // same name), drop the rows of a value, or set the order the chart shows them.
 import React, { useEffect, useMemo, useState } from 'react'
 import S from './ui.module.scss'
-import { useT } from '../igraphs/i18n'
-import { categoryValues } from '../igraphs/dataOps'
+import { useT } from '../biochartist/i18n'
+import { categoryValues } from '../biochartist/dataOps'
 
 const MAX_VALUES = 300
 

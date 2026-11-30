@@ -3,7 +3,7 @@
 
 const SHAPES = ['path', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'line']
 
-/** @returns {string|null} a category of igraphs/inspectorCategories */
+/** @returns {string|null} a category of biochartist/inspectorCategories */
 export function pickCategory(target, svg) {
   if (!target || !svg || !svg.contains(target)) return null
   for (let n = target; n && n !== svg; n = n.parentNode) {

@@ -14,8 +14,8 @@ import {
   DEFAULT_STYLE,
   FONT_OPTIONS,
   STYLE_PRESETS,
-} from '../../igraphs/globalStyle'
-import { useT } from '../../igraphs/i18n'
+} from '../../biochartist/globalStyle'
+import { useT } from '../../biochartist/i18n'
 import ColorsPage from './ColorsPage'
 import { ThemeCards } from './ThemeCards'
 

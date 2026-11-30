@@ -3,16 +3,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
 import S from './ui.module.scss'
-import { useLang, useT } from '../igraphs/i18n'
+import { useLang, useT } from '../biochartist/i18n'
 import {
   getExcelSession,
   setExcelSession,
   sheetToCsv,
   subscribeExcelSession,
-} from '../igraphs/excelSession'
-import { GOALS, chartInfo } from '../igraphs/chartGuide'
-import { hasTemplate } from '../igraphs/templates'
-import { SAMPLES, sampleName, samplesFor } from '../igraphs/samples'
+} from '../biochartist/excelSession'
+import { GOALS, chartInfo } from '../biochartist/chartGuide'
+import { hasTemplate } from '../biochartist/templates'
+import { SAMPLES, sampleName, samplesFor } from '../biochartist/samples'
 import PasteZone from './PasteZone'
 import HeroBackdrop from './HeroBackdrop'
 

@@ -1,19 +1,19 @@
 // Customisation panel: a rail of categories on the left, one short page per
-// category on the right. Style settings (igraphs/globalStyle) and the chart's
-// own options (routed by igraphs/inspectorCategories) share the same pages.
+// category on the right. Style settings (biochartist/globalStyle) and the chart's
+// own options (routed by biochartist/inspectorCategories) share the same pages.
 import React, { useEffect, useMemo, useState } from 'react'
 import S from './ui.module.scss'
 import I from '../components/Inspector/Inspector.module.scss'
-import { useT } from '../igraphs/i18n'
-import { defaultVisualOptions } from '../igraphs/render'
-import { CONTENT_KEYS, DEFAULT_STYLE, styleDefault } from '../igraphs/globalStyle'
+import { useT } from '../biochartist/i18n'
+import { defaultVisualOptions } from '../biochartist/render'
+import { CONTENT_KEYS, DEFAULT_STYLE, styleDefault } from '../biochartist/globalStyle'
 import {
   changedCategories,
   optionsByCategory,
   SIZE_OWN,
   STYLE_KEYS,
   visibleCategories,
-} from '../igraphs/inspectorCategories'
+} from '../biochartist/inspectorCategories'
 import { getEnabledOptions, getOptionsConfig } from '@rawgraphs/rawgraphs-core'
 import { Section, ToggleField } from '../components/Inspector/controls'
 import ColorsPage from '../components/Inspector/ColorsPage'

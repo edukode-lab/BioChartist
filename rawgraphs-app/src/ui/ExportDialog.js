@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import S from './ui.module.scss'
-import { useT } from '../igraphs/i18n'
-import { withEmbeddedFonts } from '../igraphs/embedFonts'
+import { useT } from '../biochartist/i18n'
+import { withEmbeddedFonts } from '../biochartist/embedFonts'
 import { askFile } from './saveFile'
 
 function download(url, name) {

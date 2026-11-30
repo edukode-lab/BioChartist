@@ -79,7 +79,7 @@ Nota: `yOrigin` no cambia nada con este ejemplo porque el mínimo ya es 0.
 - **Corregido:** Bump chart y Streamgraph lanzaban `yTicksAuto is not defined` al activar «Mostrar eje Y»
   (faltaban `yTicksAuto/yTicksAmount/yTicksOuter` en el destructuring de su `render.js`).
 - **Rejilla de ejes** (`axisGrid`, color, trazo) no dibuja nada en Bump chart, Gantt y Streamgraph (`drawGrid` en
-  `rawgraphs-app/src/igraphs/axesStyle.js` no encuentra el eje compañero en el mismo grupo). Sin corregir.
+  `rawgraphs-app/src/biochartist/axesStyle.js` no encuentra el eje compañero en el mismo grupo). Sin corregir.
 - **Controles sin efecto según el gráfico:** la página Ejes se muestra en gráficos sin ejes (Treemap, Sunburst,
   Sankey, Alluvial, Pastel…); «Redondeo» no actúa sin rectángulos (Pastel, Sankey, Chord, Voronoi). Hay que
   ocultarlos por gráfico. Sin corregir.

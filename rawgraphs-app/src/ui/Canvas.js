@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 import S from './ui.module.scss'
-import { useLang, useT } from '../igraphs/i18n'
-import { renderChart } from '../igraphs/render'
-import { missingDimensions } from '../igraphs/autoMap'
-import { dimensionName } from '../igraphs/dimensionHelp'
-import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../igraphs/labelDrag'
-import { ALIGN_MODES, alignKeys, hideKeys, looksOf, rectsOf, rotateKeys, styleKeys, startGroupDrag, startMarquee } from '../igraphs/selection'
-import { findAxes } from '../igraphs/axesStyle'
-import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../igraphs/figurePick'
+import { useLang, useT } from '../biochartist/i18n'
+import { renderChart } from '../biochartist/render'
+import { missingDimensions } from '../biochartist/autoMap'
+import { dimensionName } from '../biochartist/dimensionHelp'
+import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../biochartist/labelDrag'
+import { ALIGN_MODES, alignKeys, hideKeys, looksOf, rectsOf, rotateKeys, styleKeys, startGroupDrag, startMarquee } from '../biochartist/selection'
+import { findAxes } from '../biochartist/axesStyle'
+import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../biochartist/figurePick'
 
 // The chart is drawn at its real size and scaled down with a CSS transform to
 // fit the pane, so the exported SVG is never touched.

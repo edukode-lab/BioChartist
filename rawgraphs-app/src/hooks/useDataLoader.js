@@ -3,13 +3,13 @@
 // charts use (rawgraphs-core). Started from RAWGraphs' data loader, reduced to
 // what BioChartist uses: its project file keeps the same fields.
 import { inferTypes, parseDataset } from '@rawgraphs/rawgraphs-core'
-import { inferTypesWithDates } from '../igraphs/dataOps'
+import { inferTypesWithDates } from '../biochartist/dataOps'
 import get from 'lodash/get'
 import { useCallback, useRef, useState } from 'react'
 import { DefaultSeparator, localeList, WEBWORKER_ACTIVE } from '../constants'
 import { parseDatasetInWorker } from '../worker'
 import { normalizeJsonArray, parseAndCheckData } from './useDataLoaderUtils/parser'
-import { detectNumberFormat } from '../igraphs/numberFormat'
+import { detectNumberFormat } from '../biochartist/numberFormat'
 
 export default function useDataLoader() {
   // 1. raw input and where it came from

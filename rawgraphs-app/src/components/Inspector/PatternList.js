@@ -4,8 +4,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import S from './Inspector.module.scss'
-import { inkFor, PATTERNS, patternShapes } from '../../igraphs/globalStyle'
-import { useT } from '../../igraphs/i18n'
+import { inkFor, PATTERNS, patternShapes } from '../../biochartist/globalStyle'
+import { useT } from '../../biochartist/i18n'
 
 const CATS_SHOWN = 12
 const POP_W = 224
