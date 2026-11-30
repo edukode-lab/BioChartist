@@ -1,7 +1,7 @@
 # Hoja de ruta de BioChartist
 
 Lo que falta por hacer, ordenado por prioridad. Se actualiza al terminar cada punto.
-Última revisión: 2026-11-03.
+Última revisión: 2026-11-30.
 
 ## 1. Gráficos nuevos
 
@@ -27,7 +27,6 @@ grande de construir: merecen una etapa propia.
 - **Escala logarítmica** en los ejes continuos (junto al rango manual ya hecho). Solo valores positivos.
 - **Línea de referencia** con etiqueta (una media, un umbral) en gráficos con eje continuo.
 - **Orientación** horizontal o vertical con un solo control en barras y barras apiladas.
-- **Título del eje Y** en barras apiladas (hoy no lo dibuja y el campo del panel no tiene efecto ahí).
 - **Leyenda**: orden manual arrastrando las categorías y número de columnas.
 - **Iconos en el eje X** de barras apiladas pareadas.
 - **Árbol del dendrograma** con longitudes de rama.

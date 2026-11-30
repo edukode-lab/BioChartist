@@ -497,15 +497,9 @@ charts.chorddiagram = (S) => {
 }
 
 charts.circlepacking = (S) => {
-  const data = {
-    children: [
-      { children: [{ v: 9 }, { v: 6 }, { v: 4 }, { v: 3 }] },
-      { children: [{ v: 7 }, { v: 5 }, { v: 3 }] },
-      { children: [{ v: 6 }, { v: 4 }] },
-    ],
-  }
+  const group = () => ({ children: [{ v: 6 }, { v: 3 }, { v: 3 }] })
   const root = d3
-    .hierarchy(data)
+    .hierarchy({ children: [group(), group(), group()] })
     .sum((d) => d.v || 0)
     .sort((a, b) => b.value - a.value)
   d3.pack().size([146, 146]).padding(5)(root)
@@ -531,22 +525,33 @@ function clusterTree() {
 }
 
 charts.circularDendrogram = (S) => {
-  const root = d3.hierarchy(clusterTree())
-  d3.cluster().size([(2 * Math.PI * 7) / 8, 62]).separation(() => 1)(root)
-  const link = d3
-    .linkRadial()
-    .angle((d) => d.x)
-    .radius((d) => d.y)
-  const pt = (d) => [Math.sin(d.x) * d.y, -Math.cos(d.x) * d.y]
-  let s = ''
-  for (const l of root.links()) s += pth(link(l), treeLink(S))
-  for (const n of root.descendants()) {
-    const [x, y] = pt(n)
-    if (n.depth === 0) s += circle(x, y, 4, `fill="${S.tree?.color ?? S.axis}"`)
-    else if (n.children) s += circle(x, y, 3.5, `fill="${S.muted}" stroke="${S.tree?.color ?? S.axis}" stroke-width="1.5"`)
-    else s += circle(x, y, S.tree?.leaf ?? 5.5, S.fill(root.children.indexOf(n.parent), { sw: 1.75 }))
+  const color = S.tree?.color ?? S.axis
+  const width = S.tree?.width ?? 1.5
+  const inner = 26
+  const outer = 62
+  const first = 24
+  const step = 39 // nine leaves, evenly spaced over 312 degrees
+  const pol = (r, deg) => [(Math.sin((deg * Math.PI) / 180) * r).toFixed(2), (-Math.cos((deg * Math.PI) / 180) * r).toFixed(2)]
+  const stroke = `fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"`
+  let links = ''
+  let nodes = ''
+  for (let g = 0; g < 3; g++) {
+    const angles = [0, 1, 2].map((k) => first + (g * 3 + k) * step)
+    const [gx, gy] = pol(inner, angles[1])
+    links += pth(`M0 0L${gx} ${gy}`, stroke)
+    const [ax, ay] = pol(inner, angles[0])
+    const [bx, by] = pol(inner, angles[2])
+    links += pth(`M${ax} ${ay}A${inner} ${inner} 0 0 1 ${bx} ${by}`, stroke)
+    for (const a of angles) {
+      const [x1, y1] = pol(inner, a)
+      const [x2, y2] = pol(outer, a)
+      links += pth(`M${x1} ${y1}L${x2} ${y2}`, stroke)
+      nodes += circle(+x2, +y2, S.tree?.leaf ?? 5.5, S.fill(g, { sw: 1.75 }))
+    }
+    nodes += circle(+gx, +gy, 3.5, `fill="${S.muted}" stroke="${color}" stroke-width="1.5"`)
   }
-  return tr(CX, CY, s)
+  nodes += circle(0, 0, 4, `fill="${color}"`)
+  return tr(CX, CY, links + nodes)
 }
 
 charts.dendrogram = (S) => {
@@ -567,33 +572,34 @@ charts.dendrogram = (S) => {
 }
 
 charts.contourPlot = (S) => {
-  const gw = 80
-  const gh = 40
-  const sc = 4
-  const centers = [
-    [27, 21, 7, 5, 1],
-    [50, 24, 8, 6, 0.8],
-    [40, 17, 5, 4, 0.5],
-  ]
+  const gw = 160
+  const gh = 80
+  const sc = 2
+  const tilt = (-18 * Math.PI) / 180
+  const su = 26
+  const sv = 12
+  const [c, sn] = [Math.cos(tilt), Math.sin(tilt)]
   const vals = new Array(gw * gh)
   for (let j = 0; j < gh; j++)
     for (let i = 0; i < gw; i++) {
-      let v = 0
-      for (const [cx, cy, sx, sy, a] of centers) v += a * Math.exp(-(((i - cx) / sx) ** 2 + ((j - cy) / sy) ** 2) / 2)
-      vals[j * gw + i] = v
+      const x = i - gw / 2
+      const y = j - gh / 2
+      const u = x * c + y * sn
+      const v = -x * sn + y * c
+      vals[j * gw + i] = Math.exp(-((u / su) ** 2 + (v / sv) ** 2) / 2)
     }
-  const cont = d3.contours().size([gw, gh]).thresholds([0.12, 0.3, 0.5, 0.72, 0.92])(vals)
+  const levels = [0.14, 0.32, 0.52, 0.74, 0.92]
+  const cont = d3.contours().size([gw, gh]).thresholds(levels)(vals)
   const geo = d3.geoPath(d3.geoTransform({ point(x, y) { this.stream.point(x * sc, y * sc) } }))
   let s = ''
-  cont.forEach((c, i) => {
-    s += pth(geo(c), S.fill(0, { k: (i + 0.6) / cont.length, sw: 1.5 }))
+  cont.forEach((ct, i) => {
+    s += pth(geo(ct), S.fill(0, { k: (i + 0.6) / cont.length, sw: 1.5 }))
   })
   const rand = rng(5)
-  for (let i = 0; i < 16; i++) {
-    const [cx, cy, sx, sy] = centers[i % 3]
-    const x = (cx + (rand() - 0.5) * sx * 2.4) * sc
-    const y = (cy + (rand() - 0.5) * sy * 2.4) * sc
-    s += circle(x, y, 2.2, S.dot(0))
+  for (let i = 0; i < 18; i++) {
+    const u = d3.randomNormal.source(rand)(0, su * 0.7)()
+    const v = d3.randomNormal.source(rand)(0, sv * 0.7)()
+    s += circle((gw / 2 + u * c - v * sn) * sc, (gh / 2 + u * sn + v * c) * sc, 2.2, S.dot(0))
   }
   return s
 }
@@ -865,15 +871,19 @@ charts.slopechart = (S) => {
 }
 
 charts.streamgraph = (S) => {
-  const n = 10
-  const rand = rng(13)
-  const keys = [0, 1, 2, 3]
+  const n = 60
+  const waves = [
+    [0.5, 0.35, 1.1, 0.0],
+    [0.7, 0.4, 1.0, 1.4],
+    [0.45, 0.3, 1.3, 2.6],
+    [0.35, 0.25, 0.9, 4.0],
+  ]
+  const keys = waves.map((_, k) => k)
   const data = d3.range(n).map((i) => {
-    const o = {}
-    keys.forEach((k) => (o[k] = 0.5 + 0.5 * Math.sin(i * 0.6 + k * 1.6) + 0.45 * rand()))
-    return o
+    const t = i / (n - 1)
+    return Object.fromEntries(waves.map(([base, amp, freq, phase], k) => [k, base + amp * Math.sin(2 * Math.PI * freq * t + phase)]))
   })
-  const stack = d3.stack().keys(keys).offset(d3.stackOffsetWiggle).order(d3.stackOrderInsideOut)(data)
+  const stack = d3.stack().keys(keys).offset(d3.stackOffsetSilhouette)(data)
   const lo = d3.min(stack, (l) => d3.min(l, (p) => p[0]))
   const hi = d3.max(stack, (l) => d3.max(l, (p) => p[1]))
   const x = d3.scaleLinear([0, n - 1], [L, R])

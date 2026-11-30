@@ -250,9 +250,16 @@ export function render(
     // Vertical bars: the names of the stacks turn when they would touch, and the title goes
     // below them; the plot gives them the room the bottom margin does not have.
     const showTitles = serieIndex == 0 || repeatAxesLabels
+    // title of the value axis: the measures drawn in the stacks, with their aggregation when it is the same for all
+    const measures = [].concat(mapping.bars.value || [])
+    const aggs = [].concat((mapping.bars.config && mapping.bars.config.aggregation) || [])
+    const sameAgg = aggs.length > 0 && aggs.every((a) => a === aggs[0])
+    const fullTitle = measures.length ? measures.join(' + ') + (sameAgg ? ` [${aggs[0]}]` : '') : ''
+    const maxChars = Math.max(12, Math.floor(serieWidth / 6))
+    const valueTitle = fullTitle.length > maxChars ? fullTitle.slice(0, maxChars - 1) + '…' : fullTitle
     const turnLabels = !horizontal && widest + 6 > serieWidth / stacksDomain.length
     const tickBlock = turnLabels ? 9 + widest * 0.71 + 6 : 15
-    const titleBlock = showTitles && !horizontal && mapping.stacks.value ? 16 : 0
+    const titleBlock = showTitles && (horizontal ? valueTitle : mapping.stacks.value) ? 16 : 0
     const extraBottom = Math.max(0, tickBlock + titleBlock - margin.bottom)
     const serieHeight = d.height - margin.top - margin.bottom - extraBottom
 
@@ -419,6 +426,17 @@ export function render(
               .ticks(Math.max(2, Math.floor(serieWidth / (tickWidth + 24))))
           )
         )
+        // the title of the values, centred under the ticks
+        .call((g) =>
+          g
+            .append('text')
+            .attr('x', serieWidth / 2)
+            .attr('y', tickBlock + 12)
+            .attr('text-anchor', 'middle')
+            .attr('display', showTitles ? null : 'none')
+            .text(valueTitle)
+            .styles(styles.axisLabel)
+        )
 
       selection
         .append('g')
@@ -466,6 +484,16 @@ export function render(
         .append('g')
         .attr('id', 'yAxis')
         .call(valueAxis(d3.axisLeft(sizeScale)).tickSizeOuter(0))
+        .call((g) =>
+          g
+            .append('text')
+            .attr('x', 0)
+            .attr('y', -8)
+            .attr('text-anchor', 'start')
+            .attr('display', showTitles ? null : 'none')
+            .text(valueTitle)
+            .styles(styles.axisLabel)
+        )
     }
 
     if (showSeriesLabels) {
