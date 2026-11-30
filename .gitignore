@@ -16,6 +16,7 @@ docs/miniaturas/
 # real lab data stays off the public repo; only synthetic examples are shared
 samples/*
 !samples/make-sample.mjs
+!samples/make-synthetic-datasets.mjs
 !samples/muestras.xlsx
 
 .DS_Store

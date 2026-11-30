@@ -379,9 +379,9 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSa
               </tr>
             </thead>
             <tbody>
-              <tr><td>Especie alfa</td><td>Sitio A</td><td>2024-03-01</td><td>12</td></tr>
-              <tr><td>Especie beta</td><td>Sitio A</td><td>2024-03-01</td><td>7</td></tr>
-              <tr><td>Especie alfa</td><td>Sitio B</td><td>2024-04-12</td><td>21</td></tr>
+              <tr><td>Especie alfa</td><td>Sitio A</td><td>2025-03-03</td><td>12</td></tr>
+              <tr><td>Especie beta</td><td>Sitio A</td><td>2025-03-03</td><td>7</td></tr>
+              <tr><td>Especie alfa</td><td>Sitio B</td><td>2025-04-14</td><td>21</td></tr>
             </tbody>
           </table>
         </div>

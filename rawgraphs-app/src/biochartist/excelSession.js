@@ -93,7 +93,7 @@ export const AUTO_HEADER = /^col_[A-Z]+$/
 const nameEmpty = (names, first) => names.map((n, i) => (n === '' ? 'col_' + colLetter(first + i) : n))
 
 // Header over two rows where the upper one is merged across columns
-// ("P. Sitio B" over "Total | Seleccion"): combine both into one name.
+// ("Site A" over "Total | Selection"): combine both into one name.
 function mergeUpperHeader(rows, header, first, last) {
   if (header === 0) return null
   const up = (rows[header - 1] || []).slice(first, last + 1)
