@@ -47,13 +47,10 @@ import CategoryDialog from './CategoryDialog'
 import ExportDialog from './ExportDialog'
 import { askFile } from './saveFile'
 import { fillTurnedOnRanges } from '../biochartist/axisRange'
+import { emptyHistory, LOOK_PAUSE, pushUndo, recordNeeded, renameStyle, stepHistory } from '../biochartist/lookHistory'
 
 // Test charts shipped with RAWGraphs are not useful to end users.
 const charts = baseCharts.filter((c) => c && c.metadata && !/test|empty/i.test(c.metadata.id || ''))
-const HISTORY = 40
-// changes to the look that come one after another (dragging a slider, a colour)
-// are a single undo step: a new step starts after this pause
-const LOOK_PAUSE = 600
 
 const usesUnknownColumns = (mapping, dataTypes) =>
   Object.values(mapping || {}).some((m) => (m.value || []).some((c) => !(c in dataTypes)))
@@ -76,7 +73,7 @@ export default function BioChartistApp() {
   const preview = useRef(null) // live preview window for a second screen
   const [selectedCol, setSelectedCol] = useState(null)
   const [dragCol, setDragCol] = useState(null)
-  const [history, setHistory] = useState({ undo: [], redo: [] })
+  const [history, setHistory] = useState(emptyHistory)
   const pendingTemplate = useRef(null)
   // chart chosen on the home screen before loading data
   const [picked, setPicked] = useState(null)
@@ -158,7 +155,7 @@ export default function BioChartistApp() {
 
   // ------------------------------------------------------------ data loading
   const clearHistory = () => {
-    setHistory({ undo: [], redo: [] })
+    setHistory(emptyHistory())
     quiet(1500) // the new data takes a moment to arrive
   }
   // anything loaded from outside starts a fresh undo history
@@ -208,11 +205,11 @@ export default function BioChartistApp() {
   }
   const recordLook = useCallback(() => {
     const now = Date.now()
-    const fresh = now - lastLook.current > LOOK_PAUSE
+    const fresh = recordNeeded(lastLook.current, now)
     lastLook.current = now
     if (!fresh) return
     const snap = snapshot(true)
-    setHistory((h) => ({ undo: [...h.undo, snap].slice(-HISTORY), redo: [] }))
+    setHistory((h) => pushUndo(h, snap))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const setMappingU = useCallback((v) => { recordLook(); setMapping(v) }, [recordLook])
@@ -234,13 +231,7 @@ export default function BioChartistApp() {
   const renameText = useCallback(
     ({ orig, axis, text }) => {
       recordLook()
-      setStyle((prev) => {
-        if (axis) return { ...prev, [axis === 'y' ? 'axisTitleY' : 'axisTitleX']: text.trim() }
-        const next = { ...(prev.labels || {}) }
-        if (text.trim() && text.trim() !== orig) next[orig] = text.trim()
-        else delete next[orig]
-        return { ...prev, labels: Object.keys(next).length ? next : null }
-      })
+      setStyle((prev) => renameStyle(prev, { orig, axis, text }))
     },
     [recordLook]
   )
@@ -248,6 +239,13 @@ export default function BioChartistApp() {
     (groups) => {
       recordLook()
       setStyle((prev) => ({ ...prev, groups }))
+    },
+    [recordLook]
+  )
+  const setLocked = useCallback(
+    (locked) => {
+      recordLook()
+      setStyle((prev) => ({ ...prev, locked }))
     },
     [recordLook]
   )
@@ -272,7 +270,7 @@ export default function BioChartistApp() {
   }
 
   const commit = (rows, types, nextMapping, renamed) => {
-    setHistory((h) => ({ undo: [...h.undo, snapshot()].slice(-HISTORY), redo: [] }))
+    setHistory((h) => pushUndo(h, snapshot()))
     quiet()
     followMergedCells(types, renamed)
     latest.current = { types }
@@ -280,13 +278,15 @@ export default function BioChartistApp() {
     if (nextMapping) setMapping(nextMapping)
   }
   const restore = (from, to) => {
-    const stack = history[from]
-    if (!stack.length) return
-    const prev = stack[stack.length - 1]
-    setHistory({ [from]: stack.slice(0, -1), [to]: [...history[to], snapshot(prev.look)] })
-    quiet()
-    // a step of the look alone leaves the table as it is
-    if (prev.rows !== userData || prev.types !== latest.current.types) {
+    const back = stepHistory(history, from, to, snapshot())
+    if (!back) return
+    const prev = back.step
+    setHistory(back.history)
+    // a step of the look alone leaves the table as it is, so nothing has to settle: an edit that
+    // follows soon after is a step of its own (and drops what could have been redone)
+    const dataChanges = prev.rows !== userData || prev.types !== latest.current.types
+    quiet(dataChanges ? LOOK_PAUSE : 0)
+    if (dataChanges) {
       latest.current = { types: prev.types }
       loader.replaceData(prev.rows, prev.types)
     }
@@ -567,6 +567,7 @@ export default function BioChartistApp() {
         onMoveLabels={moveLabels}
         onRenameText={renameText}
         onGroups={setGroups}
+        onLock={setLocked}
       />
     )
 
@@ -810,6 +811,7 @@ export default function BioChartistApp() {
                 onMoveLabels={moveLabels}
         onRenameText={renameText}
         onGroups={setGroups}
+        onLock={setLocked}
               />
             }
           />

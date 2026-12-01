@@ -5,7 +5,7 @@ import { renderChart } from '../biochartist/render'
 import { missingDimensions } from '../biochartist/autoMap'
 import { dimensionName } from '../biochartist/dimensionHelp'
 import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../biochartist/labelDrag'
-import { ALIGN_MODES, alignKeys, hideKeys, looksOf, rectsOf, rotateKeys, styleKeys, startGroupDrag, startMarquee } from '../biochartist/selection'
+import { ALIGN_MODES, alignKeys, freeKeys, hideKeys, keepLocked, lockKeys, looksOf, rectsOf, rotateKeys, styleKeys, startGroupDrag, startMarquee, unlockKeys } from '../biochartist/selection'
 import { findAxes } from '../biochartist/axesStyle'
 import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../biochartist/figurePick'
 
@@ -35,6 +35,8 @@ const ICONS = {
   distributeY: 'M1.5 2.5h13 M1.5 13.5h13 M3.5 6.5h9v4h-9z',
   align: 'M2.5 1.5v13 M4.5 3.5h9v3h-9z M4.5 9.5h5v3h-5z',
   group: 'M1.5 1.5h13v13h-13z M4.5 4.5h3v3h-3z M8.5 8.5h3v3h-3z',
+  lock: 'M3.5 7.5h9v6h-9z M5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2',
+  unlock: 'M3.5 7.5h9v6h-9z M5.5 7.5v-2a2.5 2.5 0 0 1 5 0',
   ungroup: 'M2.5 2.5h5v5h-5z M8.5 8.5h5v5h-5z',
 }
 const Icon = ({ name }) => (
@@ -110,7 +112,7 @@ export const EDITOR_ICON = (
  * @param {boolean} snap  a selection moved with the pointer sticks to the grid
  * @param {string} vision  colour-vision preview (figurePick CVD_MODES); screen only, never exported
  */
-export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, onMoveLabels, onRenameText, onGroups, fitUp = false, vision = 'none', grid = 0, snap = false, rotate = false }) {
+export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, onMoveLabels, onRenameText, onGroups, onLock, fitUp = false, vision = 'none', grid = 0, snap = false, rotate = false }) {
   const t = useT()
   const lang = useLang()
   const ref = useRef(null)
@@ -124,6 +126,8 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const paper = useRef(null)
   const skipPick = useRef(false) // a Shift + click only selects: the panel stays where it is
   const [selected, setSelected] = useState([])
+  const lockedList = (style && style.locked) || [] // parts in place: they do not move, turn, hide or align
+  const lockedKeys = (keys) => freeKeys(keys, lockedList)
   const [marquee, setMarquee] = useState(null) // screen rectangle while dragging
   const [marks, setMarks] = useState([]) // boxes around the selected parts, relative to the paper
   const [panning, setPanning] = useState(false)
@@ -253,7 +257,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         const next = { ...(live.current || (style && style.labelOffsets)) }
         const nodes = itemKeys(svgNow())
         const byKey = new Map(Array.from(nodes, ([node, k]) => [k, node]))
-        selected.forEach((k) => {
+        const movable = lockedKeys(selected)
+        if (!movable.length) return
+        movable.forEach((k) => {
           const c = { dx: 0, dy: 0, rot: 0, ...(next[k] || {}) }
           next[k] = { ...c, dx: c.dx + mx, dy: c.dy + my }
           // show it now; the chart is drawn again a moment later with the saved offsets
@@ -264,13 +270,15 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         onMoveLabels(next)
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
-        onMoveLabels(hideKeys(style && style.labelOffsets, selected))
+        const hideable = lockedKeys(selected)
+        if (!hideable.length) return
+        onMoveLabels(hideKeys(style && style.labelOffsets, hideable))
         setSelected([])
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selected, onMoveLabels, style])
+  }, [selected, onMoveLabels, style]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // a zoomed figure larger than the pane is dragged by hand
   const room = 2 * (PAPER_PAD + 20)
@@ -304,8 +312,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   useEffect(() => setDraft(null), [selected])
   const turn = (delta) => {
     const svg = svgNow()
-    if (!svg || !selected.length || !delta) return
-    const next = rotateKeys(svg, scale, live.current || offsets, selected, delta)
+    const keys = lockedKeys(selected)
+    if (!svg || !keys.length || !delta) return
+    const next = rotateKeys(svg, scale, live.current || offsets, keys, delta)
     live.current = next
     measureMarks()
     onMoveLabels(next)
@@ -369,6 +378,13 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     onGroups(rest.length ? rest : null)
     setMenu(null)
   }
+  // lock the selection (and the groups it belongs to), or unlock it when it is all locked
+  const lockTargets = expand(selected)
+  const allLocked = lockTargets.length > 0 && lockTargets.every((k) => lockedList.includes(k))
+  const toggleLock = () => {
+    if (!onLock || !selected.length) return
+    onLock(allLocked ? unlockKeys(lockedList, lockTargets) : lockKeys(lockedList, lockTargets))
+  }
   useEffect(() => {
     if (!menu) return undefined
     const close = () => setMenu(null)
@@ -383,9 +399,10 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
 
   const align = (mode) => {
     const svg = svgNow()
-    if (!svg || selected.length < 2) return
+    const keys = lockedKeys(selected)
+    if (!svg || keys.length < 2) return
     setMenu(null)
-    const next = alignKeys(svg, scale, live.current || offsets, selected, mode)
+    const next = alignKeys(svg, scale, live.current || offsets, keys, mode)
     live.current = next
     measureMarks()
     onMoveLabels(next)
@@ -406,13 +423,15 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       }
       // Alt + drag turns a text
       if (e.altKey) {
-        startDrag(e, svg, scale, offsets, onMoveLabels)
+        if (!lockedList.includes(key)) startDrag(e, svg, scale, offsets, onMoveLabels)
         return
       }
       // a click selects the part; dragging moves it, or the whole selection when it belongs to it
+      // (the locked parts stay where they are)
       const keys = selected.includes(key) ? selected : expand([key])
       if (keys !== selected) setSelected(keys)
-      startGroupDrag(e, svg, scale, offsets, keys, onMoveLabels, snap ? grid : 0)
+      const free = lockedKeys(keys)
+      if (free.length) startGroupDrag(e, svg, scale, offsets, free, onMoveLabels, snap ? grid : 0)
       return
     }
     // empty space (the background, the paper): a rectangle selects what it covers
@@ -430,7 +449,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       })
     }
   }
-  const moved = !!offsets && Object.keys(offsets).length > 0
+  const moved = !!offsets && Object.keys(offsets).some((k) => !lockedList.includes(k))
 
   return (
     <div ref={area} className={`${S.canvasArea} ${S.canvasFit}`}>
@@ -443,7 +462,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
               className={S.zoomBtn}
               style={{ marginRight: 'auto', visibility: moved ? 'visible' : 'hidden' }}
               tabIndex={moved ? 0 : -1}
-              onClick={() => onMoveLabels(null)}
+              onClick={() => onMoveLabels(keepLocked(offsets, lockedList))}
             >
               {t('canvas.resetLabels')}
             </button>
@@ -482,6 +501,21 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                   <MenuItem key={m} icon={m} label={t('canvas.align.' + m)} disabled={selected.length < (m.startsWith('distribute') ? 3 : 2)} onClick={() => align(m)} />
                 ))}
               </MenuButton>
+              {onLock && (
+                <button
+                  type="button"
+                  className={S.zoomBtn}
+                  disabled={!selected.length}
+                  title={allLocked ? t('canvas.unlock') : t('canvas.lock')}
+                  aria-label={allLocked ? t('canvas.unlock') : t('canvas.lock')}
+                  aria-pressed={allLocked}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={toggleLock}
+                  style={{ display: 'inline-flex', alignItems: 'center' }}
+                >
+                  <Icon name={allLocked ? 'unlock' : 'lock'} />
+                </button>
+              )}
               {onGroups && (
                 <MenuButton icon="group" label={t('canvas.group')} disabled={selected.length < 2 && !inGroup} open={menu === 'group'} onOpen={() => setMenu(menu === 'group' ? null : 'group')}>
                   <MenuItem icon="group" label={t('canvas.group.make')} disabled={selected.length < 2 || oneGroup} onClick={group} />
@@ -603,7 +637,10 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
           // on a text: Alt resets its place, otherwise it is edited; elsewhere it toggles Fit / 100%
           const textNode = e.target.closest && e.target.closest('text')
           if (textNode) {
-            if (onMoveLabels && e.altKey) resetLabel(e, ref.current && ref.current.querySelector('svg'), offsets, onMoveLabels)
+            const textKey = itemKeys(svgNow()).get(textNode)
+            if (onMoveLabels && e.altKey) {
+              if (!lockedList.includes(textKey)) resetLabel(e, ref.current && ref.current.querySelector('svg'), offsets, onMoveLabels)
+            }
             else if (onRenameText) startEdit(textNode)
             return
           }
@@ -656,7 +693,8 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
               title={t('canvas.handle')}
               onPointerDown={(e) => {
                 e.stopPropagation()
-                startGroupDrag(e, svgNow(), scale, offsets, selected, onMoveLabels, snap ? grid : 0)
+                const free = lockedKeys(selected)
+                if (free.length) startGroupDrag(e, svgNow(), scale, offsets, free, onMoveLabels, snap ? grid : 0)
               }}
               style={{ position: 'absolute', left: whole.left + whole.width - 1, top: whole.top + whole.height - 1, width: 12, height: 12, background: '#2563eb', border: '2px solid #fff', borderRadius: 3, cursor: 'move', boxSizing: 'border-box', transition: 'transform 0.12s' }}
               onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.3)')}
@@ -667,7 +705,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         {marks.map((m) => (
           <div
             key={m.key}
-            style={{ position: 'absolute', left: m.left, top: m.top, width: m.width, height: m.height, outline: '1.5px dashed #2563eb', outlineOffset: 1, pointerEvents: 'none' }}
+            style={{ position: 'absolute', left: m.left, top: m.top, width: m.width, height: m.height, outline: lockedList.includes(m.key) ? '1.5px solid #b45309' : '1.5px dashed #2563eb', outlineOffset: 1, pointerEvents: 'none' }}
           />
         ))}
         {editing && (

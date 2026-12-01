@@ -38,12 +38,14 @@ grande de construir: merecen una etapa propia.
 ## 3. Edición de la figura
 
 Hecho: selección con clic y rectángulo, mover, girar, ocultar, alinear y distribuir, estilo por elemento,
-grupos, cuadrícula con ajuste, edición de textos sobre el lienzo.
+grupos, cuadrícula con ajuste, edición de textos sobre el lienzo, copiar y pegar el estilo de una figura
+(también entre pestañas) y bloquear las partes ya colocadas (no se mueven, giran, ocultan ni alinean; el
+restablecer respeta las bloqueadas). Deshacer cubre los cambios de nombre, el giro, los grupos, el bloqueo y los
+movimientos: lo comprueban las pruebas de `lookHistory` y se probó en la aplicación (flechas, giro, bloqueo,
+deshacer y rehacer).
 
 Pendiente:
-- Revisar que **Deshacer** cubre los cambios de nombre, el giro, los grupos y los movimientos de la selección.
-- Copiar el estilo de una figura y aplicarlo a otra.
-- Bloquear partes ya colocadas.
+- Una edición hecha en los 0,6 s siguientes a un deshacer se suma a ese paso (no abre uno propio).
 
 Descartado: añadir anotaciones (texto, flechas, recuadros) dentro de la aplicación. La idea es
 exportar la figura y añadir esos elementos en PowerPoint.

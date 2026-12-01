@@ -83,7 +83,7 @@ export function paletteColors(pal, n) {
 export { STYLE_PRESETS } from './presets'
 
 // what the user wrote rather than how it looks: quick styles and resets keep it
-export const CONTENT_KEYS = ['title', 'subtitle', 'caption', 'labels', 'categoryOrder', 'panelLabel', 'labelOffsets', 'groups', 'highlight']
+export const CONTENT_KEYS = ['title', 'subtitle', 'caption', 'labels', 'categoryOrder', 'panelLabel', 'labelOffsets', 'groups', 'locked', 'highlight']
 
 export const DEFAULT_STYLE = {
   palette: 'petroleo', // '' keeps the colours the chart itself picks (Spectral)
@@ -96,6 +96,7 @@ export const DEFAULT_STYLE = {
   labels: null, // { text in the chart (column or category): text shown instead }
   categoryOrder: null, // { column: [values in the wanted order] } (applied to the rows, see render.js)
   groups: null, // [[part key, ...], ...] parts that move together (see selection.js)
+  locked: null, // [part key, ...] parts that are in place: they do not move, turn, hide or align
   labelOffsets: null, // { text#n: {dx, dy} } texts moved by hand (see labelDrag.js)
   showDataLabels: true, // false hides the names written on the data (the chart's #labels layer)
   background: '', // figure background colour; '' = the chart's own (a dark theme sets it)

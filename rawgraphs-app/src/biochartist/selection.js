@@ -292,3 +292,35 @@ export function styleKeys(svg, offsets, keys, patch) {
   })
   return out
 }
+
+// ------------------------------------------------------------------ locked parts
+// A part that is already in place can be locked (style.locked, a list of part keys): it stays
+// selectable and can be restyled, but it no longer moves, turns, hides or aligns by mistake.
+
+/** The keys that are not locked. */
+export const freeKeys = (keys, locked) => {
+  const set = new Set(locked || [])
+  return keys.filter((k) => !set.has(k))
+}
+
+/** The locked list with the keys added (null when empty). */
+export const lockKeys = (locked, keys) => {
+  const next = Array.from(new Set([...(locked || []), ...keys]))
+  return next.length ? next : null
+}
+
+/** The locked list without the keys (null when empty). */
+export const unlockKeys = (locked, keys) => {
+  const drop = new Set(keys)
+  const next = (locked || []).filter((k) => !drop.has(k))
+  return next.length ? next : null
+}
+
+/** What "reset" leaves: the offsets of the locked parts (null when there are none). */
+export const keepLocked = (offsets, locked) => {
+  const keep = {}
+  ;(locked || []).forEach((k) => {
+    if (offsets && offsets[k]) keep[k] = offsets[k]
+  })
+  return Object.keys(keep).length ? keep : null
+}
