@@ -27,6 +27,17 @@
     text-align: left;
   }
 }
+// the summary has six columns: the group name gets less room so the headers fit
+.statsSummary {
+  th,
+  td {
+    padding: 4px 2px;
+  }
+  th:first-child,
+  td:first-child {
+    width: 26%;
+  }
+}
 .statsTest {
   display: flex;
   flex-direction: column;

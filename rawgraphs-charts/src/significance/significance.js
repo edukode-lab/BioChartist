@@ -1,4 +1,5 @@
-// BioChartist: significance tests for the mean ± error chart. The distribution
+// BioChartist: significance tests for the charts that compare groups (mean ± error, box plot, violin).
+// The distribution
 // functions follow the classic algorithms (Lanczos log-gamma, continued
 // fraction for the incomplete beta, Hart's normal CDF, the studentized range
 // of Copenhaver and Holland as in R's ptukey); the app checks them against
@@ -94,6 +95,44 @@ export function normCdf(x) {
     }
   }
   return x > 0 ? 1 - c : c
+}
+
+/** Regularized upper incomplete gamma Q(a, x) (series below a + 1, continued fraction above). */
+export function gammaQ(a, x) {
+  if (!(x > 0)) return 1
+  if (x < a + 1) {
+    let sum = 1 / a
+    let term = sum
+    for (let n = 1; n < 500; n++) {
+      term *= x / (a + n)
+      sum += term
+      if (Math.abs(term) < Math.abs(sum) * 1e-16) break
+    }
+    return Math.max(0, 1 - sum * Math.exp(-x + a * Math.log(x) - lnGamma(a)))
+  }
+  const TINY = 1e-300
+  let b = x + 1 - a
+  let c = 1 / TINY
+  let d = 1 / b
+  let h = d
+  for (let i = 1; i < 500; i++) {
+    const an = -i * (i - a)
+    b += 2
+    d = an * d + b
+    if (Math.abs(d) < TINY) d = TINY
+    c = b + an / c
+    if (Math.abs(c) < TINY) c = TINY
+    d = 1 / d
+    const del = d * c
+    h *= del
+    if (Math.abs(del - 1) < 1e-15) break
+  }
+  return Math.min(1, Math.exp(-x + a * Math.log(x) - lnGamma(a)) * h)
+}
+
+/** Upper tail of the chi-square distribution. */
+export function chi2Upper(x, df) {
+  return x > 0 ? gammaQ(df / 2, x / 2) : 1
 }
 
 /** Two-sided p of Student's t. */
@@ -300,6 +339,92 @@ export function dunnett(groups) {
   })
 }
 
+// ---------------------------------------------------------------- rank tests (no normality assumed)
+
+/** Mid-ranks of the pooled values; the tie term sum(t^3 - t) is returned too. */
+function rankAll(groups) {
+  const all = []
+  groups.forEach((g, gi) => g.forEach((v) => all.push({ v, gi })))
+  all.sort((p, q) => p.v - q.v)
+  const rankSum = groups.map(() => 0)
+  let ties = 0
+  for (let i = 0; i < all.length; ) {
+    let j = i
+    while (j + 1 < all.length && all[j + 1].v === all[i].v) j++
+    const rank = (i + j) / 2 + 1
+    for (let k = i; k <= j; k++) rankSum[all[k].gi] += rank
+    const t = j - i + 1
+    ties += t * t * t - t
+    i = j + 1
+  }
+  return { rankSum, ties, N: all.length }
+}
+
+const finite = (values) => values.filter((x) => typeof x === 'number' && Number.isFinite(x))
+const medianOf = (values) => {
+  const v = finite(values).sort((p, q) => p - q)
+  const m = v.length >> 1
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2
+}
+
+/** Mann-Whitney U (Wilcoxon rank sum), two-sided, normal approximation with tie and continuity corrections. */
+export function mannWhitney(a, b) {
+  const x = finite(a)
+  const y = finite(b)
+  const n1 = x.length
+  const n2 = y.length
+  if (n1 < 1 || n2 < 1) return { U: NaN, z: NaN, p: NaN }
+  const { rankSum, ties, N } = rankAll([x, y])
+  const U = rankSum[0] - (n1 * (n1 + 1)) / 2
+  const mu = (n1 * n2) / 2
+  const variance = ((n1 * n2) / 12) * (N + 1 - ties / (N * (N - 1)))
+  if (!(variance > 0)) return { U, z: NaN, p: NaN }
+  const z = (Math.abs(U - mu) - 0.5) / Math.sqrt(variance)
+  return { U, z, p: Math.min(1, 2 * (1 - normCdf(Math.max(0, z)))) }
+}
+
+/** Kruskal-Wallis H test with tie correction. @param groups arrays of numbers */
+export function kruskal(groups) {
+  const g = groups.map(finite).filter((v) => v.length > 0)
+  const { rankSum, ties, N } = rankAll(g)
+  const k = g.length
+  let H = (12 / (N * (N + 1))) * rankSum.reduce((acc, r, i) => acc + (r * r) / g[i].length, 0) - 3 * (N + 1)
+  const correction = 1 - ties / (N * N * N - N)
+  H = correction > 0 ? H / correction : NaN
+  return { H, df: k - 1, p: Number.isFinite(H) ? chi2Upper(H, k - 1) : NaN }
+}
+
+/** Holm step-down adjustment of a list of p values (same order back). */
+export function holm(ps) {
+  const order = ps.map((p, i) => [p, i]).filter(([p]) => Number.isFinite(p)).sort((x, y) => x[0] - y[0])
+  const m = order.length
+  const out = ps.map(() => NaN)
+  let running = 0
+  order.forEach(([p, i], r) => {
+    running = Math.max(running, Math.min(1, (m - r) * p))
+    out[i] = running
+  })
+  return out
+}
+
+/** Dunn's comparisons of every pair after Kruskal-Wallis, p adjusted with Holm. */
+export function dunn(groups) {
+  const g = groups.map(finite)
+  const { rankSum, ties, N } = rankAll(g)
+  const mean = g.map((v, i) => rankSum[i] / v.length)
+  const sigma2 = (N * (N + 1)) / 12 - ties / (12 * (N - 1))
+  const raw = []
+  for (let i = 0; i < g.length; i++) {
+    for (let j = i + 1; j < g.length; j++) {
+      const z = (mean[j] - mean[i]) / Math.sqrt(sigma2 * (1 / g[i].length + 1 / g[j].length))
+      const p = Number.isFinite(z) ? Math.min(1, 2 * (1 - normCdf(Math.abs(z)))) : NaN
+      raw.push({ a: i, b: j, diff: medianOf(g[j]) - medianOf(g[i]), z, pRaw: p })
+    }
+  }
+  const adjusted = holm(raw.map((r) => r.pRaw))
+  return raw.map((r, i) => ({ a: r.a, b: r.b, diff: r.diff, z: r.z, pRaw: r.pRaw, p: adjusted[i] }))
+}
+
 export function stars(p) {
   if (!Number.isFinite(p)) return ''
   return p < 0.001 ? '***' : p < 0.01 ? '**' : p < 0.05 ? '*' : 'ns'
@@ -308,8 +433,9 @@ export function stars(p) {
 /**
  * The comparisons to mark on a chart.
  * @param {{name: any, values: number[]}[]} groups  in the order drawn
- * @param {'auto'|'control'} mode  auto: Welch for two groups, ANOVA + Tukey for
- *   more; control: every group against the first (Dunnett; Welch for two)
+ * @param {'auto'|'control'|'rank'} mode  auto: Welch for two groups, ANOVA + Tukey for
+ *   more; control: every group against the first (Dunnett; Welch for two); rank: Mann-Whitney
+ *   for two groups, Kruskal-Wallis + Dunn (Holm) for more, with no normality assumed
  * @returns {{test: string, anova: object|null, pairs: {a, b, diff, p}[]}}
  *   a and b index the groups given
  */
@@ -318,6 +444,24 @@ export function significance(groups, mode = 'auto') {
   if (usable.length < 2) return { test: 'none', anova: null, pairs: [] }
   const values = usable.map((g) => g.values)
   const index = (g) => groups.indexOf(g)
+  if (mode === 'rank') {
+    // no normality assumed: Mann-Whitney for two groups, Kruskal-Wallis + Dunn (Holm) for more
+    if (usable.length === 2) {
+      const w = mannWhitney(values[0], values[1])
+      const diff = medianOf(values[1]) - medianOf(values[0])
+      return {
+        test: 'mannwhitney',
+        anova: null,
+        pairs: [{ a: index(usable[0]), b: index(usable[1]), diff, p: w.p, U: w.U, z: w.z }],
+      }
+    }
+    return {
+      test: 'dunn',
+      anova: null,
+      kruskal: kruskal(values),
+      pairs: dunn(values).map((r) => ({ ...r, a: index(usable[r.a]), b: index(usable[r.b]) })),
+    }
+  }
   if (usable.length === 2) {
     const w = welch(values[0], values[1])
     const diff = summarize(values[1]).mean - summarize(values[0]).mean

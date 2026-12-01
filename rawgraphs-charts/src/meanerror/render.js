@@ -1,13 +1,18 @@
 import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
-import { errorOf, summarize } from './stats'
-import { significance, stars } from './significance'
+import { errorOf, summarize } from '../significance/stats'
+import {
+  TEST_NAMES,
+  drawBrackets,
+  placeBrackets,
+  runSignificance,
+  shownPairs,
+} from '../significance/marks'
 
 // BioChartist: the mean of each group with its error bar, as bars or points
 
 const ERROR_NAMES = { sd: 'SD', se: 'SE', ci95: '95% CI' }
-const TEST_NAMES = { welch: 'Welch t test', tukey: 'ANOVA + Tukey', dunnett: 'ANOVA + Dunnett' }
 
 export function render(
   svgNode,
@@ -115,45 +120,25 @@ export function render(
   const center = (g) => xScale(g.group) + xScale.bandwidth() / 2
 
   // significance: brackets stacked above the groups, with room made at the top
-  const sig =
-    sigTest === 'auto' || sigTest === 'control'
-      ? significance(
-          groups.map((g) => ({ name: g.group, values: g.rows.map((d) => d.value) })),
-          sigTest
-        )
-      : { test: 'none', pairs: [] }
-  const shown = sig.pairs.filter((p) => Number.isFinite(p.p) && (sigShowNs || p.p < 0.05))
-  const topOf = (g) =>
-    Math.max(
+  const sig = runSignificance(
+    groups.map((g) => ({ name: g.group, values: g.rows.map((d) => d.value) })),
+    sigTest
+  )
+  const topOf = (i) => {
+    const g = groups[i]
+    return Math.max(
       g.mean,
       hasErr(g) ? g.mean + g.err : g.mean,
       ...(showPoints ? g.rows.map((d) => d.value).filter(Number.isFinite) : [])
     )
-  const layoutBrackets = () => {
-    const placed = []
-    shown
-      .slice()
-      .sort((p, q) => Math.abs(p.b - p.a) - Math.abs(q.b - q.a) || p.a - q.a)
-      .forEach((p) => {
-        const lo = Math.min(p.a, p.b)
-        const hi = Math.max(p.a, p.b)
-        const x1 = center(groups[lo])
-        const x2 = center(groups[hi])
-        let y = d3.min(groups.slice(lo, hi + 1), (g) => yScale(topOf(g))) - 10
-        placed.forEach((o) => {
-          if (o.x1 <= x2 + 2 && o.x2 >= x1 - 2) y = Math.min(y, o.y - 18)
-        })
-        placed.push({ ...p, x1, x2, y })
-      })
-    return placed
   }
-  let brackets = layoutBrackets()
-  for (let i = 0; i < 3 && brackets.length; i++) {
-    const needed = -(d3.min(brackets, (b) => b.y) - 16)
-    if (needed <= 0) break
-    yScale.range([chartHeight, yScale.range()[1] + needed])
-    brackets = layoutBrackets()
-  }
+  const brackets = placeBrackets({
+    pairs: shownPairs(sig, sigShowNs),
+    centerOf: (i) => center(groups[i]),
+    topOf,
+    yScale,
+    chartHeight,
+  })
 
   svg
     .append('g')
@@ -271,24 +256,7 @@ export function render(
       .attr('stroke', background)
   }
 
-  const pText = (p) => (p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`)
-  const sigLayer = svg.append('g').attr('class', 'ig-significance')
-  brackets.forEach((b) => {
-    const g = sigLayer.append('g').attr('class', 'ig-bracket')
-    g.append('path')
-      .attr('d', `M${b.x1},${b.y + 6}V${b.y}H${b.x2}V${b.y + 6}`)
-      .attr('fill', 'none')
-      .attr('stroke', '#1b1f27')
-      .attr('stroke-width', 1)
-    const mark = sigLabel === 'p' ? pText(b.p) : stars(b.p)
-    g.append('text')
-      .styles(styles.labelSecondary)
-      .attr('x', (b.x1 + b.x2) / 2)
-      .attr('y', b.y - 3)
-      .attr('text-anchor', 'middle')
-      .style('font-size', sigLabel === 'p' || mark === 'ns' ? '10px' : '16px')
-      .text(mark)
-  })
+  drawBrackets(svg, brackets, { sigLabel, styles })
 
   // what the error bars are and how many values each mean has: journals ask for it
   if (showNote && groups.length) {

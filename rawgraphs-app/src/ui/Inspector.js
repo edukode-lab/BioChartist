@@ -221,7 +221,7 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
           </label>
         )}
         {options('chart', { flat: chartGroups < 2, query })}
-        {chart.metadata.id === 'igraphs.meanerror' && (
+        {['igraphs.meanerror', 'rawgraphs.boxplot', 'rawgraphs.violinplot'].includes(chart.metadata.id) && (
           <StatsSection
             rows={rendered ? rendered.mappedData : null}
             test={visualOptions.sigTest ?? defaults.sigTest}

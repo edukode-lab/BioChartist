@@ -78,6 +78,12 @@ export function translateNotes(node, lang) {
     }
     t.textContent = text
   })
+  // the test a box plot or a violin names under the figure
+  node.querySelectorAll('text.ig-sig-note').forEach((t) => {
+    let text = translate(lang, `note.test.${t.getAttribute('data-test')}`)
+    if (t.getAttribute('data-stars') !== '0') text += ': ' + translate(lang, 'note.stars')
+    t.textContent = text
+  })
   node.querySelectorAll('text.ig-hist-ylabel').forEach((t) => {
     t.textContent = translate(lang, 'hist.y.' + t.getAttribute('data-measure'))
   })

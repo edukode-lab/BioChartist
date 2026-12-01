@@ -1,3 +1,5 @@
+import { sigNoteOption, sigOptions } from '../significance/marks'
+
 export const visualOptions = {
   marginTop: {
     type: 'number',
@@ -127,6 +129,10 @@ export const visualOptions = {
       yManual: false,
     },
   },
+
+  // BioChartist: significance marks over the groups compared
+  ...sigOptions,
+  ...sigNoteOption,
 
   showLegend: {
     type: 'boolean',

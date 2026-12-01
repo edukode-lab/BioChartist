@@ -29,9 +29,25 @@ describe('statistics table', () => {
     const groups = groupsOf(rows)
     const text = statsText(groups, significance(groups), (k) => k)
     const lines = text.split('\n')
-    expect(lines[0]).toBe('stats.group\tn\tstats.mean\tstats.sd\tstats.se')
-    expect(lines[1]).toBe('A\t3\t1.5000\t0.5000\t0.2887')
+    expect(lines[0]).toBe('stats.group\tn\tstats.mean\tstats.sd\tstats.se\tstats.median')
+    expect(lines[1]).toBe('A\t3\t1.5000\t0.5000\t0.2887\t1.5000')
     expect(text).toContain('stats.test.welch')
     expect(lines[lines.length - 1]).toBe('A – B	4.0000	0.0006	***') // SciPy: p = 0.000608
+  })
+  it('rank tests: median column, Kruskal-Wallis line and the median difference', () => {
+    const three = [
+      ...rows,
+      { group: 'C', value: 9 },
+      { group: 'C', value: 10 },
+      { group: 'C', value: 11 },
+    ]
+    const groups = groupsOf(three)
+    const result = significance(groups, 'rank')
+    const text = statsText(groups, result, (k) => k)
+    expect(result.test).toBe('dunn')
+    expect(text).toContain('stats.test.dunn')
+    expect(text).toMatch(/Kruskal–Wallis: H\(2\) = /)
+    expect(text).toContain('stats.diffMedian')
+    expect(text.split('\n')[1]).toMatch(/^A\t3\t.*\t1\.5000$/)
   })
 })

@@ -2911,6 +2911,767 @@ const mapData$t = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
+// BioChartist: summary statistics for the mean ± error chart. No dependencies,
+// so the app can test them directly.
+
+// two-sided 95 % critical values of Student's t for 1..30 degrees of freedom
+const T975 = [12.7062, 4.3027, 3.1824, 2.7764, 2.5706, 2.4469, 2.3646, 2.306, 2.2622, 2.2281, 2.201, 2.1788, 2.1604, 2.1448, 2.1314, 2.1199, 2.1098, 2.1009, 2.093, 2.086, 2.0796, 2.0739, 2.0687, 2.0639, 2.0595, 2.0555, 2.0518, 2.0484, 2.0452, 2.0423];
+
+/** 0.975 quantile of Student's t with df degrees of freedom. */
+function tCritical95(df) {
+  if (!(df >= 1)) return NaN;
+  if (df <= 30 && Number.isInteger(df)) return T975[df - 1];
+  // Cornish-Fisher expansion around the normal quantile, exact to 4 decimals for df > 30
+  const z = 1.959964;
+  const z3 = z ** 3;
+  const z5 = z ** 5;
+  const z7 = z ** 7;
+  return z + (z3 + z) / (4 * df) + (5 * z5 + 16 * z3 + 3 * z) / (96 * df ** 2) + (3 * z7 + 19 * z5 + 17 * z3 - 15 * z) / (384 * df ** 3);
+}
+
+/**
+ * Mean, sample standard deviation (n - 1), standard error and the half width
+ * of the 95 % confidence interval of a list of numbers. Values that are not
+ * finite numbers are left out. With one value the spread is NaN.
+ */
+function summarize(values) {
+  const v = values.filter(x => typeof x === 'number' && Number.isFinite(x));
+  const n = v.length;
+  if (!n) return {
+    n: 0,
+    mean: NaN,
+    sd: NaN,
+    se: NaN,
+    ci95: NaN
+  };
+  const mean = v.reduce((a, b) => a + b, 0) / n;
+  if (n < 2) return {
+    n,
+    mean,
+    sd: NaN,
+    se: NaN,
+    ci95: NaN
+  };
+  const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
+  const se = sd / Math.sqrt(n);
+  return {
+    n,
+    mean,
+    sd,
+    se,
+    ci95: se * tCritical95(n - 1)
+  };
+}
+
+/** The error half width for the chosen kind: 'sd' | 'se' | 'ci95'. */
+function errorOf(stats, kind) {
+  return kind === 'se' ? stats.se : kind === 'ci95' ? stats.ci95 : stats.sd;
+}
+
+// BioChartist: significance tests for the charts that compare groups (mean ± error, box plot, violin).
+// The distribution
+// functions follow the classic algorithms (Lanczos log-gamma, continued
+// fraction for the incomplete beta, Hart's normal CDF, the studentized range
+// of Copenhaver and Holland as in R's ptukey); the app checks them against
+// SciPy (significance.test.js). No dependencies.
+const LANCZOS$1 = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.6150291621406, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+function lnGamma(x) {
+  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lnGamma(1 - x);
+  x -= 1;
+  let a = LANCZOS$1[0];
+  const t = x + 7.5;
+  for (let i = 1; i < 9; i++) a += LANCZOS$1[i] / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+}
+function betaCF(x, a, b) {
+  const TINY = 1e-300;
+  let c = 1;
+  let d = 1 - (a + b) * x / (a + 1);
+  if (Math.abs(d) < TINY) d = TINY;
+  d = 1 / d;
+  let h = d;
+  for (let m = 1; m <= 300; m++) {
+    const m2 = 2 * m;
+    let aa = m * (b - m) * x / ((a + m2 - 1) * (a + m2));
+    d = 1 + aa * d;
+    if (Math.abs(d) < TINY) d = TINY;
+    c = 1 + aa / c;
+    if (Math.abs(c) < TINY) c = TINY;
+    d = 1 / d;
+    h *= d * c;
+    aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1));
+    d = 1 + aa * d;
+    if (Math.abs(d) < TINY) d = TINY;
+    c = 1 + aa / c;
+    if (Math.abs(c) < TINY) c = TINY;
+    d = 1 / d;
+    const del = d * c;
+    h *= del;
+    if (Math.abs(del - 1) < 1e-15) break;
+  }
+  return h;
+}
+
+/** Regularized incomplete beta I_x(a, b). */
+function incBeta(x, a, b) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const front = Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? front * betaCF(x, a, b) / a : 1 - front * betaCF(1 - x, b, a) / b;
+}
+
+/** Standard normal CDF (Hart 1968, double precision). */
+function normCdf(x) {
+  const ax = Math.abs(x);
+  let c;
+  if (ax > 37) c = 0;else {
+    const e = Math.exp(-ax * ax / 2);
+    if (ax < 7.07106781186547) {
+      let b = 3.52624965998911e-2 * ax + 0.700383064443688;
+      b = b * ax + 6.37396220353165;
+      b = b * ax + 33.912866078383;
+      b = b * ax + 112.079291497871;
+      b = b * ax + 221.213596169931;
+      b = b * ax + 220.206867912376;
+      c = e * b;
+      b = 8.83883476483184e-2 * ax + 1.75566716318264;
+      b = b * ax + 16.064177579207;
+      b = b * ax + 86.7807322029461;
+      b = b * ax + 296.564248779674;
+      b = b * ax + 637.333633378831;
+      b = b * ax + 793.826512519948;
+      b = b * ax + 440.413735824752;
+      c /= b;
+    } else {
+      let b = ax + 0.65;
+      b = ax + 4 / b;
+      b = ax + 3 / b;
+      b = ax + 2 / b;
+      b = ax + 1 / b;
+      c = e / b / 2.506628274631;
+    }
+  }
+  return x > 0 ? 1 - c : c;
+}
+
+/** Regularized upper incomplete gamma Q(a, x) (series below a + 1, continued fraction above). */
+function gammaQ(a, x) {
+  if (!(x > 0)) return 1;
+  if (x < a + 1) {
+    let sum = 1 / a;
+    let term = sum;
+    for (let n = 1; n < 500; n++) {
+      term *= x / (a + n);
+      sum += term;
+      if (Math.abs(term) < Math.abs(sum) * 1e-16) break;
+    }
+    return Math.max(0, 1 - sum * Math.exp(-x + a * Math.log(x) - lnGamma(a)));
+  }
+  const TINY = 1e-300;
+  let b = x + 1 - a;
+  let c = 1 / TINY;
+  let d = 1 / b;
+  let h = d;
+  for (let i = 1; i < 500; i++) {
+    const an = -i * (i - a);
+    b += 2;
+    d = an * d + b;
+    if (Math.abs(d) < TINY) d = TINY;
+    c = b + an / c;
+    if (Math.abs(c) < TINY) c = TINY;
+    d = 1 / d;
+    const del = d * c;
+    h *= del;
+    if (Math.abs(del - 1) < 1e-15) break;
+  }
+  return Math.min(1, Math.exp(-x + a * Math.log(x) - lnGamma(a)) * h);
+}
+
+/** Upper tail of the chi-square distribution. */
+function chi2Upper(x, df) {
+  return x > 0 ? gammaQ(df / 2, x / 2) : 1;
+}
+
+/** Two-sided p of Student's t. */
+function tTwoSided(t, df) {
+  return incBeta(df / (df + t * t), df / 2, 0.5);
+}
+
+/** Upper tail of F(df1, df2). */
+function fUpper(f, df1, df2) {
+  if (!(f > 0)) return 1;
+  return incBeta(df2 / (df2 + df1 * f), df2 / 2, df1 / 2);
+}
+
+// studentized range, as R's ptukey
+const XLEG = [0.98156063424671925069, 0.90411725637047485668, 0.76990267419430468704, 0.5873179542866174473, 0.36783149899818019375, 0.12523340851146891547];
+const ALEG = [0.04717533638651182719, 0.10693932599531843096, 0.16007832854334622633, 0.20316742672306592175, 0.23349253653835480876, 0.249147045813402785];
+function wprob(w, rr, cc) {
+  const qsqz = w * 0.5;
+  if (qsqz >= 8) return 1;
+  let prW = 2 * normCdf(qsqz) - 1;
+  prW = prW >= 1 ? 1 : prW ** cc;
+  const wincr = w > 3 ? 2 : 3;
+  let blb = qsqz;
+  const binc = (8 - qsqz) / wincr;
+  let bub = blb + binc;
+  let einsum = 0;
+  const cc1 = cc - 1;
+  for (let wi = 1; wi <= wincr; wi++) {
+    let elsum = 0;
+    const a = 0.5 * (bub + blb);
+    const b = 0.5 * (bub - blb);
+    for (let jj = 1; jj <= 12; jj++) {
+      let j;
+      let xx;
+      if (6 < jj) {
+        j = 12 - jj + 1;
+        xx = XLEG[j - 1];
+      } else {
+        j = jj;
+        xx = -XLEG[j - 1];
+      }
+      const ac = a + b * xx;
+      const qexpo = ac * ac;
+      if (qexpo > 60) break;
+      const pplus = 2 * normCdf(ac);
+      const pminus = 2 * normCdf(ac - w);
+      let rinsum = pplus * 0.5 - pminus * 0.5;
+      if (rinsum >= Math.exp(-30 / cc1)) {
+        rinsum = ALEG[j - 1] * Math.exp(-(0.5 * qexpo)) * rinsum ** cc1;
+        elsum += rinsum;
+      }
+    }
+    elsum *= 2 * b * cc / Math.sqrt(2 * Math.PI);
+    einsum += elsum;
+    blb = bub;
+    bub += binc;
+  }
+  prW += einsum;
+  if (prW <= Math.exp(-30 / rr)) return 0;
+  prW = prW ** rr;
+  return prW >= 1 ? 1 : prW;
+}
+const XLEGQ = [0.989400934991649932596, 0.94457502307323257608, 0.86563120238783174388, 0.755404408355003033895, 0.617876244402643748447, 0.458016777657227386342, 0.28160355077925891323, 0.0950125098376374401853];
+const ALEGQ = [0.0271524594117540948518, 0.0622535239386478928628, 0.0951585116824927848099, 0.124628971255533872052, 0.149595988816576732082, 0.169156519395002538189, 0.182603415044923588867, 0.189450610455068496285];
+
+/** CDF of the studentized range for nmeans groups and df degrees of freedom. */
+function ptukey(q, nmeans, df) {
+  if (!(q > 0)) return 0;
+  if (df < 2 || nmeans < 2) return NaN;
+  if (df > 25000) return wprob(q, 1, nmeans);
+  const f2 = df * 0.5;
+  let f2lf = f2 * Math.log(df) - df * Math.LN2 - lnGamma(f2);
+  const f21 = f2 - 1;
+  const ff4 = df * 0.25;
+  const ulen = df <= 100 ? 1 : df <= 800 ? 0.5 : df <= 5000 ? 0.25 : 0.125;
+  f2lf += Math.log(ulen);
+  let ans = 0;
+  for (let i = 1; i <= 50; i++) {
+    let otsum = 0;
+    const twa1 = (2 * i - 1) * ulen;
+    for (let jj = 1; jj <= 16; jj++) {
+      let j;
+      let t1;
+      if (8 < jj) {
+        j = jj - 8 - 1;
+        t1 = f2lf + f21 * Math.log(twa1 + XLEGQ[j] * ulen) - (XLEGQ[j] * ulen + twa1) * ff4;
+      } else {
+        j = jj - 1;
+        t1 = f2lf + f21 * Math.log(twa1 - XLEGQ[j] * ulen) + (XLEGQ[j] * ulen - twa1) * ff4;
+      }
+      if (t1 >= -30) {
+        const qsqz = 8 < jj ? q * Math.sqrt((XLEGQ[j] * ulen + twa1) * 0.5) : q * Math.sqrt((-(XLEGQ[j] * ulen) + twa1) * 0.5);
+        otsum += wprob(qsqz, 1, nmeans) * ALEGQ[j] * Math.exp(t1);
+      }
+    }
+    if (i * ulen >= 1 && otsum <= 1e-14) break;
+    ans += otsum;
+  }
+  return ans > 1 ? 1 : ans;
+}
+
+/** Welch's t test (unequal variances), two-sided. */
+function welch(a, b) {
+  const A = summarize(a);
+  const B = summarize(b);
+  if (A.n < 2 || B.n < 2) return {
+    t: NaN,
+    df: NaN,
+    p: NaN
+  };
+  const va = A.sd * A.sd / A.n;
+  const vb = B.sd * B.sd / B.n;
+  const t = (A.mean - B.mean) / Math.sqrt(va + vb);
+  const df = (va + vb) ** 2 / (va * va / (A.n - 1) + vb * vb / (B.n - 1));
+  return {
+    t,
+    df,
+    p: va + vb > 0 ? tTwoSided(t, df) : NaN
+  };
+}
+
+/** One-way ANOVA. @param groups arrays of numbers */
+function anova(groups) {
+  const s = groups.map(summarize).filter(g => g.n > 0);
+  const N = s.reduce((a, g) => a + g.n, 0);
+  const k = s.length;
+  const grand = s.reduce((a, g) => a + g.mean * g.n, 0) / N;
+  const ssb = s.reduce((a, g) => a + g.n * (g.mean - grand) ** 2, 0);
+  const ssw = s.reduce((a, g) => a + (g.n > 1 ? (g.n - 1) * g.sd * g.sd : 0), 0);
+  const df1 = k - 1;
+  const df2 = N - k;
+  const mse = ssw / df2;
+  const F = ssb / df1 / mse;
+  return {
+    F,
+    df1,
+    df2,
+    mse,
+    p: df2 > 0 && mse > 0 ? fUpper(F, df1, df2) : NaN
+  };
+}
+
+/** Tukey-Kramer comparisons of every pair. */
+function tukey(groups) {
+  const s = groups.map(summarize);
+  const {
+    df2,
+    mse
+  } = anova(groups);
+  const out = [];
+  for (let i = 0; i < s.length; i++) {
+    for (let j = i + 1; j < s.length; j++) {
+      const se = Math.sqrt(mse / 2 * (1 / s[i].n + 1 / s[j].n));
+      const q = Math.abs(s[i].mean - s[j].mean) / se;
+      const p = Number.isFinite(q) ? Math.max(0, Math.min(1, 1 - ptukey(q, s.length, df2))) : NaN;
+      out.push({
+        a: i,
+        b: j,
+        diff: s[j].mean - s[i].mean,
+        p
+      });
+    }
+  }
+  return out;
+}
+function simpson(lo, hi, steps, f) {
+  const h = (hi - lo) / steps;
+  let sum = f(lo) + f(hi);
+  for (let i = 1; i < steps; i++) sum += (i % 2 ? 4 : 2) * f(lo + i * h);
+  return sum * h / 3;
+}
+
+/**
+ * Probability that every |T_i| < d for Dunnett's multivariate t, whose
+ * correlations are lambda_i * lambda_j, with df degrees of freedom.
+ */
+function dunnettCdf(d, lambdas, df) {
+  const inner = s => simpson(-8, 8, 160, z => {
+    let prod = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+    for (const l of lambdas) {
+      const r = Math.sqrt(1 - l * l);
+      prod *= normCdf((d * s - l * z) / r) - normCdf((-d * s - l * z) / r);
+    }
+    return prod;
+  });
+  if (df > 5000) return inner(1);
+  // density of S = sqrt(chi2_df / df)
+  const logC = df / 2 * Math.log(df) - lnGamma(df / 2) - (df / 2 - 1) * Math.LN2;
+  const dens = s => Math.exp(logC + (df - 1) * Math.log(s) - df * s * s / 2);
+  const hi = 1 + 12 / Math.sqrt(df);
+  return simpson(0, hi, 240, s => s <= 0 ? 0 : dens(s) * inner(s));
+}
+
+/** Dunnett's comparisons of every group against the first one (control). */
+function dunnett(groups) {
+  const s = groups.map(summarize);
+  const {
+    df2,
+    mse
+  } = anova(groups);
+  const n0 = s[0].n;
+  const lambdas = s.slice(1).map(g => Math.sqrt(g.n / (n0 + g.n)));
+  return s.slice(1).map((g, i) => {
+    const t = (g.mean - s[0].mean) / Math.sqrt(mse * (1 / g.n + 1 / n0));
+    const p = Number.isFinite(t) ? Math.max(0, Math.min(1, 1 - dunnettCdf(Math.abs(t), lambdas, df2))) : NaN;
+    return {
+      a: 0,
+      b: i + 1,
+      diff: g.mean - s[0].mean,
+      p
+    };
+  });
+}
+
+// ---------------------------------------------------------------- rank tests (no normality assumed)
+
+/** Mid-ranks of the pooled values; the tie term sum(t^3 - t) is returned too. */
+function rankAll(groups) {
+  const all = [];
+  groups.forEach((g, gi) => g.forEach(v => all.push({
+    v,
+    gi
+  })));
+  all.sort((p, q) => p.v - q.v);
+  const rankSum = groups.map(() => 0);
+  let ties = 0;
+  for (let i = 0; i < all.length;) {
+    let j = i;
+    while (j + 1 < all.length && all[j + 1].v === all[i].v) j++;
+    const rank = (i + j) / 2 + 1;
+    for (let k = i; k <= j; k++) rankSum[all[k].gi] += rank;
+    const t = j - i + 1;
+    ties += t * t * t - t;
+    i = j + 1;
+  }
+  return {
+    rankSum,
+    ties,
+    N: all.length
+  };
+}
+const finite = values => values.filter(x => typeof x === 'number' && Number.isFinite(x));
+const medianOf = values => {
+  const v = finite(values).sort((p, q) => p - q);
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+};
+
+/** Mann-Whitney U (Wilcoxon rank sum), two-sided, normal approximation with tie and continuity corrections. */
+function mannWhitney(a, b) {
+  const x = finite(a);
+  const y = finite(b);
+  const n1 = x.length;
+  const n2 = y.length;
+  if (n1 < 1 || n2 < 1) return {
+    U: NaN,
+    z: NaN,
+    p: NaN
+  };
+  const {
+    rankSum,
+    ties,
+    N
+  } = rankAll([x, y]);
+  const U = rankSum[0] - n1 * (n1 + 1) / 2;
+  const mu = n1 * n2 / 2;
+  const variance = n1 * n2 / 12 * (N + 1 - ties / (N * (N - 1)));
+  if (!(variance > 0)) return {
+    U,
+    z: NaN,
+    p: NaN
+  };
+  const z = (Math.abs(U - mu) - 0.5) / Math.sqrt(variance);
+  return {
+    U,
+    z,
+    p: Math.min(1, 2 * (1 - normCdf(Math.max(0, z))))
+  };
+}
+
+/** Kruskal-Wallis H test with tie correction. @param groups arrays of numbers */
+function kruskal(groups) {
+  const g = groups.map(finite).filter(v => v.length > 0);
+  const {
+    rankSum,
+    ties,
+    N
+  } = rankAll(g);
+  const k = g.length;
+  let H = 12 / (N * (N + 1)) * rankSum.reduce((acc, r, i) => acc + r * r / g[i].length, 0) - 3 * (N + 1);
+  const correction = 1 - ties / (N * N * N - N);
+  H = correction > 0 ? H / correction : NaN;
+  return {
+    H,
+    df: k - 1,
+    p: Number.isFinite(H) ? chi2Upper(H, k - 1) : NaN
+  };
+}
+
+/** Holm step-down adjustment of a list of p values (same order back). */
+function holm(ps) {
+  const order = ps.map((p, i) => [p, i]).filter(([p]) => Number.isFinite(p)).sort((x, y) => x[0] - y[0]);
+  const m = order.length;
+  const out = ps.map(() => NaN);
+  let running = 0;
+  order.forEach(([p, i], r) => {
+    running = Math.max(running, Math.min(1, (m - r) * p));
+    out[i] = running;
+  });
+  return out;
+}
+
+/** Dunn's comparisons of every pair after Kruskal-Wallis, p adjusted with Holm. */
+function dunn(groups) {
+  const g = groups.map(finite);
+  const {
+    rankSum,
+    ties,
+    N
+  } = rankAll(g);
+  const mean = g.map((v, i) => rankSum[i] / v.length);
+  const sigma2 = N * (N + 1) / 12 - ties / (12 * (N - 1));
+  const raw = [];
+  for (let i = 0; i < g.length; i++) {
+    for (let j = i + 1; j < g.length; j++) {
+      const z = (mean[j] - mean[i]) / Math.sqrt(sigma2 * (1 / g[i].length + 1 / g[j].length));
+      const p = Number.isFinite(z) ? Math.min(1, 2 * (1 - normCdf(Math.abs(z)))) : NaN;
+      raw.push({
+        a: i,
+        b: j,
+        diff: medianOf(g[j]) - medianOf(g[i]),
+        z,
+        pRaw: p
+      });
+    }
+  }
+  const adjusted = holm(raw.map(r => r.pRaw));
+  return raw.map((r, i) => ({
+    a: r.a,
+    b: r.b,
+    diff: r.diff,
+    z: r.z,
+    pRaw: r.pRaw,
+    p: adjusted[i]
+  }));
+}
+function stars(p) {
+  if (!Number.isFinite(p)) return '';
+  return p < 0.001 ? '***' : p < 0.01 ? '**' : p < 0.05 ? '*' : 'ns';
+}
+
+/**
+ * The comparisons to mark on a chart.
+ * @param {{name: any, values: number[]}[]} groups  in the order drawn
+ * @param {'auto'|'control'|'rank'} mode  auto: Welch for two groups, ANOVA + Tukey for
+ *   more; control: every group against the first (Dunnett; Welch for two); rank: Mann-Whitney
+ *   for two groups, Kruskal-Wallis + Dunn (Holm) for more, with no normality assumed
+ * @returns {{test: string, anova: object|null, pairs: {a, b, diff, p}[]}}
+ *   a and b index the groups given
+ */
+function significance(groups, mode = 'auto') {
+  const usable = groups.filter(g => summarize(g.values).n >= 2);
+  if (usable.length < 2) return {
+    test: 'none',
+    anova: null,
+    pairs: []
+  };
+  const values = usable.map(g => g.values);
+  const index = g => groups.indexOf(g);
+  if (mode === 'rank') {
+    // no normality assumed: Mann-Whitney for two groups, Kruskal-Wallis + Dunn (Holm) for more
+    if (usable.length === 2) {
+      const w = mannWhitney(values[0], values[1]);
+      const diff = medianOf(values[1]) - medianOf(values[0]);
+      return {
+        test: 'mannwhitney',
+        anova: null,
+        pairs: [{
+          a: index(usable[0]),
+          b: index(usable[1]),
+          diff,
+          p: w.p,
+          U: w.U,
+          z: w.z
+        }]
+      };
+    }
+    return {
+      test: 'dunn',
+      anova: null,
+      kruskal: kruskal(values),
+      pairs: dunn(values).map(r => ({
+        ...r,
+        a: index(usable[r.a]),
+        b: index(usable[r.b])
+      }))
+    };
+  }
+  if (usable.length === 2) {
+    const w = welch(values[0], values[1]);
+    const diff = summarize(values[1]).mean - summarize(values[0]).mean;
+    return {
+      test: 'welch',
+      anova: null,
+      pairs: [{
+        a: index(usable[0]),
+        b: index(usable[1]),
+        diff,
+        p: w.p,
+        t: w.t,
+        df: w.df
+      }]
+    };
+  }
+  const raw = mode === 'control' ? dunnett(values) : tukey(values);
+  const pairs = raw.map(r => ({
+    ...r,
+    a: index(usable[r.a]),
+    b: index(usable[r.b])
+  }));
+  return {
+    test: mode === 'control' ? 'dunnett' : 'tukey',
+    anova: anova(values),
+    pairs
+  };
+}
+
+// BioChartist: significance marks shared by the charts that compare groups (mean ± error, box plot,
+// violin): the chart options, the test, the brackets above the groups and the note naming the test.
+const TEST_NAMES = {
+  welch: 'Welch t test',
+  tukey: 'ANOVA + Tukey',
+  dunnett: 'ANOVA + Dunnett',
+  mannwhitney: 'Mann–Whitney U test',
+  dunn: 'Kruskal–Wallis + Dunn (Holm)'
+};
+const STARS_KEY = '* p < 0.05, ** p < 0.01, *** p < 0.001';
+
+/** The chart options that choose the test and how it is marked. */
+const sigOptions = {
+  sigTest: {
+    type: 'text',
+    label: 'Significance',
+    default: 'none',
+    options: [{
+      label: 'None',
+      value: 'none'
+    }, {
+      label: 'All pairs (Welch t / ANOVA + Tukey)',
+      value: 'auto'
+    }, {
+      label: 'Against the first group (Dunnett)',
+      value: 'control'
+    }, {
+      label: 'All pairs, no normality assumed (Mann–Whitney / Kruskal–Wallis + Dunn)',
+      value: 'rank'
+    }],
+    group: 'chart'
+  },
+  sigLabel: {
+    type: 'text',
+    label: 'Mark with',
+    default: 'stars',
+    options: [{
+      label: 'Stars (*, **, ***)',
+      value: 'stars'
+    }, {
+      label: 'p value',
+      value: 'p'
+    }],
+    group: 'chart',
+    disabled: {
+      sigTest: 'none'
+    }
+  },
+  sigShowNs: {
+    type: 'boolean',
+    label: 'Show non-significant pairs (ns)',
+    default: false,
+    group: 'chart',
+    disabled: {
+      sigTest: 'none'
+    }
+  }
+};
+
+/** For the charts that have no note of their own: name the test under the figure. */
+const sigNoteOption = {
+  sigNote: {
+    type: 'boolean',
+    label: 'Name the test under the figure',
+    default: true,
+    group: 'chart',
+    disabled: {
+      sigTest: 'none'
+    }
+  }
+};
+
+/**
+ * Run the chosen test.
+ * @param {{name: any, values: number[]}[]} groups in the order drawn
+ */
+function runSignificance(groups, sigTest) {
+  return sigTest === 'auto' || sigTest === 'control' || sigTest === 'rank' ? significance(groups, sigTest) : {
+    test: 'none',
+    anova: null,
+    pairs: []
+  };
+}
+
+/** The comparisons to draw: the significant ones, and the rest when asked. */
+const shownPairs = (sig, showNs) => sig.pairs.filter(p => Number.isFinite(p.p) && (showNs || p.p < 0.05));
+
+/** The name of the test and what the marks mean, e.g. 'Welch t test: * p < 0.05, …'. */
+const sigNoteText = (sig, sigLabel) => sig.test === 'none' ? '' : TEST_NAMES[sig.test] + (sigLabel === 'p' ? '' : ': ' + STARS_KEY);
+const pText = p => p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`;
+
+/**
+ * Stack the brackets above the groups, narrow ones first, and make room for them at the top of the
+ * plot by shortening the range of yScale (which is changed in place).
+ * @param pairs     comparisons {a, b, p} with a and b indexing the groups drawn
+ * @param centerOf  index -> x of the group
+ * @param topOf     index -> the highest value of the group, in the scale's units
+ * @returns brackets {x1, x2, y, p}
+ */
+function placeBrackets({
+  pairs,
+  centerOf,
+  topOf,
+  yScale,
+  chartHeight
+}) {
+  // a manual range can cut a group: its top then counts as the top of the plot
+  const topPx = i => {
+    const y = yScale(topOf(i));
+    return Number.isFinite(y) ? Math.max(y, yScale.range()[1]) : yScale.range()[1];
+  };
+  const layout = () => {
+    const placed = [];
+    pairs.slice().sort((p, q) => Math.abs(p.b - p.a) - Math.abs(q.b - q.a) || p.a - q.a).forEach(p => {
+      const lo = Math.min(p.a, p.b);
+      const hi = Math.max(p.a, p.b);
+      const x1 = centerOf(lo);
+      const x2 = centerOf(hi);
+      let y = d3.min(d3.range(lo, hi + 1), topPx) - 10;
+      placed.forEach(o => {
+        if (o.x1 <= x2 + 2 && o.x2 >= x1 - 2) y = Math.min(y, o.y - 18);
+      });
+      placed.push({
+        ...p,
+        x1,
+        x2,
+        y
+      });
+    });
+    return placed;
+  };
+  let brackets = layout();
+  for (let i = 0; i < 3 && brackets.length; i++) {
+    const needed = -(d3.min(brackets, b => b.y) - 16);
+    if (needed <= 0) break;
+    yScale.range([chartHeight, yScale.range()[1] + needed]);
+    brackets = layout();
+  }
+  return brackets;
+}
+
+/** Draw the brackets with their stars or p values. */
+function drawBrackets(svg, brackets, {
+  sigLabel,
+  styles
+}) {
+  const layer = svg.append('g').attr('class', 'ig-significance');
+  brackets.forEach(b => {
+    const g = layer.append('g').attr('class', 'ig-bracket');
+    g.append('path').attr('d', `M${b.x1},${b.y + 6}V${b.y}H${b.x2}V${b.y + 6}`).attr('fill', 'none').attr('stroke', '#1b1f27').attr('stroke-width', 1);
+    const mark = sigLabel === 'p' ? pText(b.p) : stars(b.p);
+    g.append('text').styles(styles.labelSecondary).attr('x', (b.x1 + b.x2) / 2).attr('y', b.y - 3).attr('text-anchor', 'middle').style('font-size', sigLabel === 'p' || mark === 'ns' ? '10px' : '16px').text(mark);
+  });
+}
+
 /*
 Credits:
 Inspired by https://observablehq.com/@d3/box-plot
@@ -2940,6 +3701,11 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     yManual,
     yMin,
     yMax,
+    // significance
+    sigTest,
+    sigLabel,
+    sigShowNs,
+    sigNote,
     //legend
     showLegend,
     legendWidth,
@@ -2962,7 +3728,8 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
   // The axis titles sit outside the drawing (y above the axis, x below the names); the plot
   // gives them the room the margins do not have
   const extraTop = Math.max(0, (mapping['value'].value ? 18 : 0) - margin.top);
-  const extraBottom = Math.max(0, 15 + (mapping['group'].value ? 18 : 0) - margin.bottom);
+  const noteRoom = sigNote && sigTest !== 'none' ? 20 : 0;
+  const extraBottom = Math.max(0, 15 + (mapping['group'].value ? 18 : 0) + noteRoom - margin.bottom);
   const chartWidth = width - margin.left - margin.right;
   const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom;
 
@@ -2984,6 +3751,19 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -margin.left).attr('y', 0).attr('width', chartWidth + margin.left + margin.right).attr('height', chartHeight);
   const groupsDomain = [...new Set(data.map(d => d.group))];
   const xScale = d3.scalePoint().rangeRound([0, chartWidth]).domain(groupsDomain).padding(0.5);
+
+  // BioChartist: significance of the groups, with brackets above them and room made at the top
+  const sig = runSignificance(groupsDomain.map(name => ({
+    name,
+    values: data.filter(d => d.group === name).map(d => d.value)
+  })), sigTest);
+  const brackets = placeBrackets({
+    pairs: shownPairs(sig, sigShowNs),
+    centerOf: i => xScale(groupsDomain[i]),
+    topOf: i => d3.max(data.filter(d => d.group === groupsDomain[i]), d => d.value),
+    yScale,
+    chartHeight
+  });
 
   // if series is exposed, recreate the nested structure
   const nestedData = d3.rollups(data, v => {
@@ -3043,6 +3823,15 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     valuesLabels.append('text').styles(styles.labelSecondary).attr('x', d => xScale(d[1].group) + barsWidth / 2 + 4).attr('y', d => yScale(d[1].quartiles[1])).attr('dominant-baseline', 'middle').text(d => cleanNumber(d[1].quartiles[1]));
     valuesLabels.append('text').styles(styles.labelSecondary).attr('x', d => xScale(d[1].group) - barsWidth / 2 - 4).attr('y', d => yScale(d[1].quartiles[0])).attr('dominant-baseline', 'middle').attr('text-anchor', 'end').text(d => cleanNumber(d[1].quartiles[0]));
     valuesLabels.append('text').styles(styles.labelSecondary).attr('x', d => xScale(d[1].group) - 4).attr('y', d => yScale(d[1].quartiles[2])).attr('dominant-baseline', 'middle').attr('text-anchor', 'end').text(d => cleanNumber(d[1].quartiles[2]));
+  }
+  drawBrackets(svg, brackets, {
+    sigLabel,
+    styles
+  });
+
+  // BioChartist: the test named under the figure, as journals ask for it
+  if (sigNote && sig.test !== 'none') {
+    svg.append('text').attr('class', 'ig-sig-note').attr('data-test', sig.test).attr('data-stars', sigLabel === 'p' ? '0' : '1').styles(styles.labelSecondary).attr('x', 0).attr('y', chartHeight + margin.bottom + extraBottom - 8).text(sigNoteText(sig, sigLabel));
   }
   if (showLegend) {
     // svg width is adjusted automatically because of the "container:height" annotation in legendWidth visual option
@@ -3199,6 +3988,9 @@ const visualOptions$u = {
       yManual: false
     }
   },
+  // BioChartist: significance marks over the groups compared
+  ...sigOptions,
+  ...sigNoteOption,
   showLegend: {
     type: 'boolean',
     label: 'Show legend',
@@ -11654,7 +12446,12 @@ function render$8(svgNode, data, visualOptions, mapping, originalData, styles) {
     yTicksOuter,
     yManual,
     yMin,
-    yMax
+    yMax,
+    // significance
+    sigTest,
+    sigLabel,
+    sigShowNs,
+    sigNote
   } = visualOptions;
 
   // Margin convention
@@ -11668,7 +12465,8 @@ function render$8(svgNode, data, visualOptions, mapping, originalData, styles) {
   // The axis titles sit outside the drawing (y above the axis, x below the names); the plot
   // gives them the room the margins do not have
   const extraTop = Math.max(0, (mapping['value'].value ? 18 : 0) - margin.top);
-  const extraBottom = Math.max(0, 15 + (mapping['group'].value ? 18 : 0) - margin.bottom);
+  const noteRoom = sigNote && sigTest !== 'none' ? 20 : 0;
+  const extraBottom = Math.max(0, 15 + (mapping['group'].value ? 18 : 0) + noteRoom - margin.bottom);
   const chartWidth = width - margin.left - margin.right;
   const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom;
 
@@ -11711,6 +12509,19 @@ function render$8(svgNode, data, visualOptions, mapping, originalData, styles) {
   const svg = d3.select(svgNode).append('g').attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')').attr('id', 'viz');
   const groupsDomain = nestedData.map(d => d[0]);
   const xScale = d3.scaleBand().range([0, chartWidth]).domain(groupsDomain).padding(padding / (chartWidth / groupsDomain.length)); // convert padding from pixel to percentage @TODO: not working, check
+
+  // BioChartist: significance of the groups, with brackets above them and room made at the top
+  const sig = runSignificance(nestedData.map(d => ({
+    name: d[0],
+    values: d[1].numbers
+  })), sigTest);
+  const brackets = placeBrackets({
+    pairs: shownPairs(sig, sigShowNs),
+    centerOf: i => xScale(groupsDomain[i]) + xScale.bandwidth() / 2,
+    topOf: i => d3.max(nestedData[i][1].numbers),
+    yScale,
+    chartHeight
+  });
 
   // get the max value in the bins
   const maxValue = d3.max(nestedData, d => d3.max(d[1].profile, e => e.w));
@@ -11767,6 +12578,15 @@ function render$8(svgNode, data, visualOptions, mapping, originalData, styles) {
       line(q1, q3, 5);
       g.append('circle').attr('cx', cx).attr('cy', yScale(med)).attr('r', 3).attr('fill', '#ffffff').attr('stroke', 'none');
     });
+  }
+  drawBrackets(svg, brackets, {
+    sigLabel,
+    styles
+  });
+
+  // BioChartist: the test named under the figure, as journals ask for it
+  if (sigNote && sig.test !== 'none') {
+    svg.append('text').attr('class', 'ig-sig-note').attr('data-test', sig.test).attr('data-stars', sigLabel === 'p' ? '0' : '1').styles(styles.labelSecondary).attr('x', 0).attr('y', chartHeight + margin.bottom + extraBottom - 8).text(sigNoteText(sig, sigLabel));
   }
   if (showLegend) {
     // svg width is adjusted automatically because of the "container:height" annotation in legendWidth visual option
@@ -11998,6 +12818,9 @@ const visualOptions$8 = {
     default: false,
     group: 'chart'
   },
+  // BioChartist: significance marks over the groups compared
+  ...sigOptions,
+  ...sigNoteOption,
   showLegend: {
     type: 'boolean',
     label: 'Show legend',
@@ -12161,421 +12984,12 @@ const mapData$6 = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
-// BioChartist: summary statistics for the mean ± error chart. No dependencies,
-// so the app can test them directly.
-
-// two-sided 95 % critical values of Student's t for 1..30 degrees of freedom
-const T975 = [12.7062, 4.3027, 3.1824, 2.7764, 2.5706, 2.4469, 2.3646, 2.306, 2.2622, 2.2281, 2.201, 2.1788, 2.1604, 2.1448, 2.1314, 2.1199, 2.1098, 2.1009, 2.093, 2.086, 2.0796, 2.0739, 2.0687, 2.0639, 2.0595, 2.0555, 2.0518, 2.0484, 2.0452, 2.0423];
-
-/** 0.975 quantile of Student's t with df degrees of freedom. */
-function tCritical95(df) {
-  if (!(df >= 1)) return NaN;
-  if (df <= 30 && Number.isInteger(df)) return T975[df - 1];
-  // Cornish-Fisher expansion around the normal quantile, exact to 4 decimals for df > 30
-  const z = 1.959964;
-  const z3 = z ** 3;
-  const z5 = z ** 5;
-  const z7 = z ** 7;
-  return z + (z3 + z) / (4 * df) + (5 * z5 + 16 * z3 + 3 * z) / (96 * df ** 2) + (3 * z7 + 19 * z5 + 17 * z3 - 15 * z) / (384 * df ** 3);
-}
-
-/**
- * Mean, sample standard deviation (n - 1), standard error and the half width
- * of the 95 % confidence interval of a list of numbers. Values that are not
- * finite numbers are left out. With one value the spread is NaN.
- */
-function summarize(values) {
-  const v = values.filter(x => typeof x === 'number' && Number.isFinite(x));
-  const n = v.length;
-  if (!n) return {
-    n: 0,
-    mean: NaN,
-    sd: NaN,
-    se: NaN,
-    ci95: NaN
-  };
-  const mean = v.reduce((a, b) => a + b, 0) / n;
-  if (n < 2) return {
-    n,
-    mean,
-    sd: NaN,
-    se: NaN,
-    ci95: NaN
-  };
-  const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
-  const se = sd / Math.sqrt(n);
-  return {
-    n,
-    mean,
-    sd,
-    se,
-    ci95: se * tCritical95(n - 1)
-  };
-}
-
-/** The error half width for the chosen kind: 'sd' | 'se' | 'ci95'. */
-function errorOf(stats, kind) {
-  return kind === 'se' ? stats.se : kind === 'ci95' ? stats.ci95 : stats.sd;
-}
-
-// BioChartist: significance tests for the mean ± error chart. The distribution
-// functions follow the classic algorithms (Lanczos log-gamma, continued
-// fraction for the incomplete beta, Hart's normal CDF, the studentized range
-// of Copenhaver and Holland as in R's ptukey); the app checks them against
-// SciPy (significance.test.js). No dependencies.
-const LANCZOS$1 = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.6150291621406, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
-function lnGamma(x) {
-  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lnGamma(1 - x);
-  x -= 1;
-  let a = LANCZOS$1[0];
-  const t = x + 7.5;
-  for (let i = 1; i < 9; i++) a += LANCZOS$1[i] / (x + i);
-  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
-}
-function betaCF(x, a, b) {
-  const TINY = 1e-300;
-  let c = 1;
-  let d = 1 - (a + b) * x / (a + 1);
-  if (Math.abs(d) < TINY) d = TINY;
-  d = 1 / d;
-  let h = d;
-  for (let m = 1; m <= 300; m++) {
-    const m2 = 2 * m;
-    let aa = m * (b - m) * x / ((a + m2 - 1) * (a + m2));
-    d = 1 + aa * d;
-    if (Math.abs(d) < TINY) d = TINY;
-    c = 1 + aa / c;
-    if (Math.abs(c) < TINY) c = TINY;
-    d = 1 / d;
-    h *= d * c;
-    aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1));
-    d = 1 + aa * d;
-    if (Math.abs(d) < TINY) d = TINY;
-    c = 1 + aa / c;
-    if (Math.abs(c) < TINY) c = TINY;
-    d = 1 / d;
-    const del = d * c;
-    h *= del;
-    if (Math.abs(del - 1) < 1e-15) break;
-  }
-  return h;
-}
-
-/** Regularized incomplete beta I_x(a, b). */
-function incBeta(x, a, b) {
-  if (x <= 0) return 0;
-  if (x >= 1) return 1;
-  const front = Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
-  return x < (a + 1) / (a + b + 2) ? front * betaCF(x, a, b) / a : 1 - front * betaCF(1 - x, b, a) / b;
-}
-
-/** Standard normal CDF (Hart 1968, double precision). */
-function normCdf(x) {
-  const ax = Math.abs(x);
-  let c;
-  if (ax > 37) c = 0;else {
-    const e = Math.exp(-ax * ax / 2);
-    if (ax < 7.07106781186547) {
-      let b = 3.52624965998911e-2 * ax + 0.700383064443688;
-      b = b * ax + 6.37396220353165;
-      b = b * ax + 33.912866078383;
-      b = b * ax + 112.079291497871;
-      b = b * ax + 221.213596169931;
-      b = b * ax + 220.206867912376;
-      c = e * b;
-      b = 8.83883476483184e-2 * ax + 1.75566716318264;
-      b = b * ax + 16.064177579207;
-      b = b * ax + 86.7807322029461;
-      b = b * ax + 296.564248779674;
-      b = b * ax + 637.333633378831;
-      b = b * ax + 793.826512519948;
-      b = b * ax + 440.413735824752;
-      c /= b;
-    } else {
-      let b = ax + 0.65;
-      b = ax + 4 / b;
-      b = ax + 3 / b;
-      b = ax + 2 / b;
-      b = ax + 1 / b;
-      c = e / b / 2.506628274631;
-    }
-  }
-  return x > 0 ? 1 - c : c;
-}
-
-/** Two-sided p of Student's t. */
-function tTwoSided(t, df) {
-  return incBeta(df / (df + t * t), df / 2, 0.5);
-}
-
-/** Upper tail of F(df1, df2). */
-function fUpper(f, df1, df2) {
-  if (!(f > 0)) return 1;
-  return incBeta(df2 / (df2 + df1 * f), df2 / 2, df1 / 2);
-}
-
-// studentized range, as R's ptukey
-const XLEG = [0.98156063424671925069, 0.90411725637047485668, 0.76990267419430468704, 0.5873179542866174473, 0.36783149899818019375, 0.12523340851146891547];
-const ALEG = [0.04717533638651182719, 0.10693932599531843096, 0.16007832854334622633, 0.20316742672306592175, 0.23349253653835480876, 0.249147045813402785];
-function wprob(w, rr, cc) {
-  const qsqz = w * 0.5;
-  if (qsqz >= 8) return 1;
-  let prW = 2 * normCdf(qsqz) - 1;
-  prW = prW >= 1 ? 1 : prW ** cc;
-  const wincr = w > 3 ? 2 : 3;
-  let blb = qsqz;
-  const binc = (8 - qsqz) / wincr;
-  let bub = blb + binc;
-  let einsum = 0;
-  const cc1 = cc - 1;
-  for (let wi = 1; wi <= wincr; wi++) {
-    let elsum = 0;
-    const a = 0.5 * (bub + blb);
-    const b = 0.5 * (bub - blb);
-    for (let jj = 1; jj <= 12; jj++) {
-      let j;
-      let xx;
-      if (6 < jj) {
-        j = 12 - jj + 1;
-        xx = XLEG[j - 1];
-      } else {
-        j = jj;
-        xx = -XLEG[j - 1];
-      }
-      const ac = a + b * xx;
-      const qexpo = ac * ac;
-      if (qexpo > 60) break;
-      const pplus = 2 * normCdf(ac);
-      const pminus = 2 * normCdf(ac - w);
-      let rinsum = pplus * 0.5 - pminus * 0.5;
-      if (rinsum >= Math.exp(-30 / cc1)) {
-        rinsum = ALEG[j - 1] * Math.exp(-(0.5 * qexpo)) * rinsum ** cc1;
-        elsum += rinsum;
-      }
-    }
-    elsum *= 2 * b * cc / Math.sqrt(2 * Math.PI);
-    einsum += elsum;
-    blb = bub;
-    bub += binc;
-  }
-  prW += einsum;
-  if (prW <= Math.exp(-30 / rr)) return 0;
-  prW = prW ** rr;
-  return prW >= 1 ? 1 : prW;
-}
-const XLEGQ = [0.989400934991649932596, 0.94457502307323257608, 0.86563120238783174388, 0.755404408355003033895, 0.617876244402643748447, 0.458016777657227386342, 0.28160355077925891323, 0.0950125098376374401853];
-const ALEGQ = [0.0271524594117540948518, 0.0622535239386478928628, 0.0951585116824927848099, 0.124628971255533872052, 0.149595988816576732082, 0.169156519395002538189, 0.182603415044923588867, 0.189450610455068496285];
-
-/** CDF of the studentized range for nmeans groups and df degrees of freedom. */
-function ptukey(q, nmeans, df) {
-  if (!(q > 0)) return 0;
-  if (df < 2 || nmeans < 2) return NaN;
-  if (df > 25000) return wprob(q, 1, nmeans);
-  const f2 = df * 0.5;
-  let f2lf = f2 * Math.log(df) - df * Math.LN2 - lnGamma(f2);
-  const f21 = f2 - 1;
-  const ff4 = df * 0.25;
-  const ulen = df <= 100 ? 1 : df <= 800 ? 0.5 : df <= 5000 ? 0.25 : 0.125;
-  f2lf += Math.log(ulen);
-  let ans = 0;
-  for (let i = 1; i <= 50; i++) {
-    let otsum = 0;
-    const twa1 = (2 * i - 1) * ulen;
-    for (let jj = 1; jj <= 16; jj++) {
-      let j;
-      let t1;
-      if (8 < jj) {
-        j = jj - 8 - 1;
-        t1 = f2lf + f21 * Math.log(twa1 + XLEGQ[j] * ulen) - (XLEGQ[j] * ulen + twa1) * ff4;
-      } else {
-        j = jj - 1;
-        t1 = f2lf + f21 * Math.log(twa1 - XLEGQ[j] * ulen) + (XLEGQ[j] * ulen - twa1) * ff4;
-      }
-      if (t1 >= -30) {
-        const qsqz = 8 < jj ? q * Math.sqrt((XLEGQ[j] * ulen + twa1) * 0.5) : q * Math.sqrt((-(XLEGQ[j] * ulen) + twa1) * 0.5);
-        otsum += wprob(qsqz, 1, nmeans) * ALEGQ[j] * Math.exp(t1);
-      }
-    }
-    if (i * ulen >= 1 && otsum <= 1e-14) break;
-    ans += otsum;
-  }
-  return ans > 1 ? 1 : ans;
-}
-
-/** Welch's t test (unequal variances), two-sided. */
-function welch(a, b) {
-  const A = summarize(a);
-  const B = summarize(b);
-  if (A.n < 2 || B.n < 2) return {
-    t: NaN,
-    df: NaN,
-    p: NaN
-  };
-  const va = A.sd * A.sd / A.n;
-  const vb = B.sd * B.sd / B.n;
-  const t = (A.mean - B.mean) / Math.sqrt(va + vb);
-  const df = (va + vb) ** 2 / (va * va / (A.n - 1) + vb * vb / (B.n - 1));
-  return {
-    t,
-    df,
-    p: va + vb > 0 ? tTwoSided(t, df) : NaN
-  };
-}
-
-/** One-way ANOVA. @param groups arrays of numbers */
-function anova(groups) {
-  const s = groups.map(summarize).filter(g => g.n > 0);
-  const N = s.reduce((a, g) => a + g.n, 0);
-  const k = s.length;
-  const grand = s.reduce((a, g) => a + g.mean * g.n, 0) / N;
-  const ssb = s.reduce((a, g) => a + g.n * (g.mean - grand) ** 2, 0);
-  const ssw = s.reduce((a, g) => a + (g.n > 1 ? (g.n - 1) * g.sd * g.sd : 0), 0);
-  const df1 = k - 1;
-  const df2 = N - k;
-  const mse = ssw / df2;
-  const F = ssb / df1 / mse;
-  return {
-    F,
-    df1,
-    df2,
-    mse,
-    p: df2 > 0 && mse > 0 ? fUpper(F, df1, df2) : NaN
-  };
-}
-
-/** Tukey-Kramer comparisons of every pair. */
-function tukey(groups) {
-  const s = groups.map(summarize);
-  const {
-    df2,
-    mse
-  } = anova(groups);
-  const out = [];
-  for (let i = 0; i < s.length; i++) {
-    for (let j = i + 1; j < s.length; j++) {
-      const se = Math.sqrt(mse / 2 * (1 / s[i].n + 1 / s[j].n));
-      const q = Math.abs(s[i].mean - s[j].mean) / se;
-      const p = Number.isFinite(q) ? Math.max(0, Math.min(1, 1 - ptukey(q, s.length, df2))) : NaN;
-      out.push({
-        a: i,
-        b: j,
-        diff: s[j].mean - s[i].mean,
-        p
-      });
-    }
-  }
-  return out;
-}
-function simpson(lo, hi, steps, f) {
-  const h = (hi - lo) / steps;
-  let sum = f(lo) + f(hi);
-  for (let i = 1; i < steps; i++) sum += (i % 2 ? 4 : 2) * f(lo + i * h);
-  return sum * h / 3;
-}
-
-/**
- * Probability that every |T_i| < d for Dunnett's multivariate t, whose
- * correlations are lambda_i * lambda_j, with df degrees of freedom.
- */
-function dunnettCdf(d, lambdas, df) {
-  const inner = s => simpson(-8, 8, 160, z => {
-    let prod = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
-    for (const l of lambdas) {
-      const r = Math.sqrt(1 - l * l);
-      prod *= normCdf((d * s - l * z) / r) - normCdf((-d * s - l * z) / r);
-    }
-    return prod;
-  });
-  if (df > 5000) return inner(1);
-  // density of S = sqrt(chi2_df / df)
-  const logC = df / 2 * Math.log(df) - lnGamma(df / 2) - (df / 2 - 1) * Math.LN2;
-  const dens = s => Math.exp(logC + (df - 1) * Math.log(s) - df * s * s / 2);
-  const hi = 1 + 12 / Math.sqrt(df);
-  return simpson(0, hi, 240, s => s <= 0 ? 0 : dens(s) * inner(s));
-}
-
-/** Dunnett's comparisons of every group against the first one (control). */
-function dunnett(groups) {
-  const s = groups.map(summarize);
-  const {
-    df2,
-    mse
-  } = anova(groups);
-  const n0 = s[0].n;
-  const lambdas = s.slice(1).map(g => Math.sqrt(g.n / (n0 + g.n)));
-  return s.slice(1).map((g, i) => {
-    const t = (g.mean - s[0].mean) / Math.sqrt(mse * (1 / g.n + 1 / n0));
-    const p = Number.isFinite(t) ? Math.max(0, Math.min(1, 1 - dunnettCdf(Math.abs(t), lambdas, df2))) : NaN;
-    return {
-      a: 0,
-      b: i + 1,
-      diff: g.mean - s[0].mean,
-      p
-    };
-  });
-}
-function stars(p) {
-  if (!Number.isFinite(p)) return '';
-  return p < 0.001 ? '***' : p < 0.01 ? '**' : p < 0.05 ? '*' : 'ns';
-}
-
-/**
- * The comparisons to mark on a chart.
- * @param {{name: any, values: number[]}[]} groups  in the order drawn
- * @param {'auto'|'control'} mode  auto: Welch for two groups, ANOVA + Tukey for
- *   more; control: every group against the first (Dunnett; Welch for two)
- * @returns {{test: string, anova: object|null, pairs: {a, b, diff, p}[]}}
- *   a and b index the groups given
- */
-function significance(groups, mode = 'auto') {
-  const usable = groups.filter(g => summarize(g.values).n >= 2);
-  if (usable.length < 2) return {
-    test: 'none',
-    anova: null,
-    pairs: []
-  };
-  const values = usable.map(g => g.values);
-  const index = g => groups.indexOf(g);
-  if (usable.length === 2) {
-    const w = welch(values[0], values[1]);
-    const diff = summarize(values[1]).mean - summarize(values[0]).mean;
-    return {
-      test: 'welch',
-      anova: null,
-      pairs: [{
-        a: index(usable[0]),
-        b: index(usable[1]),
-        diff,
-        p: w.p,
-        t: w.t,
-        df: w.df
-      }]
-    };
-  }
-  const raw = mode === 'control' ? dunnett(values) : tukey(values);
-  const pairs = raw.map(r => ({
-    ...r,
-    a: index(usable[r.a]),
-    b: index(usable[r.b])
-  }));
-  return {
-    test: mode === 'control' ? 'dunnett' : 'tukey',
-    anova: anova(values),
-    pairs
-  };
-}
-
 // BioChartist: the mean of each group with its error bar, as bars or points
 
 const ERROR_NAMES = {
   sd: 'SD',
   se: 'SE',
   ci95: '95% CI'
-};
-const TEST_NAMES = {
-  welch: 'Welch t test',
-  tukey: 'ANOVA + Tukey',
-  dunnett: 'ANOVA + Dunnett'
 };
 function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
@@ -12648,42 +13062,21 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   const center = g => xScale(g.group) + xScale.bandwidth() / 2;
 
   // significance: brackets stacked above the groups, with room made at the top
-  const sig = sigTest === 'auto' || sigTest === 'control' ? significance(groups.map(g => ({
+  const sig = runSignificance(groups.map(g => ({
     name: g.group,
     values: g.rows.map(d => d.value)
-  })), sigTest) : {
-    test: 'none',
-    pairs: []
+  })), sigTest);
+  const topOf = i => {
+    const g = groups[i];
+    return Math.max(g.mean, hasErr(g) ? g.mean + g.err : g.mean, ...(showPoints ? g.rows.map(d => d.value).filter(Number.isFinite) : []));
   };
-  const shown = sig.pairs.filter(p => Number.isFinite(p.p) && (sigShowNs || p.p < 0.05));
-  const topOf = g => Math.max(g.mean, hasErr(g) ? g.mean + g.err : g.mean, ...(showPoints ? g.rows.map(d => d.value).filter(Number.isFinite) : []));
-  const layoutBrackets = () => {
-    const placed = [];
-    shown.slice().sort((p, q) => Math.abs(p.b - p.a) - Math.abs(q.b - q.a) || p.a - q.a).forEach(p => {
-      const lo = Math.min(p.a, p.b);
-      const hi = Math.max(p.a, p.b);
-      const x1 = center(groups[lo]);
-      const x2 = center(groups[hi]);
-      let y = d3.min(groups.slice(lo, hi + 1), g => yScale(topOf(g))) - 10;
-      placed.forEach(o => {
-        if (o.x1 <= x2 + 2 && o.x2 >= x1 - 2) y = Math.min(y, o.y - 18);
-      });
-      placed.push({
-        ...p,
-        x1,
-        x2,
-        y
-      });
-    });
-    return placed;
-  };
-  let brackets = layoutBrackets();
-  for (let i = 0; i < 3 && brackets.length; i++) {
-    const needed = -(d3.min(brackets, b => b.y) - 16);
-    if (needed <= 0) break;
-    yScale.range([chartHeight, yScale.range()[1] + needed]);
-    brackets = layoutBrackets();
-  }
+  const brackets = placeBrackets({
+    pairs: shownPairs(sig, sigShowNs),
+    centerOf: i => center(groups[i]),
+    topOf,
+    yScale,
+    chartHeight
+  });
   svg.append('g').attr('id', 'y axis').call(d3.axisLeft(yScale)).append('text').styles(styles.axisLabel).attr('x', 0).attr('y', -6).attr('text-anchor', 'start').text(mapping['value'].value);
   svg.append('g').attr('id', 'x axis').attr('transform', 'translate(0,' + chartHeight + ')').call(d3.axisBottom(xScale)).call(g => {
     if (!mapping['group'].value) return;
@@ -12718,13 +13111,9 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   if (!bars) {
     marks.append('circle').attr('class', 'ig-mean').attr('cx', center).attr('cy', g => yScale(g.mean)).attr('r', dotsDiameter / 2).attr('fill', g => colorScale(g.color)).attr('stroke', background);
   }
-  const pText = p => p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`;
-  const sigLayer = svg.append('g').attr('class', 'ig-significance');
-  brackets.forEach(b => {
-    const g = sigLayer.append('g').attr('class', 'ig-bracket');
-    g.append('path').attr('d', `M${b.x1},${b.y + 6}V${b.y}H${b.x2}V${b.y + 6}`).attr('fill', 'none').attr('stroke', '#1b1f27').attr('stroke-width', 1);
-    const mark = sigLabel === 'p' ? pText(b.p) : stars(b.p);
-    g.append('text').styles(styles.labelSecondary).attr('x', (b.x1 + b.x2) / 2).attr('y', b.y - 3).attr('text-anchor', 'middle').style('font-size', sigLabel === 'p' || mark === 'ns' ? '10px' : '16px').text(mark);
+  drawBrackets(svg, brackets, {
+    sigLabel,
+    styles
   });
 
   // what the error bars are and how many values each mean has: journals ask for it
@@ -12888,47 +13277,7 @@ const visualOptions$7 = {
     }
   },
   // BioChartist: significance marks over the groups compared
-  sigTest: {
-    type: 'text',
-    label: 'Significance',
-    default: 'none',
-    options: [{
-      label: 'None',
-      value: 'none'
-    }, {
-      label: 'All pairs (Welch t / ANOVA + Tukey)',
-      value: 'auto'
-    }, {
-      label: 'Against the first group (Dunnett)',
-      value: 'control'
-    }],
-    group: 'chart'
-  },
-  sigLabel: {
-    type: 'text',
-    label: 'Mark with',
-    default: 'stars',
-    options: [{
-      label: 'Stars (*, **, ***)',
-      value: 'stars'
-    }, {
-      label: 'p value',
-      value: 'p'
-    }],
-    group: 'chart',
-    disabled: {
-      sigTest: 'none'
-    }
-  },
-  sigShowNs: {
-    type: 'boolean',
-    label: 'Show non-significant pairs (ns)',
-    default: false,
-    group: 'chart',
-    disabled: {
-      sigTest: 'none'
-    }
-  },
+  ...sigOptions,
   showNote: {
     type: 'boolean',
     label: 'Show what the error bars are',

@@ -1,3 +1,5 @@
+import { sigOptions } from '../significance/marks'
+
 // BioChartist: options of the mean ± error chart
 export const visualOptions = {
   marginTop: {
@@ -141,41 +143,7 @@ export const visualOptions = {
   },
 
   // BioChartist: significance marks over the groups compared
-  sigTest: {
-    type: 'text',
-    label: 'Significance',
-    default: 'none',
-    options: [
-      { label: 'None', value: 'none' },
-      { label: 'All pairs (Welch t / ANOVA + Tukey)', value: 'auto' },
-      { label: 'Against the first group (Dunnett)', value: 'control' },
-    ],
-    group: 'chart',
-  },
-
-  sigLabel: {
-    type: 'text',
-    label: 'Mark with',
-    default: 'stars',
-    options: [
-      { label: 'Stars (*, **, ***)', value: 'stars' },
-      { label: 'p value', value: 'p' },
-    ],
-    group: 'chart',
-    disabled: {
-      sigTest: 'none',
-    },
-  },
-
-  sigShowNs: {
-    type: 'boolean',
-    label: 'Show non-significant pairs (ns)',
-    default: false,
-    group: 'chart',
-    disabled: {
-      sigTest: 'none',
-    },
-  },
+  ...sigOptions,
 
   showNote: {
     type: 'boolean',

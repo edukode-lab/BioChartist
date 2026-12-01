@@ -8,6 +8,12 @@ import { significance, stars, summarize } from '@rawgraphs/rawgraphs-charts'
 import { useT } from '../../biochartist/i18n'
 
 const fmt = (v, digits = 2) => (Number.isFinite(v) ? v.toFixed(digits) : '–')
+const medianOf = (values) => {
+  const v = values.filter((x) => typeof x === 'number' && Number.isFinite(x)).sort((a, b) => a - b)
+  const m = v.length >> 1
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2
+}
+const isRank = (result) => !!result && (result.test === 'mannwhitney' || result.test === 'dunn')
 export const formatP = (p) => (!Number.isFinite(p) ? '–' : p < 0.0001 ? '< 0.0001' : p.toFixed(4))
 // "p = 0.0123" or "p < 0.0001"
 export const pClause = (p) => (Number.isFinite(p) && p < 0.0001 ? 'p < 0.0001' : `p = ${formatP(p)}`)
@@ -24,10 +30,10 @@ export function groupsOf(rows) {
 
 /** Tab-separated text of the summary and the comparisons. */
 export function statsText(groups, result, t) {
-  const lines = [[t('stats.group'), 'n', t('stats.mean'), t('stats.sd'), t('stats.se')].join('\t')]
+  const lines = [[t('stats.group'), 'n', t('stats.mean'), t('stats.sd'), t('stats.se'), t('stats.median')].join('\t')]
   groups.forEach((g) => {
     const s = summarize(g.values)
-    lines.push([g.name, s.n, fmt(s.mean, 4), fmt(s.sd, 4), fmt(s.se, 4)].join('\t'))
+    lines.push([g.name, s.n, fmt(s.mean, 4), fmt(s.sd, 4), fmt(s.se, 4), fmt(medianOf(g.values), 4)].join('\t'))
   })
   if (result && result.test !== 'none') {
     lines.push('')
@@ -36,7 +42,11 @@ export function statsText(groups, result, t) {
       const a = result.anova
       lines.push(`ANOVA: F(${a.df1}, ${a.df2}) = ${fmt(a.F, 3)}, ${pClause(a.p)}`)
     }
-    lines.push([t('stats.comparison'), t('stats.diff'), 'p', ''].join('\t'))
+    if (result.kruskal) {
+      const k = result.kruskal
+      lines.push(`Kruskal–Wallis: H(${k.df}) = ${fmt(k.H, 3)}, ${pClause(k.p)}`)
+    }
+    lines.push([t('stats.comparison'), t(isRank(result) ? 'stats.diffMedian' : 'stats.diff'), 'p', ''].join('\t'))
     result.pairs.forEach((p) => {
       lines.push([`${groups[p.a].name} – ${groups[p.b].name}`, fmt(p.diff, 4), formatP(p.p), stars(p.p)].join('\t'))
     })
@@ -49,7 +59,7 @@ export default function StatsSection({ rows, test }) {
   const [copied, setCopied] = useState(false)
   const groups = useMemo(() => groupsOf(rows), [rows])
   const result = useMemo(
-    () => (test === 'auto' || test === 'control' ? significance(groups, test) : null),
+    () => (test === 'auto' || test === 'control' || test === 'rank' ? significance(groups, test) : null),
     [groups, test]
   )
   if (!groups.length) return null
@@ -66,7 +76,7 @@ export default function StatsSection({ rows, test }) {
 
   return (
     <Section title={t('stats.title')}>
-      <table className={S.statsTable}>
+      <table className={`${S.statsTable} ${S.statsSummary}`}>
         <thead>
           <tr>
             <th>{t('stats.group')}</th>
@@ -74,6 +84,7 @@ export default function StatsSection({ rows, test }) {
             <th>{t('stats.mean')}</th>
             <th>{t('stats.sd')}</th>
             <th>{t('stats.se')}</th>
+            <th>{t('stats.median')}</th>
           </tr>
         </thead>
         <tbody>
@@ -86,6 +97,7 @@ export default function StatsSection({ rows, test }) {
                 <td>{fmt(s.mean)}</td>
                 <td>{fmt(s.sd)}</td>
                 <td>{fmt(s.se)}</td>
+                <td>{fmt(medianOf(g.values))}</td>
               </tr>
             )
           })}
@@ -100,6 +112,11 @@ export default function StatsSection({ rows, test }) {
             {result.anova && (
               <span>
                 ANOVA: F({result.anova.df1}, {result.anova.df2}) = {fmt(result.anova.F, 2)}, {pClause(result.anova.p)}
+              </span>
+            )}
+            {result.kruskal && (
+              <span>
+                Kruskal–Wallis: H({result.kruskal.df}) = {fmt(result.kruskal.H, 2)}, {pClause(result.kruskal.p)}
               </span>
             )}
           </p>
@@ -123,7 +140,7 @@ export default function StatsSection({ rows, test }) {
               ))}
             </tbody>
           </table>
-          <p className={S.note}>{t('stats.caution')}</p>
+          <p className={S.note}>{t(isRank(result) ? 'stats.cautionRank' : 'stats.caution')}</p>
         </>
       )}
       <button type="button" className={S.chip} onClick={copy}>

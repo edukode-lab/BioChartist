@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { errorOf, summarize, tCritical95 } from '../../../rawgraphs-charts/src/meanerror/stats'
+import { errorOf, summarize, tCritical95 } from '../../../rawgraphs-charts/src/significance/stats'
 
 describe('Student t critical values', () => {
   it('matches the tables', () => {

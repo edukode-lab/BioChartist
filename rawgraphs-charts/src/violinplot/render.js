@@ -2,6 +2,13 @@ import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import { createYAxis } from '../charts-utils'
+import {
+  drawBrackets,
+  placeBrackets,
+  runSignificance,
+  shownPairs,
+  sigNoteText,
+} from '../significance/marks'
 
 export function render(
   svgNode,
@@ -43,6 +50,11 @@ export function render(
     yManual,
     yMin,
     yMax,
+    // significance
+    sigTest,
+    sigLabel,
+    sigShowNs,
+    sigNote,
   } = visualOptions
 
   // Margin convention
@@ -56,7 +68,8 @@ export function render(
   // The axis titles sit outside the drawing (y above the axis, x below the names); the plot
   // gives them the room the margins do not have
   const extraTop = Math.max(0, (mapping['value'].value ? 18 : 0) - margin.top)
-  const extraBottom = Math.max(0, 15 + (mapping['group'].value ? 18 : 0) - margin.bottom)
+  const noteRoom = sigNote && sigTest !== 'none' ? 20 : 0
+  const extraBottom = Math.max(0, 15 + (mapping['group'].value ? 18 : 0) + noteRoom - margin.bottom)
   const chartWidth = width - margin.left - margin.right
   const chartHeight = height - margin.top - margin.bottom - extraTop - extraBottom
 
@@ -127,6 +140,19 @@ export function render(
     .range([0, chartWidth])
     .domain(groupsDomain)
     .padding(padding / (chartWidth / groupsDomain.length)) // convert padding from pixel to percentage @TODO: not working, check
+
+  // BioChartist: significance of the groups, with brackets above them and room made at the top
+  const sig = runSignificance(
+    nestedData.map((d) => ({ name: d[0], values: d[1].numbers })),
+    sigTest
+  )
+  const brackets = placeBrackets({
+    pairs: shownPairs(sig, sigShowNs),
+    centerOf: (i) => xScale(groupsDomain[i]) + xScale.bandwidth() / 2,
+    topOf: (i) => d3.max(nestedData[i][1].numbers),
+    yScale,
+    chartHeight,
+  })
 
   // get the max value in the bins
   const maxValue = d3.max(nestedData, (d) => d3.max(d[1].profile, (e) => e.w))
@@ -260,6 +286,21 @@ export function render(
         .attr('fill', '#ffffff')
         .attr('stroke', 'none')
     })
+  }
+
+  drawBrackets(svg, brackets, { sigLabel, styles })
+
+  // BioChartist: the test named under the figure, as journals ask for it
+  if (sigNote && sig.test !== 'none') {
+    svg
+      .append('text')
+      .attr('class', 'ig-sig-note')
+      .attr('data-test', sig.test)
+      .attr('data-stars', sigLabel === 'p' ? '0' : '1')
+      .styles(styles.labelSecondary)
+      .attr('x', 0)
+      .attr('y', chartHeight + margin.bottom + extraBottom - 8)
+      .text(sigNoteText(sig, sigLabel))
   }
 
   if (showLegend) {
