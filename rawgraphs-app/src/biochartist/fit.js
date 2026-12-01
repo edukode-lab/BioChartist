@@ -6,6 +6,7 @@ import {
   acceptsType,
   autoMapChart,
   comparableGroups,
+  dimensionsOf,
   isMeasure,
   isTimeLike,
 } from './autoMap'
@@ -51,7 +52,7 @@ export function diagnoseFit(chart, data, profiles) {
   const cols = Object.keys(profiles).filter((c) => profiles[c].fillRatio >= 0.2)
   const issues = []
 
-  ;(chart.dimensions || [])
+  ;dimensionsOf(chart, auto.mapping)
     .filter((d) => d.required)
     .forEach((dim) => {
       const need = dim.minValues || (dim.multiple && !acceptsType(dim, 'string') ? 2 : 1)

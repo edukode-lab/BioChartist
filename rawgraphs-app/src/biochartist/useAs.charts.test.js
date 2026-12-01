@@ -1,7 +1,7 @@
 // "Use as…" against the real definition of every chart shipped with the app
 import { describe, expect, it } from 'vitest'
 import baseCharts from '../charts'
-import { acceptsType } from './autoMap'
+import { acceptsType, dimensionsOf } from './autoMap'
 import { aggsOf, assign, columnsOf, isDone, missingDims, moveIn, relation, setAggregation, unassign, usesOf } from './useAs'
 
 const charts = baseCharts.filter((c) => c && c.metadata && !/test|empty/i.test(c.metadata.id || ''))
@@ -57,10 +57,12 @@ describe('use as… over every chart', () => {
     })
 
     it('a required variable is done only with enough valid columns', () => {
+      // a chart fed in more than one way asks for its first set while nothing is chosen
+      const asked = dimensionsOf(chart, {})
       const need = missingDims(chart, {})
-      expect(need.map((d) => d.id)).toEqual(dims.filter((d) => d.required).map((d) => d.id))
+      expect(need.map((d) => d.id)).toEqual(asked.filter((d) => d.required).map((d) => d.id))
       let m = {}
-      dims
+      asked
         .filter((d) => d.required)
         .forEach((dim) => {
           const fits = cols.filter((c) => acceptsType(dim, types[c]))

@@ -32,6 +32,9 @@ Object.assign(NAME_HINTS, {
   duration: /(time|tiempo|duraci|duration|surviv|superviv|follow|seguimiento|d[ií]as|days|semanas|weeks|meses|months|horas|hours)/i,
   event: /(event|evento|status|estado|dead|death|muert|censor|falla|fail)/i,
   dose: /(dose|dosis|conc|concentra)/i,
+  feature: /(gene|^gen$|prote|variable|feature|metabol|compound|compuesto|species|especie|taxon|^otu$|^asv$|marker|marcador)/i,
+  condition: /(group|grupo|condi|trat|treat|class|clase|estado|status)/i,
+  measurement: /(value|valor|intens|abundan|express|expres|conc|level|nivel|count|conteo|measure|medid)/i,
   time: /(time|hora|hour|fecha|date)/i,
   direction: /(direc|bearing|azim|rumbo|orient|[aá]ngulo|angle|heading|aspect)/i,
   magnitude: /(speed|velocidad|intensi|magnitud|fuerza|distan)/i,
@@ -120,6 +123,8 @@ function scoreColumn(dim, p, nRows, timeDims) {
   const hinted = !!(hint && hint.test(p.name.trim()))
   if (hinted) s += 5
   if (p.constant) s -= 6
+  // a condition compares two groups
+  if (dim.id === 'condition' && p.distinct === 2) s += 4
   if (p.fillRatio < 0.5) s -= 3
   if (timeDims.includes(dim.id)) s += isTimeLike(p) ? 8 : -3
 
@@ -214,13 +219,43 @@ export function assessMapping(chart, mapping, profiles) {
   return 'good'
 }
 
+const markRequired = (dims, set) => dims.map((d) => (set.includes(d.id) ? { ...d, required: true } : d))
+
+/**
+ * The variables of a chart, with the ones it needs now marked as required. A chart with
+ * metadata.requiredSets can be fed in more than one way (measurements, or results already
+ * computed): the set with more variables chosen is the one asked for, the first one on a tie.
+ */
+export function dimensionsOf(chart, mapping) {
+  const dims = (chart && chart.dimensions) || []
+  const sets = chart && chart.metadata && chart.metadata.requiredSets
+  if (!sets) return dims
+  const chosen = (set) => set.filter((id) => mapping && mapping[id] && (mapping[id].value || []).length).length
+  const active = sets.reduce((best, set) => (chosen(set) > chosen(best) ? set : best), sets[0])
+  return markRequired(dims, active)
+}
+
+// before anything is chosen, the column names tell which way the table feeds the chart
+function dimensionsFor(chart, profiles) {
+  const dims = chart.dimensions || []
+  const sets = chart.metadata.requiredSets
+  if (!sets) return dims
+  const named = (id) => {
+    const dim = dims.find((d) => d.id === id)
+    return Object.values(profiles).some((p) => acceptsType(dim, p.type) && NAME_HINTS[id].test(p.name.trim()))
+  }
+  const active = sets.find((set) => set.every(named)) || sets[0]
+  const others = sets.flat().filter((id) => !active.includes(id))
+  return markRequired(dims, active).filter((d) => !others.includes(d.id))
+}
+
 /**
  * @returns {{mapping: object, missing: object[], ready: boolean, quality: string}}
  */
 export function autoMapChart(chart, data, profiles = profileColumns(data.dataset, data.dataTypes)) {
   const { dataset, dataTypes } = data
   const nRows = dataset.length
-  const dims = chart.dimensions || []
+  const dims = dimensionsFor(chart, profiles)
   const rules = CHART_RULES[chart.metadata.id] || {}
   const timeDims = rules.time || []
   const used = new Set()
@@ -337,7 +372,7 @@ export function autoMapChart(chart, data, profiles = profileColumns(data.dataset
 
 /** Required variables still without a column. */
 export function missingDimensions(chart, mapping) {
-  return (chart.dimensions || []).filter((d) => {
+  return dimensionsOf(chart, mapping).filter((d) => {
     if (!d.required) return false
     const n = (mapping[d.id] && mapping[d.id].value && mapping[d.id].value.length) || 0
     return n < (d.minValues || 1)

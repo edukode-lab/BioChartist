@@ -1,6 +1,6 @@
 // "Use as…": the column-first view of the chart's variables (dimensions).
 // Pure functions over the mapping, so the columns pane stays thin and these are testable.
-import { acceptsType, buildDimensionMapping, typeOf } from './autoMap'
+import { acceptsType, buildDimensionMapping, dimensionsOf, typeOf } from './autoMap'
 
 export const columnsOf = (mapping, dim) => (mapping && mapping[dim.id] && mapping[dim.id].value) || []
 export const aggsOf = (mapping, dim) =>
@@ -10,7 +10,7 @@ export const isDone = (mapping, dim) => columnsOf(mapping, dim).length >= (dim.m
 
 /** required variables that still lack a column */
 export const missingDims = (chart, mapping) =>
-  ((chart && chart.dimensions) || []).filter((d) => d.required && !isDone(mapping, d))
+  dimensionsOf(chart, mapping).filter((d) => d.required && !isDone(mapping, d))
 
 /** the variables a column is used in, with its position inside each (variables with several columns) */
 export function usesOf(chart, mapping, col) {

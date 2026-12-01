@@ -137,16 +137,21 @@ function ordinationScores() {
   return rows
 }
 
-// expression changes of 120 invented genes: most do not move, a few go clearly up or down
-function expression() {
+// intensities of 40 invented proteins in six control and six treated samples; a few change
+function proteins() {
   const rand = rng(41)
-  return Array.from({ length: 120 }, (_, i) => {
-    const shift = i % 8 === 0 ? 1.9 : i % 11 === 0 ? -1.7 : 0
-    const change = shift + normal(rand, 0, 0.55)
-    const z = Math.abs(change / 0.5 + normal(rand, 0, 0.6))
-    const p = Math.min(1, Math.exp(-(z * z) / 2) / (1 + z))
-    return [`Gen ${String(i + 1).padStart(3, '0')}`, r2(change), Number(p.toPrecision(3))]
-  })
+  const rows = []
+  for (let i = 0; i < 40; i++) {
+    const shift = i % 8 === 0 ? 1.4 : i % 11 === 5 ? -1.3 : 0
+    const base = normal(rand, 10, 1.2)
+    ;['control', 'tratado'].forEach((group, g) => {
+      for (let s = 0; s < 6; s++) {
+        const value = Math.pow(2, base + g * shift + normal(rand, 0, 0.35))
+        rows.push([`Proteína ${String(i + 1).padStart(2, '0')}`, `${g ? 'T' : 'C'}${s + 1}`, group, r1(value)])
+      }
+    })
+  }
+  return rows
 }
 
 // the same 40 specimens measured with a caliper and on a photograph, which reads a little long
@@ -538,9 +543,9 @@ const TEMPLATES = {
     map: { x: [2], y: [3], group: [0], color: [0] },
   },
   'igraphs.volcano': {
-    cols: [['gen', 'gene'], ['log2_cambio', 'log2_fold_change'], ['valor_p', 'p_value']],
-    rows: expression(),
-    map: { label: [0], effect: [1], pvalue: [2] },
+    cols: [['proteina', 'protein'], ['muestra', 'sample'], ['grupo', 'group'], ['intensidad', 'intensity']],
+    rows: proteins(),
+    map: { feature: [0], condition: [2], measurement: [3] },
   },
   'igraphs.blandaltman': {
     cols: [['especimen', 'specimen'], ['calibrador_mm', 'caliper_mm'], ['imagen_mm', 'image_mm']],

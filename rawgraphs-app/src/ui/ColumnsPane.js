@@ -5,7 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import S from './ui.module.scss'
 import { useLang, useT } from '../biochartist/i18n'
-import { typeOf } from '../biochartist/autoMap'
+import { dimensionsOf, typeOf } from '../biochartist/autoMap'
 import { acceptedTypes, dimensionHelp, dimensionName } from '../biochartist/dimensionHelp'
 import { assign, aggsOf, columnsOf, isDone, missingDims, moveIn, relation, setAggregation, unassign, usesOf } from '../biochartist/useAs'
 import { ROLE_ICON, columnRole, roleDescription } from './columnRoles'
@@ -180,7 +180,7 @@ export default function ColumnsPane({
   const lang = useLang()
   const nRows = data.dataset.length
   const names = Object.keys(data.dataTypes)
-  const dims = chart ? chart.dimensions || [] : []
+  const dims = chart ? dimensionsOf(chart, mapping) : []
   const ordered = [...dims.filter((d) => d.required), ...dims.filter((d) => !d.required)]
   const [menuCol, setMenuCol] = useState(null)
   const [armed, setArmed] = useState(null) // a part of the chart chosen on the strip: its columns are marked

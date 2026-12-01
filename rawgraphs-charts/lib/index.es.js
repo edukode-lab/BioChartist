@@ -18933,24 +18933,43 @@ var img$y = "data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width=
 const metadata$h = {
   name: 'Volcano plot',
   id: 'igraphs.volcano',
+  requiredSets: [['feature', 'condition', 'measurement'], ['effect', 'pvalue']],
   thumbnail: img$y,
   icon: img$z,
   categories: ['correlations'],
-  description: 'One point per feature (a gene, a species, a metabolite): the effect size (usually a log2 fold change) against -log10 of its p-value, colored by direction when it passes both thresholds, with the strongest ones labelled. For p-values you have already computed (corrected for multiple tests if needed).',
+  description: 'One point per feature (a gene, a species, a metabolite): the effect size (usually a log2 fold change) against -log10 of its p-value, colored by direction when it passes both thresholds, with the strongest ones labelled. Computes both from the measurements of two groups (Welch or Mann-Whitney, corrected for multiple tests), or takes results already computed.',
   code: 'https://github.com/rawgraphs/rawgraphs-charts',
   tutorial: ''
 };
 
-const dimensions$g = [{
-  id: 'effect',
-  name: 'Effect (log2 fold change)',
+const dimensions$g = [
+// either the measurements (feature, condition, measurement) or the results already computed
+// (effect, pvalue): metadata.requiredSets tells the app which ones to ask for
+{
+  id: 'feature',
+  name: 'Variable (gene, protein…)',
+  validTypes: ['number', 'date', 'string'],
+  required: false
+}, {
+  id: 'condition',
+  name: 'Condition (two groups)',
+  validTypes: ['number', 'date', 'string'],
+  required: false
+}, {
+  id: 'measurement',
+  name: 'Measurement',
   validTypes: ['number'],
-  required: true
+  required: false
+}, {
+  id: 'effect',
+  name: 'Effect already computed (log2)',
+  validTypes: ['number'],
+  required: false
 }, {
   id: 'pvalue',
-  name: 'P-value',
+  name: 'P-value already computed',
   validTypes: ['number'],
-  required: true
+  required: false
 }, {
   id: 'label',
   name: 'Point labels',
@@ -18958,19 +18977,229 @@ const dimensions$g = [{
   required: false
 }];
 
-// one point per row: the classes depend on the thresholds, so the render assigns them
+// one row per measurement, or per feature when its results are already computed: the
+// comparisons and the classes depend on the options, so the render makes them
 const mapData$g = function (data, mapping) {
-  'label' in mapping ? null : mapping.label = {
-    value: undefined
-  };
+  ['feature', 'condition', 'measurement', 'effect', 'pvalue', 'label'].forEach(id => {
+    id in mapping ? null : mapping[id] = {
+      value: undefined
+    };
+  });
+  const read = (d, id) => mapping[id].value ? d[mapping[id].value] : undefined;
   return data.map(d => ({
-    effect: d[mapping.effect.value],
-    p: d[mapping.pvalue.value],
-    label: mapping.label.value ? d[mapping.label.value] : undefined
+    feature: read(d, 'feature'),
+    condition: read(d, 'condition'),
+    measurement: read(d, 'measurement'),
+    effect: read(d, 'effect'),
+    p: read(d, 'pvalue'),
+    label: read(d, 'label')
   }));
 };
 
+// BioChartist: pairwise correlations of numeric variables
+
+/** Ranks starting at 1; tied values share the mean of their ranks. */
+function ranks(values) {
+  const order = values.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
+  const out = new Array(values.length);
+  for (let i = 0; i < order.length;) {
+    let j = i;
+    while (j + 1 < order.length && order[j + 1][0] === order[i][0]) j++;
+    for (let k = i; k <= j; k++) out[order[k][1]] = (i + j) / 2 + 1;
+    i = j + 1;
+  }
+  return out;
+}
+function pearson(x, y) {
+  const n = x.length;
+  let mx = 0;
+  let my = 0;
+  for (let i = 0; i < n; i++) {
+    mx += x[i] / n;
+    my += y[i] / n;
+  }
+  let sxy = 0;
+  let sxx = 0;
+  let syy = 0;
+  for (let i = 0; i < n; i++) {
+    sxy += (x[i] - mx) * (y[i] - my);
+    sxx += (x[i] - mx) * (x[i] - mx);
+    syy += (y[i] - my) * (y[i] - my);
+  }
+  if (!(sxx > 0) || !(syy > 0)) return NaN;
+  return Math.max(-1, Math.min(1, sxy / Math.sqrt(sxx * syy)));
+}
+
+/**
+ * The correlation of two columns over the rows where both have a number.
+ * @returns {{r: number, n: number, p: number}} p is two-sided, from t with n - 2 degrees of freedom
+ */
+function correlate(a, b, method = 'pearson') {
+  let x = [];
+  let y = [];
+  for (let i = 0; i < a.length; i++) {
+    if (Number.isFinite(a[i]) && Number.isFinite(b[i])) {
+      x.push(a[i]);
+      y.push(b[i]);
+    }
+  }
+  const n = x.length;
+  if (n < 3) return {
+    r: NaN,
+    n,
+    p: NaN
+  };
+  if (method === 'spearman') {
+    x = ranks(x);
+    y = ranks(y);
+  }
+  const r = pearson(x, y);
+  if (!Number.isFinite(r)) return {
+    r,
+    n,
+    p: NaN
+  };
+  const left = 1 - r * r;
+  const p = left <= 1e-15 ? 0 : tTwoSided(r * Math.sqrt((n - 2) / left), n - 2);
+  return {
+    r,
+    n,
+    p
+  };
+}
+
+/** Benjamini-Hochberg adjusted p-values (false discovery rate). */
+function benjaminiHochberg(ps) {
+  const order = ps.map((p, i) => [p, i]).filter(([p]) => Number.isFinite(p)).sort((x, y) => y[0] - x[0]);
+  const m = order.length;
+  const out = ps.map(() => NaN);
+  let running = 1;
+  order.forEach(([p, i], r) => {
+    running = Math.min(running, p * m / (m - r));
+    out[i] = running;
+  });
+  return out;
+}
+
+/**
+ * Every pair of columns. The p-values are adjusted over the distinct pairs.
+ * @returns {{r, n, p, adjusted}[][]} the diagonal has r = 1
+ */
+function correlationMatrix(columns, {
+  method = 'pearson',
+  adjust = 'none'
+} = {}) {
+  const k = columns.length;
+  const m = Array.from({
+    length: k
+  }, () => new Array(k));
+  const pairs = [];
+  for (let i = 0; i < k; i++) {
+    m[i][i] = {
+      r: 1,
+      n: columns[i].filter(Number.isFinite).length,
+      p: NaN,
+      adjusted: NaN
+    };
+    for (let j = i + 1; j < k; j++) pairs.push([i, j, correlate(columns[i], columns[j], method)]);
+  }
+  const ps = pairs.map(q => q[2].p);
+  const adjusted = adjust === 'holm' ? holm(ps) : adjust === 'bh' ? benjaminiHochberg(ps) : ps;
+  pairs.forEach(([i, j, c], q) => {
+    m[i][j] = m[j][i] = {
+      ...c,
+      adjusted: adjusted[q]
+    };
+  });
+  return m;
+}
+
+/** Order that puts the variables that vary together side by side (average linkage on 1 - r). */
+function similarOrder(matrix) {
+  const dist = matrix.map(row => row.map(c => Number.isFinite(c.r) ? 1 - c.r : 1));
+  return matrix.length < 3 ? matrix.map((_, i) => i) : leafOrder(linkage(dist, 'average'));
+}
+
 // BioChartist: the points of a volcano plot and their class.
+const REFERENCE = /^(control|ctrl|ctl|contr[oó]l|referen|ref$|basal|base|wt$|wild|mock|veh|untreated|sin[ _-]|no[ _-]?trat)/i;
+const empty = v => v === undefined || v === null || v === '';
+
+/**
+ * The two conditions compared, the reference first: the one written by the user, else
+ * the one named like a control, else the first to appear.
+ */
+function conditionOrder(names, reference = '') {
+  const wanted = String(reference).trim().toLowerCase();
+  const first = names.find(n => wanted && String(n).trim().toLowerCase() === wanted) ?? names.find(n => REFERENCE.test(String(n).trim())) ?? names[0];
+  return [first, ...names.filter(n => n !== first)];
+}
+
+/**
+ * Each feature compared between two conditions. Linear measurements are turned into log2
+ * (after adding `pseudocount`), so the effect is the log2 ratio of the geometric means,
+ * second condition over the reference, and the test is made on the log2 values.
+ * @param rows [{feature, condition, measurement}] one per sample and feature
+ * @returns {{groups: any[], points: {label, effect, p, adjusted, n: number[]}[], left: number,
+ *   unusable: number}} points is empty unless there are exactly two groups; left counts the
+ *   features without 2 usable values in each group (or without variation), unusable the
+ *   values that have no logarithm
+ */
+function compareConditions(rows, {
+  reference = '',
+  logged = false,
+  pseudocount = 0,
+  test = 'welch',
+  adjust = 'bh'
+} = {}) {
+  const usable = rows.filter(d => !empty(d.feature) && !empty(d.condition));
+  const names = Array.from(new Set(usable.map(d => d.condition)));
+  const groups = conditionOrder(names, reference);
+  if (groups.length !== 2) return {
+    groups,
+    points: [],
+    left: 0,
+    unusable: 0
+  };
+  const add = Number.isFinite(pseudocount) ? pseudocount : 0;
+  const features = new Map();
+  let unusable = 0;
+  usable.forEach(d => {
+    if (!features.has(d.feature)) features.set(d.feature, [[], []]);
+    const raw = toNumber(d.measurement);
+    if (!Number.isFinite(raw)) return;
+    const value = logged ? raw : raw + add > 0 ? Math.log2(raw + add) : NaN;
+    if (!Number.isFinite(value)) {
+      unusable++;
+      return;
+    }
+    features.get(d.feature)[d.condition === groups[0] ? 0 : 1].push(value);
+  });
+  const mean = v => v.reduce((a, x) => a + x, 0) / v.length;
+  const points = [];
+  let left = 0;
+  features.forEach(([a, b], label) => {
+    const p = a.length > 1 && b.length > 1 ? test === 'mannwhitney' ? mannWhitney(b, a).p : welch(b, a).p : NaN;
+    if (!Number.isFinite(p)) {
+      left++;
+      return;
+    }
+    points.push({
+      label,
+      effect: mean(b) - mean(a),
+      p,
+      n: [a.length, b.length]
+    });
+  });
+  const ps = points.map(d => d.p);
+  const adjusted = adjust === 'holm' ? holm(ps) : adjust === 'bh' ? benjaminiHochberg(ps) : ps;
+  points.forEach((d, i) => d.adjusted = adjusted[i]);
+  return {
+    groups,
+    points,
+    left,
+    unusable
+  };
+}
 
 /**
  * @param rows            [{effect, p, label}]
@@ -19008,6 +19237,20 @@ function volcanoPoints(rows, {
 /** The significant points that deserve a name: smallest p first, then largest effect. */
 const topPoints = (points, n) => points.filter(d => d.kind !== 'ns' && d.label !== undefined && d.label !== null && d.label !== '').sort((a, b) => b.y - a.y || Math.abs(b.effect) - Math.abs(a.effect)).slice(0, Math.max(0, Math.round(n) || 0));
 
+const TESTS = {
+  welch: 'Welch t test',
+  mannwhitney: 'Mann-Whitney test'
+};
+const CORRECTIONS = {
+  bh: 'Benjamini-Hochberg (FDR)',
+  holm: 'Holm correction',
+  none: 'no correction'
+};
+const span = values => {
+  const [a, b] = d3.extent(values);
+  return a === b ? String(a) : `${a}–${b}`;
+};
+
 // BioChartist: volcano plot
 
 function render$h(svgNode, data, visualOptions, mapping, originalData, styles) {
@@ -19024,20 +19267,59 @@ function render$h(svgNode, data, visualOptions, mapping, originalData, styles) {
     downColor,
     otherColor,
     xTitle,
-    yTitle
+    yTitle,
+    reference,
+    measurementsLogged,
+    pseudocount,
+    test,
+    adjust,
+    showNote
   } = visualOptions;
+  const mapped = id => !!(mapping[id] && mapping[id].value);
+  const fromData = mapped('feature') && mapped('condition') && mapped('measurement');
+  const results = fromData ? compareConditions(data, {
+    reference,
+    logged: measurementsLogged,
+    pseudocount,
+    test,
+    adjust
+  }) : null;
   const size = Math.abs(sized(effectThreshold, 1));
   const alpha = pThreshold > 0 && pThreshold <= 1 ? pThreshold : 0.05;
-  const points = volcanoPoints(data, {
+  // computed here, the threshold and the height of each point use the adjusted p-value
+  const rows = fromData ? results.points.map(d => ({
+    effect: d.effect,
+    p: d.adjusted,
+    label: d.label
+  })) : data;
+  const points = volcanoPoints(rows, {
     effectThreshold: size,
     pThreshold: alpha,
-    logged: pIsLogged
+    logged: !fromData && pIsLogged
   });
+  const note = fromData && showNote && results.points.length > 0;
   const {
     svg,
     chartWidth,
     chartHeight
-  } = frame(svgNode, visualOptions);
+  } = frame(svgNode, {
+    ...visualOptions,
+    marginBottom: note ? Math.max(visualOptions.marginBottom, 68) : visualOptions.marginBottom
+  });
+  const problem = !fromData && !(mapped('effect') && mapped('pvalue')) ? {
+    kind: 'variables',
+    text: 'Choose the variable, condition and measurement (or an effect and a p-value)'
+  } : fromData && results.groups.length !== 2 ? {
+    kind: 'groups',
+    text: `The condition needs exactly two groups: it has ${results.groups.length}`
+  } : fromData && !results.points.length ? {
+    kind: 'values',
+    text: 'No variable has 2 or more usable values in each group'
+  } : null;
+  if (problem) {
+    svg.append('text').attr('class', 'ig-volcano-message').attr('data-kind', problem.kind).attr('data-n', fromData ? results.groups.length : 0).styles(styles.labelPrimary).attr('x', chartWidth / 2).attr('y', chartHeight / 2).attr('text-anchor', 'middle').text(problem.text);
+    return;
+  }
 
   // symmetric around zero, so increases and decreases compare at a glance
   const reach = Math.max(d3.max(points, d => Math.abs(d.effect)) || 1, size) * 1.08;
@@ -19045,13 +19327,26 @@ function render$h(svgNode, data, visualOptions, mapping, originalData, styles) {
   const xScale = d3.scaleLinear().domain([-reach, reach]).range([0, chartWidth]);
   const yScale = d3.scaleLinear().domain([0, Math.max(d3.max(points, d => d.y) || 1, cut) * 1.08]).range([chartHeight, 0]);
   const pName = String(mapping.pvalue.value);
-  axes(svg, {
+  const corrected = adjust !== 'none';
+  const titles = axes(svg, {
     xScale,
     yScale,
     styles,
-    xTitle: xTitle || String(mapping.effect.value),
-    yTitle: yTitle || (pIsLogged ? pName : `−log10(${pName})`)
+    xTitle: xTitle || (fromData ? `log2 (${results.groups[1]} / ${results.groups[0]})` : String(mapping.effect.value)),
+    yTitle: yTitle || (fromData ? `−log10(${corrected ? 'adjusted p' : 'p'})` : pIsLogged ? pName : `−log10(${pName})`)
   });
+  if (fromData && !yTitle && corrected) titles.y.attr('class', 'ig-volcano-ylabel');
+  if (note) {
+    const [from, to] = results.groups;
+    const n = [1, 0].map(i => span(results.points.map(d => d.n[i])));
+    const parts = [TESTS[test] || TESTS.welch, CORRECTIONS[adjust] || CORRECTIONS.none, `${to} (n = ${n[0]}) vs ${from} (n = ${n[1]})`, `${results.points.length} variables` + (results.left ? `, ${results.left} left out` : '')];
+    if (results.unusable) parts.push(`${results.unusable} values of 0 or less not used`)
+    // two lines, so it fits under narrow figures
+;
+    [parts.slice(0, 2), parts.slice(2)].forEach((line, i) => {
+      svg.append('text').attr('class', `ig-volcano-note ig-volcano-note-${i + 1}`).attr('data-test', test).attr('data-adjust', adjust).attr('data-from', from).attr('data-to', to).attr('data-nto', n[0]).attr('data-nfrom', n[1]).attr('data-count', results.points.length).attr('data-left', results.left).attr('data-unusable', results.unusable).styles(styles.labelSecondary).attr('x', 0).attr('y', chartHeight + 48 + i * 13).text(line.join(' · '));
+    });
+  }
   if (showThresholds) {
     const lines = svg.append('g').attr('class', 'ig-volcano-thresholds').attr('stroke', '#777').attr('stroke-dasharray', '4 3');
     lines.append('line').attr('x1', 0).attr('x2', chartWidth).attr('y1', yScale(cut)).attr('y2', yScale(cut));
@@ -19067,13 +19362,20 @@ function render$h(svgNode, data, visualOptions, mapping, originalData, styles) {
   ['ns', 'down', 'up'].forEach(kind => {
     layer.append('g').selectAll('circle').data(points.filter(d => d.kind === kind)).join('circle').attr('class', `ig-volcano-point ig-volcano-${kind}`).attr('cx', d => xScale(d.effect)).attr('cy', d => yScale(d.y)).attr('r', Math.max(1, dotsDiameter / 2)).attr('fill', colors[kind]).attr('fill-opacity', pointsOpacity);
   });
+  if (fromData) {
+    const computed = new Map(results.points.map(d => [d.label, d]));
+    layer.selectAll('circle').append('title').text(d => {
+      const r = computed.get(d.label);
+      return `${d.label}: log2 = ${r.effect.toFixed(2)}, p = ${r.p.toPrecision(3)}, adjusted p = ${r.adjusted.toPrecision(3)}`;
+    });
+  }
   const count = kind => points.filter(d => d.kind === kind).length;
   if (showCounts) {
     [['down', '↓', 4, 'start', downColor], ['up', '↑', chartWidth - 2, 'end', upColor]].forEach(([kind, arrow, x, anchor, color]) => {
       svg.append('text').attr('class', `ig-volcano-count ig-volcano-count-${kind}`).styles(styles.labelPrimary).style('font-weight', 'bold').style('fill', color).attr('x', x).attr('y', 12).attr('text-anchor', anchor).text(`${arrow} ${count(kind)}`);
     });
   }
-  if (mapping.label.value) {
+  if (fromData || mapped('label')) {
     // boxes already taken: the two counters and each name written so far
     const placed = showCounts ? [{
       x0: 0,
@@ -19112,6 +19414,61 @@ function render$h(svgNode, data, visualOptions, mapping, originalData, styles) {
 // BioChartist: options of the volcano plot
 const visualOptions$h = {
   ...frameOptions(),
+  reference: {
+    type: 'text',
+    label: 'Reference group (empty: the control or the first one)',
+    default: '',
+    group: 'chart',
+    requiredDimensions: ['measurement']
+  },
+  test: {
+    type: 'text',
+    label: 'Test',
+    group: 'chart',
+    options: [{
+      label: 'Welch t test',
+      value: 'welch'
+    }, {
+      label: 'Mann-Whitney',
+      value: 'mannwhitney'
+    }],
+    default: 'welch',
+    requiredDimensions: ['measurement']
+  },
+  adjust: {
+    type: 'text',
+    label: 'Correction for multiple tests',
+    group: 'chart',
+    options: [{
+      label: 'None',
+      value: 'none'
+    }, {
+      label: 'Holm',
+      value: 'holm'
+    }, {
+      label: 'Benjamini-Hochberg (FDR)',
+      value: 'bh'
+    }],
+    default: 'bh',
+    requiredDimensions: ['measurement']
+  },
+  measurementsLogged: {
+    type: 'boolean',
+    label: 'The measurements are already log2',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['measurement']
+  },
+  pseudocount: {
+    type: 'number',
+    label: 'Added to every measurement before log2',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      measurementsLogged: true
+    },
+    requiredDimensions: ['measurement']
+  },
   effectThreshold: {
     type: 'number',
     label: 'Effect threshold (absolute value)',
@@ -19128,7 +19485,8 @@ const visualOptions$h = {
     type: 'boolean',
     label: 'The p column is already -log10(p)',
     default: false,
-    group: 'chart'
+    group: 'chart',
+    requiredDimensions: ['pvalue']
   },
   showThresholds: {
     type: 'boolean',
@@ -19152,8 +19510,14 @@ const visualOptions$h = {
     type: 'number',
     label: 'Names of the strongest points (how many)',
     default: 10,
+    group: 'labels'
+  },
+  showNote: {
+    type: 'boolean',
+    label: 'Show the note under the figure',
+    default: true,
     group: 'labels',
-    requiredDimensions: ['label']
+    requiredDimensions: ['measurement']
   },
   showCounts: {
     type: 'boolean',
@@ -21875,130 +22239,6 @@ const mapData$8 = function (data, mapping) {
     values: columns.map(c => d[c])
   }));
 };
-
-// BioChartist: pairwise correlations of numeric variables
-
-/** Ranks starting at 1; tied values share the mean of their ranks. */
-function ranks(values) {
-  const order = values.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
-  const out = new Array(values.length);
-  for (let i = 0; i < order.length;) {
-    let j = i;
-    while (j + 1 < order.length && order[j + 1][0] === order[i][0]) j++;
-    for (let k = i; k <= j; k++) out[order[k][1]] = (i + j) / 2 + 1;
-    i = j + 1;
-  }
-  return out;
-}
-function pearson(x, y) {
-  const n = x.length;
-  let mx = 0;
-  let my = 0;
-  for (let i = 0; i < n; i++) {
-    mx += x[i] / n;
-    my += y[i] / n;
-  }
-  let sxy = 0;
-  let sxx = 0;
-  let syy = 0;
-  for (let i = 0; i < n; i++) {
-    sxy += (x[i] - mx) * (y[i] - my);
-    sxx += (x[i] - mx) * (x[i] - mx);
-    syy += (y[i] - my) * (y[i] - my);
-  }
-  if (!(sxx > 0) || !(syy > 0)) return NaN;
-  return Math.max(-1, Math.min(1, sxy / Math.sqrt(sxx * syy)));
-}
-
-/**
- * The correlation of two columns over the rows where both have a number.
- * @returns {{r: number, n: number, p: number}} p is two-sided, from t with n - 2 degrees of freedom
- */
-function correlate(a, b, method = 'pearson') {
-  let x = [];
-  let y = [];
-  for (let i = 0; i < a.length; i++) {
-    if (Number.isFinite(a[i]) && Number.isFinite(b[i])) {
-      x.push(a[i]);
-      y.push(b[i]);
-    }
-  }
-  const n = x.length;
-  if (n < 3) return {
-    r: NaN,
-    n,
-    p: NaN
-  };
-  if (method === 'spearman') {
-    x = ranks(x);
-    y = ranks(y);
-  }
-  const r = pearson(x, y);
-  if (!Number.isFinite(r)) return {
-    r,
-    n,
-    p: NaN
-  };
-  const left = 1 - r * r;
-  const p = left <= 1e-15 ? 0 : tTwoSided(r * Math.sqrt((n - 2) / left), n - 2);
-  return {
-    r,
-    n,
-    p
-  };
-}
-
-/** Benjamini-Hochberg adjusted p-values (false discovery rate). */
-function benjaminiHochberg(ps) {
-  const order = ps.map((p, i) => [p, i]).filter(([p]) => Number.isFinite(p)).sort((x, y) => y[0] - x[0]);
-  const m = order.length;
-  const out = ps.map(() => NaN);
-  let running = 1;
-  order.forEach(([p, i], r) => {
-    running = Math.min(running, p * m / (m - r));
-    out[i] = running;
-  });
-  return out;
-}
-
-/**
- * Every pair of columns. The p-values are adjusted over the distinct pairs.
- * @returns {{r, n, p, adjusted}[][]} the diagonal has r = 1
- */
-function correlationMatrix(columns, {
-  method = 'pearson',
-  adjust = 'none'
-} = {}) {
-  const k = columns.length;
-  const m = Array.from({
-    length: k
-  }, () => new Array(k));
-  const pairs = [];
-  for (let i = 0; i < k; i++) {
-    m[i][i] = {
-      r: 1,
-      n: columns[i].filter(Number.isFinite).length,
-      p: NaN,
-      adjusted: NaN
-    };
-    for (let j = i + 1; j < k; j++) pairs.push([i, j, correlate(columns[i], columns[j], method)]);
-  }
-  const ps = pairs.map(q => q[2].p);
-  const adjusted = adjust === 'holm' ? holm(ps) : adjust === 'bh' ? benjaminiHochberg(ps) : ps;
-  pairs.forEach(([i, j, c], q) => {
-    m[i][j] = m[j][i] = {
-      ...c,
-      adjusted: adjusted[q]
-    };
-  });
-  return m;
-}
-
-/** Order that puts the variables that vary together side by side (average linkage on 1 - r). */
-function similarOrder(matrix) {
-  const dist = matrix.map(row => row.map(c => Number.isFinite(c.r) ? 1 - c.r : 1));
-  return matrix.length < 3 ? matrix.map((_, i) => i) : leafOrder(linkage(dist, 'average'));
-}
 
 // BioChartist: correlation matrix
 

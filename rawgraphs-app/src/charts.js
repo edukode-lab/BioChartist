@@ -130,4 +130,8 @@ if (!ganttChart.metadata.id) ganttChart.metadata.id = 'rawgraphs.ganttchart'
 // The calendar heatmap comes from its own package, with the RAWGraphs thumbnail
 calendarHeatmap.metadata.thumbnail = calendarThumb
 
-export default charts
+// Switched off for now: its p-values have to be computed in other software. The chart stays
+// in the library; take its id out of this list to offer it again.
+const disabled = new Set(['igraphs.manhattan'])
+
+export default charts.filter((c) => !disabled.has(c.metadata && c.metadata.id))

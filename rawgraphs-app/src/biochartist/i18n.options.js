@@ -376,6 +376,10 @@ export const OPTION_LABELS_ES = {
   'Write the annual temperature and precipitation': 'Escribir la temperatura y precipitación anuales',
   'Color of temperature': 'Color de la temperatura',
   'Color of precipitation': 'Color de la precipitación',
+  'Reference group (empty: the control or the first one)': 'Grupo de referencia (vacío: el control o el primero)',
+  'Test': 'Prueba',
+  'The measurements are already log2': 'Las mediciones ya están en log2',
+  'Added to every measurement before log2': 'Se suma a cada medición antes del log2',
 }
 
 export const OPTION_VALUES_ES = {
@@ -540,4 +544,6 @@ export const OPTION_VALUES_ES = {
   'Percentage': 'Porcentaje',
   'Walter-Lieth (wet and dry seasons)': 'Walter-Lieth (épocas húmedas y secas)',
   'Bars and line': 'Barras y línea',
+  'Welch t test': 'Prueba t de Welch',
+  'Mann-Whitney': 'Mann-Whitney',
 }

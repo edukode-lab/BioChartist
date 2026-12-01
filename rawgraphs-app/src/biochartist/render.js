@@ -252,6 +252,31 @@ export function translateNotes(node, lang) {
       p: Math.round(Number(t.getAttribute('data-p'))),
     })
   })
+  node.querySelectorAll('text.ig-volcano-ylabel').forEach((t) => {
+    t.textContent = translate(lang, 'volcano.ylabel')
+  })
+  node.querySelectorAll('text.ig-volcano-message').forEach((t) => {
+    t.textContent = translate(lang, 'volcano.message.' + t.getAttribute('data-kind'), { n: t.getAttribute('data-n') })
+  })
+  node.querySelectorAll('text.ig-volcano-note').forEach((t) => {
+    const get = (name) => t.getAttribute(`data-${name}`)
+    const say = (key) =>
+      translate(lang, `volcano.${key}`, {
+        to: get('to'),
+        from: get('from'),
+        nto: get('nto'),
+        nfrom: get('nfrom'),
+        count: get('count'),
+        left: get('left'),
+        unusable: get('unusable'),
+      })
+    let parts = [say(`test.${get('test')}`), say(`adjust.${get('adjust')}`)]
+    if (t.classList.contains('ig-volcano-note-2')) {
+      parts = [say('groups'), say('count') + (get('left') !== '0' ? `, ${say('left')}` : '')]
+      if (get('unusable') !== '0') parts.push(say('unusable'))
+    }
+    t.textContent = parts.join(' · ')
+  })
   node.querySelectorAll('text.ig-upset-message').forEach((t) => {
     t.textContent = translate(lang, 'note.upset', { found: t.getAttribute('data-found') })
   })

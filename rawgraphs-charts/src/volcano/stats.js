@@ -1,5 +1,69 @@
 // BioChartist: the points of a volcano plot and their class.
 import { toNumber } from '../statchart'
+import { welch, mannWhitney, holm } from '../significance/significance'
+import { benjaminiHochberg } from '../correlation/stats'
+
+const REFERENCE = /^(control|ctrl|ctl|contr[oó]l|referen|ref$|basal|base|wt$|wild|mock|veh|untreated|sin[ _-]|no[ _-]?trat)/i
+const empty = (v) => v === undefined || v === null || v === ''
+
+/**
+ * The two conditions compared, the reference first: the one written by the user, else
+ * the one named like a control, else the first to appear.
+ */
+export function conditionOrder(names, reference = '') {
+  const wanted = String(reference).trim().toLowerCase()
+  const first =
+    names.find((n) => wanted && String(n).trim().toLowerCase() === wanted) ??
+    names.find((n) => REFERENCE.test(String(n).trim())) ??
+    names[0]
+  return [first, ...names.filter((n) => n !== first)]
+}
+
+/**
+ * Each feature compared between two conditions. Linear measurements are turned into log2
+ * (after adding `pseudocount`), so the effect is the log2 ratio of the geometric means,
+ * second condition over the reference, and the test is made on the log2 values.
+ * @param rows [{feature, condition, measurement}] one per sample and feature
+ * @returns {{groups: any[], points: {label, effect, p, adjusted, n: number[]}[], left: number,
+ *   unusable: number}} points is empty unless there are exactly two groups; left counts the
+ *   features without 2 usable values in each group (or without variation), unusable the
+ *   values that have no logarithm
+ */
+export function compareConditions(rows, { reference = '', logged = false, pseudocount = 0, test = 'welch', adjust = 'bh' } = {}) {
+  const usable = rows.filter((d) => !empty(d.feature) && !empty(d.condition))
+  const names = Array.from(new Set(usable.map((d) => d.condition)))
+  const groups = conditionOrder(names, reference)
+  if (groups.length !== 2) return { groups, points: [], left: 0, unusable: 0 }
+  const add = Number.isFinite(pseudocount) ? pseudocount : 0
+  const features = new Map()
+  let unusable = 0
+  usable.forEach((d) => {
+    if (!features.has(d.feature)) features.set(d.feature, [[], []])
+    const raw = toNumber(d.measurement)
+    if (!Number.isFinite(raw)) return
+    const value = logged ? raw : raw + add > 0 ? Math.log2(raw + add) : NaN
+    if (!Number.isFinite(value)) {
+      unusable++
+      return
+    }
+    features.get(d.feature)[d.condition === groups[0] ? 0 : 1].push(value)
+  })
+  const mean = (v) => v.reduce((a, x) => a + x, 0) / v.length
+  const points = []
+  let left = 0
+  features.forEach(([a, b], label) => {
+    const p = a.length > 1 && b.length > 1 ? (test === 'mannwhitney' ? mannWhitney(b, a).p : welch(b, a).p) : NaN
+    if (!Number.isFinite(p)) {
+      left++
+      return
+    }
+    points.push({ label, effect: mean(b) - mean(a), p, n: [a.length, b.length] })
+  })
+  const ps = points.map((d) => d.p)
+  const adjusted = adjust === 'holm' ? holm(ps) : adjust === 'bh' ? benjaminiHochberg(ps) : ps
+  points.forEach((d, i) => (d.adjusted = adjusted[i]))
+  return { groups, points, left, unusable }
+}
 
 /**
  * @param rows            [{effect, p, label}]

@@ -19,14 +19,14 @@ Siguiente tanda, por utilidad frente a esfuerzo:
 
 | # | Gráfico | Para qué sirve | Prioridad |
 |---|---|---|---|
-| 8 | ~~Volcán~~ (hecho) | Efecto frente a −log₁₀ p con umbrales, conteo de los que suben y bajan y nombres de los más destacados; colores propios, que la paleta no cambia | — |
+| 8 | ~~Volcán~~ (hecho) | Calcula el cambio en log2 y el valor p (Welch o Mann–Whitney, con Holm o FDR) a partir de las mediciones de dos grupos, o recibe resultados ya calculados; umbrales, conteos y nombres; contrastado con SciPy y statsmodels | — |
 | 9 | ~~Bland–Altman~~ (hecho) | Sesgo y límites de acuerdo con IC 95 %, en unidades o en porcentaje, y tendencia opcional; contrastado con NumPy/SciPy | — |
 | 10 | ~~Q-Q plot~~ (hecho) | Cuantiles normales por grupo con línea, banda puntual al 95 % y Shapiro–Wilk; contrastado con SciPy | — |
 | 11 | ~~Curva ROC con AUC~~ (hecho) | Una curva por puntaje o grupo, AUC con IC de DeLong, mejor corte (Youden) y comparación de hasta 3 curvas con la prueba de DeLong (pareada o independiente); contrastada con NumPy/SciPy | — |
 | 12 | ~~Kaplan–Meier~~ (hecho) | IC al 95 %, censurados, mediana, número en riesgo y log-rank; contrastado con `lifelines` | — |
 | 13 | ~~Biplot y scree plot~~ (hecho) | PCA de las columnas numéricas, flechas de las variables, elipses y varianza por componente; contrastado con NumPy | — |
 | 14 | ~~Dosis-respuesta~~ (hecho) | Logística de 4 parámetros por grupo, EC50 con IC, extremos fijables y dosis 0; contrastada con SciPy | — |
-| 15 | ~~Manhattan~~ (hecho) | −log₁₀ p a lo largo de los cromosomas, umbrales del genoma y sugestivo, nombre de cada pico y aligerado de puntos superpuestos | — |
+| 15 | Manhattan (deshabilitado) | Construido, pero no se ofrece en la aplicación porque sus valores p se calculan en otro programa. Para reactivarlo, quitar su id de `disabled` en `rawgraphs-app/src/charts.js`; para calcularlos dentro harían falta genotipos, rasgo, posiciones y corrección por estructura | — |
 | 16 | Mapas (puntos de registros y coropletas) | Lo más pedido en biodiversidad; merece una etapa propia | Grande |
 
 La miniatura del gráfico 16 ya está dibujada en `rawgraphs-charts/tools/thumbs/planned/`
