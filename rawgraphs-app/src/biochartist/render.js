@@ -94,6 +94,18 @@ export function translateNotes(node, lang) {
   node.querySelectorAll('text.ig-rank-xlabel').forEach((t) => {
     t.textContent = translate(lang, 'rank.x')
   })
+  node.querySelectorAll('text.ig-forest-summary-label').forEach((t) => {
+    t.textContent = translate(lang, 'forest.' + t.getAttribute('data-model'))
+  })
+  node.querySelectorAll('text.ig-forest-het').forEach((t) => {
+    const p = Number(t.getAttribute('data-p'))
+    t.textContent = translate(lang, 'forest.het', {
+      q: Number(t.getAttribute('data-q')).toFixed(2),
+      df: t.getAttribute('data-df'),
+      p: p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`,
+      i2: Math.round(Number(t.getAttribute('data-i2')) * 100),
+    })
+  })
   node.querySelectorAll('text.ig-upset-message').forEach((t) => {
     t.textContent = translate(lang, 'note.upset', { found: t.getAttribute('data-found') })
   })

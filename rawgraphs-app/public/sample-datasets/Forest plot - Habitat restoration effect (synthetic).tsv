@@ -1,0 +1,10 @@
+study	odds_ratio	lower	upper	sample_size	region
+Study 01	1.20	0.79	1.81	58	North
+Study 02	1.70	1.31	2.22	140	North
+Study 03	1.95	1.41	2.71	92	North
+Study 04	1.40	1.13	1.74	210	Central
+Study 05	1.17	0.82	1.68	75	Central
+Study 06	1.55	1.16	2.06	120	Central
+Study 07	2.13	1.44	3.15	64	South
+Study 08	2.44	1.93	3.08	180	South
+Study 09	1.47	1.06	2.02	96	South

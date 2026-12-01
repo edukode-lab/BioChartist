@@ -137,6 +137,20 @@ function ordinationScores() {
   return rows
 }
 
+// effects of nine studies as ratios with their 95% intervals, in three regions
+function studies() {
+  const rand = rng(37)
+  const rows = []
+  ;[['Región norte', [58, 140, 92]], ['Región centro', [210, 75, 120]], ['Región sur', [64, 180, 96]]].forEach(([region, sizes], k) => {
+    sizes.forEach((n, i) => {
+      const se = 1.6 / Math.sqrt(n)
+      const est = 0.45 + normal(rand, 0, 0.22) + (k === 2 ? 0.2 : 0)
+      rows.push([`Estudio ${k * 3 + i + 1}`, r2(Math.exp(est)), r2(Math.exp(est - 1.96 * se)), r2(Math.exp(est + 1.96 * se)), n, region])
+    })
+  })
+  return rows
+}
+
 function clusters() {
   const rand = rng(47)
   const rows = []
@@ -345,6 +359,11 @@ const TEMPLATES = {
     cols: [['sitio', 'site'], ['muestra', 'sample'], ['PCoA1', 'PCoA1'], ['PCoA2', 'PCoA2']],
     rows: ordinationScores(),
     map: { x: [2], y: [3], group: [0], color: [0] },
+  },
+  'igraphs.forestplot': {
+    cols: [['estudio', 'study'], ['razon_de_momios', 'odds_ratio'], ['inferior', 'lower'], ['superior', 'upper'], ['tamano_muestra', 'sample_size'], ['region', 'region']],
+    rows: studies(),
+    map: { label: [0], estimate: [1], lower: [2], upper: [3], weight: [4], group: [5], color: [5] },
   },
   'rawgraphs.bubblechart': {
     cols: [['especie', 'species'], ['individuo', 'specimen'], ['longitud_mm', 'length_mm'], ['peso_g', 'weight_g'], ['edad_dias', 'age_days']],

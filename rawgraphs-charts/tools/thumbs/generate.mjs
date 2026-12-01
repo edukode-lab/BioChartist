@@ -1170,6 +1170,28 @@ charts.ridgeline = (S) => {
   return s
 }
 
+// Rows of squares with their intervals around a dashed null line, and a diamond at the end
+charts.forestplot = (S) => {
+  let s = frame(S, 0)
+  const nullX = 168
+  s += `<line x1="${nullX}" y1="${T}" x2="${nullX}" y2="${B - 6}" stroke="${S.axis}" stroke-width="1.5" stroke-dasharray="5 4"/>`
+  const rows = [
+    { c: 196, w: 52, q: 9 },
+    { c: 140, w: 40, q: 12 },
+    { c: 212, w: 64, q: 7 },
+    { c: 176, w: 34, q: 13 },
+    { c: 150, w: 56, q: 8 },
+  ]
+  rows.forEach(({ c, w, q }, i) => {
+    const y = T + 8 + i * 20
+    s += line(c - w / 2, y, c + w / 2, y, S.line(0), 2.5) + line(c - w / 2, y - 4, c - w / 2, y + 4, S.line(0), 2.5) + line(c + w / 2, y - 4, c + w / 2, y + 4, S.line(0), 2.5)
+    s += rect(c - q / 2, y - q / 2, q, q, S.solid(0), 1)
+  })
+  const y = B - 12
+  s += pth(`M${nullX + 6} ${y}L${nullX + 28} ${y - 8}L${nullX + 50} ${y}L${nullX + 28} ${y + 8}Z`, `fill="${S.ink}"`)
+  return s
+}
+
 // ---------------------------------------------------------------- output
 const FILES = {
   alluvialdiagram: 'alluvialdiagram/alluvialdiagram_thumb.svg',
@@ -1203,6 +1225,7 @@ const FILES = {
   radialbarchart: 'radialbarchart/radialbarchart_thumb.svg',
   rankabundance: 'rankabundance/rankabundance_thumb.svg',
   ordination: 'ordination/ordination_thumb.svg',
+  forestplot: 'forestplot/forestplot_thumb.svg',
   rarefaction: 'rarefaction/rarefaction_thumb.svg',
   ridgeline: 'ridgeline/ridgeline_thumb.svg',
   regression: 'regression/regression_thumb.svg',
