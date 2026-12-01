@@ -1113,6 +1113,26 @@ charts.rankabundance = (S) => {
   return s
 }
 
+// Points around a line with its confidence band
+charts.regression = (S) => {
+  const x0 = L + 16
+  const x1 = R - 16
+  const ya = (x) => B - 22 - ((x - x0) / (x1 - x0)) * 84
+  let s = frame(S, 3)
+  const band = (x) => 6 + 14 * Math.pow((x - (x0 + x1) / 2) / ((x1 - x0) / 2), 2)
+  const xs = Array.from({ length: 21 }, (_, i) => x0 + ((x1 - x0) * i) / 20)
+  const top = xs.map((x) => `${n1(x)} ${n1(ya(x) - band(x))}`)
+  const bottom = xs.map((x) => `${n1(x)} ${n1(ya(x) + band(x))}`).reverse()
+  s += pth(`M${top.join('L')}L${bottom.join('L')}Z`, `fill="${S.hue(0)}" fill-opacity="0.22"`)
+  s += pth(`M${n1(x0)} ${n1(ya(x0))}L${n1(x1)} ${n1(ya(x1))}`, S.stroke(0, 2.25))
+  const off = [-9, 6, -3, 10, -12, 4, -6, 11, -2, 7, -10, 3]
+  off.forEach((o, i) => {
+    const x = x0 + 6 + (i * (x1 - x0 - 12)) / (off.length - 1)
+    s += circle(x, ya(x) + o, 3.6, S.dot(1))
+  })
+  return s
+}
+
 // ---------------------------------------------------------------- output
 const FILES = {
   alluvialdiagram: 'alluvialdiagram/alluvialdiagram_thumb.svg',
@@ -1146,6 +1166,7 @@ const FILES = {
   radialbarchart: 'radialbarchart/radialbarchart_thumb.svg',
   rankabundance: 'rankabundance/rankabundance_thumb.svg',
   rarefaction: 'rarefaction/rarefaction_thumb.svg',
+  regression: 'regression/regression_thumb.svg',
   sankeydiagram: 'sankeydiagram/sankeydiagram_thumb.svg',
   slopechart: 'slopechart/slopechart_thumb.svg',
   streamgraph: 'streamgraph/streamgraph_thumb.svg',

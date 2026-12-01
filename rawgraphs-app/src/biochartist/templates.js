@@ -317,6 +317,11 @@ const TEMPLATES = {
     rows: morphometrics(),
     map: { xValue: [2], color: [0], series: [0] },
   },
+  'igraphs.regression': {
+    cols: [['especie', 'species'], ['individuo', 'specimen'], ['longitud_mm', 'length_mm'], ['peso_g', 'weight_g']],
+    rows: morphometrics(),
+    map: { x: [2], y: [3], group: [0], color: [0] },
+  },
   'rawgraphs.bubblechart': {
     cols: [['especie', 'species'], ['individuo', 'specimen'], ['longitud_mm', 'length_mm'], ['peso_g', 'weight_g'], ['edad_dias', 'age_days']],
     rows: morphometrics(),
