@@ -4,6 +4,7 @@ import * as d3Gridding from 'd3-gridding'
 import '../d3-styles'
 import { createXAxis, createYAxis, hideOverlappingLabels, manualRange } from '../charts-utils'
 import { drawRefLine, refOptions } from '../refline'
+import { bandHalf, drawTrend, movingAverage } from '../trendline'
 
 // width of a text in the label font, to leave room for it before drawing
 function textWidth(text, font = '10px sans-serif') {
@@ -41,6 +42,10 @@ export function render(
     dotsDiameter,
     yOrigin,
     yManual,
+    trendKind,
+    trendWindow,
+    trendBand,
+    trendStats,
     yLog,
     yMin,
     yMax,
@@ -333,6 +338,40 @@ export function render(
       .attr('stroke', (d) => colorScale(d[1][0].color))
       .attr('stroke-width', strokeWidth)
       .attr('fill', 'none')
+
+    // BioChartist: the trend of each line, a straight line fitted to it or a moving average
+    if (trendKind === 'linear' || trendKind === 'movingAverage') {
+      const asNumber = (v) => +v
+      const lines = selection.datum()[1].map((l) => ({
+        name: l[0],
+        color: colorScale(l[1][0].color),
+        points: l[1].map((p) => ({ x: asNumber(p.x), y: p.y })),
+      }))
+      if (trendKind === 'linear') {
+        drawTrend(selection.append('g').attr('id', 'trend'), lines, {
+          xScale,
+          yScale,
+          styles,
+          band: trendBand,
+          stats: trendStats,
+          strokeWidth: strokeWidth * 0.9,
+          xName: mapping.x.value,
+          yName: mapping.y.value,
+        })
+      } else {
+        const layer = selection.append('g').attr('id', 'trend').attr('class', 'ig-trend')
+        lines.forEach((l) => {
+          layer
+            .append('path')
+            .attr('class', 'ig-trend-line')
+            .attr('d', d3.line().x((p) => xScale(p.x)).y((p) => yScale(p.y))(movingAverage(l.points, trendWindow)))
+            .attr('fill', 'none')
+            .attr('stroke', l.color)
+            .attr('stroke-width', strokeWidth * 0.9)
+            .attr('stroke-dasharray', '6 3')
+        })
+      }
+    }
 
     if (showPoints) {
       groups

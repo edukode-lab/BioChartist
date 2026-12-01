@@ -11,6 +11,7 @@ import {
   sigNoteTextFor,
 } from '../significance/marks'
 import { drawRefLine, refOptions } from '../refline'
+import { errorOf, summarize } from '../significance/stats'
 
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
 const formatValue = (v) =>
@@ -57,6 +58,7 @@ export function render(
     sigLabel,
     sigShowNs,
     sigNote,
+    errorKind,
     refShow,
     refValue,
     refLabel,
@@ -198,10 +200,47 @@ export function render(
       return [n.data[0], runSignificance(groups, sigTest)]
     })
   )
+  // BioChartist: error bars from the values behind each bar (the bars must show their mean)
+  const errAsked = errorKind === 'sd' || errorKind === 'se' || errorKind === 'ci95'
+  const errOk = errAsked && sizeAgg === 'mean'
+  const errOf = new Map(
+    nestedData.map((n) => [
+      n.data[0],
+      new Map(
+        n.data[1].map((b) => {
+          if (!errOk) return [b.bars, NaN]
+          const values = (originalData || [])
+            .filter(
+              (r) =>
+                String(r[barCol]) === String(b.bars) &&
+                (!seriesCol || String(r[seriesCol]) === String(n.data[0]))
+            )
+            .map((r) => r[sizeCol])
+          return [b.bars, errorOf(summarize(values), errorKind)]
+        })
+      ),
+    ])
+  )
+  // the bar and its error bar: where the value ends, on the side the bar points to
+  const endOf = (panel, b) => {
+    const e = (errOf.get(panel) || new Map()).get(b.bars)
+    return Number.isFinite(e) ? (b.size < 0 ? b.size - e : b.size + e) : b.size
+  }
+  if (errOk) {
+    const ends = nestedData.flatMap((n) =>
+      n.data[1].flatMap((b) => {
+        const e = errOf.get(n.data[0]).get(b.bars)
+        return Number.isFinite(e) ? [b.size - e, b.size + e] : []
+      })
+    )
+    sizeDomain = d3.extent([...sizeDomain, ...ends])
+  }
   const sigNeedsMean = sigAsked && !aggOk
-  const noteTests = sigNeedsMean
+  const noteTests = (sigNeedsMean
     ? ['needs-mean']
     : [...new Set([...sigOf.values()].map((q) => q.test).filter((t) => t !== 'none'))]
+  ).concat(errOk ? ['err-' + errorKind] : errAsked ? ['errors-need-mean'] : [])
+  const noteHasTest = noteTests.some((t) => !t.startsWith('err') && t !== 'needs-mean')
 
   // add grid
   // the frame around each panel only separates panels: a single one needs none
@@ -283,7 +322,13 @@ export function render(
 
     // bars start at zero, or their lengths would not be proportional to the values
     const [seriesMin, seriesMax] = d3.extent(d.data[1], (d) => d.size)
-    const seriesDomain = [Math.min(0, seriesMin), Math.max(0, seriesMax)]
+    const ends = errOk
+      ? d.data[1].flatMap((b) => {
+          const e = errOf.get(d.data[0]).get(b.bars)
+          return Number.isFinite(e) ? [b.size - e, b.size + e] : []
+        })
+      : []
+    const seriesDomain = [Math.min(0, seriesMin, ...ends), Math.max(0, seriesMax, ...ends)]
 
     // values written at the end of horizontal bars need room on the right
     const valueRoom =
@@ -309,7 +354,7 @@ export function render(
       topOf: (i) =>
         d3.max(
           d.data[1].filter((b) => b.bars === barsDomain[i]),
-          (b) => Math.max(0, b.size)
+          (b) => Math.max(0, b.size, endOf(d.data[0], b))
         ),
       yScale: sizeScale,
       chartHeight: horizontalBars ? seriesWidth : seriesHeight,
@@ -348,6 +393,32 @@ export function render(
       })
       .attr('fill', (d) => colorScale(d.color))
 
+    // error bars: a line through the value with a cap at each end
+    if (errOk) {
+      const errs = errOf.get(d.data[0])
+      const cap = Math.min(barScale.bandwidth() * 0.35, 8)
+      const layer = selection.append('g').attr('class', 'ig-errorbars')
+      d.data[1].forEach((b) => {
+        const e = errs.get(b.bars)
+        if (!Number.isFinite(e)) return
+        const mid = barScale(b.bars) + barScale.bandwidth() / 2
+        const lo = sizeScale(b.size - e)
+        const hi = sizeScale(b.size + e)
+        layer
+          .append('path')
+          .attr('class', 'ig-errorbar')
+          .attr(
+            'd',
+            horizontalBars
+              ? `M${lo},${mid}H${hi}M${lo},${mid - cap}V${mid + cap}M${hi},${mid - cap}V${mid + cap}`
+              : `M${mid},${lo}V${hi}M${mid - cap},${lo}H${mid + cap}M${mid - cap},${hi}H${mid + cap}`
+          )
+          .attr('stroke', '#1b1f27')
+          .attr('stroke-width', 1.4)
+          .attr('fill', 'none')
+      })
+    }
+
     // the value at the free end of each bar (past the end for negative values)
     if (showValues) {
       selection
@@ -363,13 +434,13 @@ export function render(
         .attr('fill', '#1b1f27')
         .attr('x', (b) =>
           horizontalBars
-            ? sizeScale(b.size) + (b.size < 0 ? -5 : 5)
+            ? sizeScale(endOf(d.data[0], b)) + (b.size < 0 ? -5 : 5)
             : barScale(b.bars) + barScale.bandwidth() / 2
         )
         .attr('y', (b) =>
           horizontalBars
             ? barScale(b.bars) + barScale.bandwidth() / 2
-            : sizeScale(b.size) + (b.size < 0 ? 12 : -5)
+            : sizeScale(endOf(d.data[0], b)) + (b.size < 0 ? 12 : -5)
         )
         .attr('dy', horizontalBars ? '0.35em' : null)
         .attr('text-anchor', horizontalBars ? (d) => (d.size < 0 ? 'end' : 'start') : 'middle')
@@ -489,7 +560,7 @@ export function render(
         .append('text')
         .attr('class', 'ig-sig-note')
         .attr('data-test', noteTests.join(','))
-        .attr('data-stars', sigLabel === 'p' || sigNeedsMean ? '0' : '1')
+        .attr('data-stars', sigLabel === 'p' || !noteHasTest ? '0' : '1')
         .styles(styles.labelSecondary)
         .attr('x', 0)
         .attr('y', seriesHeight + tickBlock + 12 + (showTitles && bottomTitle ? 14 : 0))

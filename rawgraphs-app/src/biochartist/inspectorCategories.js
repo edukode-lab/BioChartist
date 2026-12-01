@@ -23,6 +23,11 @@ const BY_ID = {
   yOrigin: 'axes',
   yLog: 'axes',
   xLog: 'axes',
+  trendLine: 'axes', // the fitted lines go with the axes they are drawn against
+  trendKind: 'axes',
+  trendWindow: 'axes',
+  trendBand: 'axes',
+  trendStats: 'axes',
   refShow: 'axes', // a reference line belongs with the axes it is drawn against
   refAxis: 'axes',
   refValue: 'axes',

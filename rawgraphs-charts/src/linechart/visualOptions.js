@@ -123,6 +123,48 @@ export const visualOptions = {
 
   ...refOptions,
 
+  trendKind: {
+    type: 'text',
+    label: 'Trend of each line',
+    group: 'chart',
+    options: [
+      { label: 'None', value: 'none' },
+      { label: 'Straight line (least squares)', value: 'linear' },
+      { label: 'Moving average', value: 'movingAverage' },
+    ],
+    default: 'none',
+  },
+
+  trendWindow: {
+    type: 'number',
+    label: 'Points in the moving average',
+    default: 5,
+    group: 'chart',
+    disabled: { trendKind: 'none' },
+  },
+
+  trendBand: {
+    type: 'text',
+    label: 'Band around the trend line',
+    group: 'chart',
+    options: [
+      { label: 'None', value: 'none' },
+      { label: '95% confidence interval of the line', value: 'confidence' },
+      { label: '95% prediction interval', value: 'prediction' },
+      { label: '±1 standard deviation of the residuals', value: 'sd' },
+    ],
+    default: 'none',
+    disabled: { trendKind: 'none' },
+  },
+
+  trendStats: {
+    type: 'boolean',
+    label: 'Write the equation, R², p and n over the plot',
+    default: false,
+    group: 'chart',
+    disabled: { trendKind: 'none' },
+  },
+
   yManual: {
     type: 'boolean',
     label: 'Set Y range manually',

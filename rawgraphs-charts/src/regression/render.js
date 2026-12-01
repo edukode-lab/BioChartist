@@ -81,7 +81,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
   const showBand = showLine && bandKind !== 'none'
   const bandAt = (g, x) => {
     const e = g.fit.at(x)
-    const h = bandKind === 'prediction' ? e.pi : e.ci
+    const h = bandKind === 'prediction' ? e.pi : bandKind === 'sd' ? e.sd : e.ci
     return { x, y: e.y, lo: e.y - h, hi: e.y + h }
   }
   const lineXs = (g, k = 40) => {

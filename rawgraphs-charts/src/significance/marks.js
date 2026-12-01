@@ -11,7 +11,14 @@ export const TEST_NAMES = {
   dunn: 'Kruskal–Wallis + Dunn (Holm)',
   // not a test: the bars do not show what the test compares
   'needs-mean': 'Significance: set the size aggregation to mean or median',
+  'errors-need-mean': 'Error bars: set the size aggregation to mean',
+  'err-sd': 'Error bars: ± standard deviation',
+  'err-se': 'Error bars: ± standard error',
+  'err-ci95': 'Error bars: 95% confidence interval',
 }
+
+// entries of the note that are not a test: no star key goes with them
+const NOTE_ONLY = new Set(['needs-mean', 'errors-need-mean', 'err-sd', 'err-se', 'err-ci95'])
 
 export const STARS_KEY = '* p < 0.05, ** p < 0.01, *** p < 0.001'
 
@@ -86,7 +93,7 @@ export const shownPairs = (sig, showNs) =>
 export const sigNoteTextFor = (tests, sigLabel) => {
   if (!tests.length) return ''
   const names = tests.map((t) => TEST_NAMES[t] || t).join(' / ')
-  return tests.includes('needs-mean') || sigLabel === 'p' ? names : names + ': ' + STARS_KEY
+  return tests.every((t) => NOTE_ONLY.has(t)) || sigLabel === 'p' ? names : names + ': ' + STARS_KEY
 }
 
 export const sigNoteText = (sig, sigLabel) => (sig.test === 'none' ? '' : sigNoteTextFor([sig.test], sigLabel))

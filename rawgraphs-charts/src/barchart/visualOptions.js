@@ -162,6 +162,19 @@ export const visualOptions = {
   // BioChartist: significance marks over the bars compared (needs the mean or median of the size)
   ...refOptions,
 
+  errorKind: {
+    type: 'text',
+    label: 'Error bars (the bars must show a mean)',
+    group: 'chart',
+    options: [
+      { label: 'None', value: 'none' },
+      { label: 'Standard deviation', value: 'sd' },
+      { label: 'Standard error', value: 'se' },
+      { label: '95% confidence interval', value: 'ci95' },
+    ],
+    default: 'none',
+  },
+
   ...sigOptions,
   ...sigNoteOption,
 

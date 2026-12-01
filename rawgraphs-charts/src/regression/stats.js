@@ -53,6 +53,8 @@ export function linearFit(points) {
         y: intercept + slope * x,
         ci: t * s * Math.sqrt(lever),
         pi: t * s * Math.sqrt(1 + lever),
+        // one standard deviation of the residuals: the same width all along the line
+        sd: s,
       }
     },
   }

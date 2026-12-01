@@ -31,6 +31,11 @@ grande de construir: merecen una etapa propia.
   se ajusta en la escala original).
 - **Línea de referencia** con etiqueta: hecha en media ± error, cajas, violín, barras, líneas, histograma, burbujas,
   regresión y ridgeline (en dispersiones, sobre el eje X o el Y).
+- **Tendencia y dispersión**: la dispersión con regresión y las burbujas pueden mostrar una recta de mínimos cuadrados
+  por grupo con banda (intervalo de confianza, de predicción o ±1 DE de los residuos) y la ecuación, R², p y n. El gráfico
+  de líneas tiene recta o media móvil por línea (la media móvil se contrastó con pandas). Las barras tienen barras de error
+  (DE, EE o IC 95 %) a partir de los valores originales, cuando el tamaño es una media. Pendiente: tendencia curva
+  (polinómica, LOESS) y barras de error para la mediana (rango intercuartílico).
 - **Orientación** horizontal o vertical con un solo control en barras y barras apiladas.
 - **Leyenda**: número de columnas hecho (leyendas verticales). El orden manual ya existe en Nombres → categorías
   y la leyenda lo sigue. La leyenda a la derecha ensancha la figura si las columnas no caben.

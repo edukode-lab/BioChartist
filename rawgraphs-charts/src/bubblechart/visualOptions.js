@@ -1,3 +1,4 @@
+import { trendOptions } from '../trendline'
 import { refOptionsXY } from '../refline'
 
 export const visualOptions = {
@@ -84,6 +85,8 @@ export const visualOptions = {
 
   // like the other options of the axes, only once the two axes have a variable
   ...Object.fromEntries(Object.entries(refOptionsXY).map(([k, v]) => [k, { ...v, requiredDimensions: ['x', 'y'] }])),
+
+  ...Object.fromEntries(Object.entries(trendOptions).map(([k, v]) => [k, { ...v, requiredDimensions: ['x', 'y'] }])),
 
   xManual: {
     type: 'boolean',

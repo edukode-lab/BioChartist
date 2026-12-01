@@ -4,6 +4,7 @@ import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
 import { createXAxis, createYAxis, manualRange } from '../charts-utils'
 import { drawRefLine } from '../refline'
+import { drawTrend } from '../trendline'
 
 export function render(
   svgNode,
@@ -20,6 +21,9 @@ export function render(
     xOrigin,
     yOrigin,
     xManual,
+    trendLine,
+    trendBand,
+    trendStats,
     xLog,
     yLog,
     refShow,
@@ -370,6 +374,17 @@ export function render(
         return mapping.size.value ? sizeScale(d.size) : maxRadius
       })
       .attr('stroke', showStroke ? 'white' : 'none')
+
+    // BioChartist: the trend of the points of each group (numbers on both axes)
+    if (trendLine && mapping.x.dataType.type !== 'date' && mapping.y.dataType.type !== 'date') {
+      const byGroup = mapping.color.value && mapping.color.dataType.type !== 'number'
+      const groups = d3.groups(serieData, (e) => (byGroup ? e.color : 'all')).map(([name, rows]) => ({
+        name: byGroup ? name : '',
+        color: byGroup ? colorScale(rows[0].color) : '#1b1f27',
+        points: rows.map((e) => ({ x: e.x, y: e.y })),
+      }))
+      drawTrend(vizLayer, groups, { xScale, yScale, styles, band: trendBand, stats: trendStats, xName: mapping.x.value, yName: mapping.y.value })
+    }
 
     // add dots on the center
     if (showPoints) {

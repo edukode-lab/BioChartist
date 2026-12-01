@@ -1601,8 +1601,15 @@ const TEST_NAMES = {
   mannwhitney: 'Mann–Whitney U test',
   dunn: 'Kruskal–Wallis + Dunn (Holm)',
   // not a test: the bars do not show what the test compares
-  'needs-mean': 'Significance: set the size aggregation to mean or median'
+  'needs-mean': 'Significance: set the size aggregation to mean or median',
+  'errors-need-mean': 'Error bars: set the size aggregation to mean',
+  'err-sd': 'Error bars: ± standard deviation',
+  'err-se': 'Error bars: ± standard error',
+  'err-ci95': 'Error bars: 95% confidence interval'
 };
+
+// entries of the note that are not a test: no star key goes with them
+const NOTE_ONLY = new Set(['needs-mean', 'errors-need-mean', 'err-sd', 'err-se', 'err-ci95']);
 const STARS_KEY = '* p < 0.05, ** p < 0.01, *** p < 0.001';
 
 /** The chart options that choose the test and how it is marked. */
@@ -1685,7 +1692,7 @@ const shownPairs = (sig, showNs) => sig.pairs.filter(p => Number.isFinite(p.p) &
 const sigNoteTextFor = (tests, sigLabel) => {
   if (!tests.length) return '';
   const names = tests.map(t => TEST_NAMES[t] || t).join(' / ');
-  return tests.includes('needs-mean') || sigLabel === 'p' ? names : names + ': ' + STARS_KEY;
+  return tests.every(t => NOTE_ONLY.has(t)) || sigLabel === 'p' ? names : names + ': ' + STARS_KEY;
 };
 const sigNoteText = (sig, sigLabel) => sig.test === 'none' ? '' : sigNoteTextFor([sig.test], sigLabel);
 const pText$1 = p => p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`;
@@ -1891,6 +1898,7 @@ function render$F(svgNode, data, visualOptions, mapping, originalData, styles) {
     sigLabel,
     sigShowNs,
     sigNote,
+    errorKind,
     refShow,
     refValue,
     refLabel,
@@ -2001,8 +2009,29 @@ function render$F(svgNode, data, visualOptions, mapping, originalData, styles) {
     }));
     return [n.data[0], runSignificance(groups, sigTest)];
   }));
+  // BioChartist: error bars from the values behind each bar (the bars must show their mean)
+  const errAsked = errorKind === 'sd' || errorKind === 'se' || errorKind === 'ci95';
+  const errOk = errAsked && sizeAgg === 'mean';
+  const errOf = new Map(nestedData.map(n => [n.data[0], new Map(n.data[1].map(b => {
+    if (!errOk) return [b.bars, NaN];
+    const values = (originalData || []).filter(r => String(r[barCol]) === String(b.bars) && (!seriesCol || String(r[seriesCol]) === String(n.data[0]))).map(r => r[sizeCol]);
+    return [b.bars, errorOf(summarize(values), errorKind)];
+  }))]));
+  // the bar and its error bar: where the value ends, on the side the bar points to
+  const endOf = (panel, b) => {
+    const e = (errOf.get(panel) || new Map()).get(b.bars);
+    return Number.isFinite(e) ? b.size < 0 ? b.size - e : b.size + e : b.size;
+  };
+  if (errOk) {
+    const ends = nestedData.flatMap(n => n.data[1].flatMap(b => {
+      const e = errOf.get(n.data[0]).get(b.bars);
+      return Number.isFinite(e) ? [b.size - e, b.size + e] : [];
+    }));
+    sizeDomain = d3__namespace.extent([...sizeDomain, ...ends]);
+  }
   const sigNeedsMean = sigAsked && !aggOk;
-  const noteTests = sigNeedsMean ? ['needs-mean'] : [...new Set([...sigOf.values()].map(q => q.test).filter(t => t !== 'none'))];
+  const noteTests = (sigNeedsMean ? ['needs-mean'] : [...new Set([...sigOf.values()].map(q => q.test).filter(t => t !== 'none'))]).concat(errOk ? ['err-' + errorKind] : errAsked ? ['errors-need-mean'] : []);
+  const noteHasTest = noteTests.some(t => !t.startsWith('err') && t !== 'needs-mean');
 
   // add grid
   // the frame around each panel only separates panels: a single one needs none
@@ -2050,7 +2079,11 @@ function render$F(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // bars start at zero, or their lengths would not be proportional to the values
     const [seriesMin, seriesMax] = d3__namespace.extent(d.data[1], d => d.size);
-    const seriesDomain = [Math.min(0, seriesMin), Math.max(0, seriesMax)];
+    const ends = errOk ? d.data[1].flatMap(b => {
+      const e = errOf.get(d.data[0]).get(b.bars);
+      return Number.isFinite(e) ? [b.size - e, b.size + e] : [];
+    }) : [];
+    const seriesDomain = [Math.min(0, seriesMin, ...ends), Math.max(0, seriesMax, ...ends)];
 
     // values written at the end of horizontal bars need room on the right
     const valueRoom = showValues && horizontalBars ? (d3__namespace.max(d.data[1], b => textWidth$i(formatValue$5(b.size))) || 0) + 8 : 0;
@@ -2066,7 +2099,7 @@ function render$F(svgNode, data, visualOptions, mapping, originalData, styles) {
     const brackets = placeBrackets({
       pairs: shownPairs(panelSig, sigShowNs),
       centerOf: i => barScale(barsDomain[i]) + barScale.bandwidth() / 2,
-      topOf: i => d3__namespace.max(d.data[1].filter(b => b.bars === barsDomain[i]), b => Math.max(0, b.size)),
+      topOf: i => d3__namespace.max(d.data[1].filter(b => b.bars === barsDomain[i]), b => Math.max(0, b.size, endOf(d.data[0], b))),
       yScale: sizeScale,
       chartHeight: horizontalBars ? seriesWidth : seriesHeight,
       orientation: horizontalBars ? 'right' : 'up',
@@ -2083,9 +2116,24 @@ function render$F(svgNode, data, visualOptions, mapping, originalData, styles) {
       return horizontalBars ? Math.abs(sizeScale(d.size) - sizeScale(0)) : barScale.bandwidth();
     }).attr('fill', d => colorScale(d.color));
 
+    // error bars: a line through the value with a cap at each end
+    if (errOk) {
+      const errs = errOf.get(d.data[0]);
+      const cap = Math.min(barScale.bandwidth() * 0.35, 8);
+      const layer = selection.append('g').attr('class', 'ig-errorbars');
+      d.data[1].forEach(b => {
+        const e = errs.get(b.bars);
+        if (!Number.isFinite(e)) return;
+        const mid = barScale(b.bars) + barScale.bandwidth() / 2;
+        const lo = sizeScale(b.size - e);
+        const hi = sizeScale(b.size + e);
+        layer.append('path').attr('class', 'ig-errorbar').attr('d', horizontalBars ? `M${lo},${mid}H${hi}M${lo},${mid - cap}V${mid + cap}M${hi},${mid - cap}V${mid + cap}` : `M${mid},${lo}V${hi}M${mid - cap},${lo}H${mid + cap}M${mid - cap},${hi}H${mid + cap}`).attr('stroke', '#1b1f27').attr('stroke-width', 1.4).attr('fill', 'none');
+      });
+    }
+
     // the value at the free end of each bar (past the end for negative values)
     if (showValues) {
-      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d => d.data[1]).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontalBars ? sizeScale(b.size) + (b.size < 0 ? -5 : 5) : barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontalBars ? barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(b.size) + (b.size < 0 ? 12 : -5)).attr('dy', horizontalBars ? '0.35em' : null).attr('text-anchor', horizontalBars ? d => d.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$5(b.size));
+      selection.append('g').attr('class', 'ig-values').selectAll('text').data(d => d.data[1]).join('text').attr('class', 'ig-label').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('font-weight', 600).attr('fill', '#1b1f27').attr('x', b => horizontalBars ? sizeScale(endOf(d.data[0], b)) + (b.size < 0 ? -5 : 5) : barScale(b.bars) + barScale.bandwidth() / 2).attr('y', b => horizontalBars ? barScale(b.bars) + barScale.bandwidth() / 2 : sizeScale(endOf(d.data[0], b)) + (b.size < 0 ? 12 : -5)).attr('dy', horizontalBars ? '0.35em' : null).attr('text-anchor', horizontalBars ? d => d.size < 0 ? 'end' : 'start' : 'middle').text(b => formatValue$5(b.size));
     }
     if (horizontalBars) {
       selection.append('g').attr('id', 'xAxis').attr('transform', 'translate(0,' + seriesHeight + ')').call(d3__namespace.axisBottom(sizeScale)).call(g => g.append('text').attr('font-family', 'Arial, sans-serif').attr('font-size', 10).attr('x', seriesWidth / 2).attr('y', tickBlock + 12).attr('fill', 'black').attr('font-weight', 'bold').attr('text-anchor', 'middle').attr('display', showTitles ? null : 'none').text(valueTitle));
@@ -2126,7 +2174,7 @@ function render$F(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // the test named under the plot, as journals ask for it
     if (showNote) {
-      selection.append('text').attr('class', 'ig-sig-note').attr('data-test', noteTests.join(',')).attr('data-stars', sigLabel === 'p' || sigNeedsMean ? '0' : '1').styles(styles.labelSecondary).attr('x', 0).attr('y', seriesHeight + tickBlock + 12 + (showTitles && bottomTitle ? 14 : 0)).text(sigNoteTextFor(noteTests, sigLabel));
+      selection.append('text').attr('class', 'ig-sig-note').attr('data-test', noteTests.join(',')).attr('data-stars', sigLabel === 'p' || !noteHasTest ? '0' : '1').styles(styles.labelSecondary).attr('x', 0).attr('y', seriesHeight + tickBlock + 12 + (showTitles && bottomTitle ? 14 : 0)).text(sigNoteTextFor(noteTests, sigLabel));
     }
     if (showSeriesLabels) {
       d3__namespace.select(this).append('text').text(d => d.data[0]).attr('y', 4).attr('x', 4).styles(styles.seriesLabel);
@@ -2291,6 +2339,25 @@ const visualOptions$F = {
   },
   // BioChartist: significance marks over the bars compared (needs the mean or median of the size)
   ...refOptions,
+  errorKind: {
+    type: 'text',
+    label: 'Error bars (the bars must show a mean)',
+    group: 'chart',
+    options: [{
+      label: 'None',
+      value: 'none'
+    }, {
+      label: 'Standard deviation',
+      value: 'sd'
+    }, {
+      label: 'Standard error',
+      value: 'se'
+    }, {
+      label: '95% confidence interval',
+      value: 'ci95'
+    }],
+    default: 'none'
+  },
   ...sigOptions,
   ...sigNoteOption,
   showValues: {
@@ -4323,6 +4390,189 @@ const mapData$z = {
   series: 'get'
 };
 
+// BioChartist: ordinary least squares line with its confidence and prediction intervals.
+
+/**
+ * Straight line y = a + b x through the points, with the numbers a paper reports.
+ * @param {{x: number, y: number}[]} points  (points that are not finite are left out)
+ * @returns {null | {n, slope, intercept, r, r2, p, se, df, s, xbar, sxx, at: (x) => {y, ci, pi}}}
+ *   null with fewer than 3 points or no spread in x. `ci` and `pi` are the half widths of the 95 %
+ *   confidence interval of the line and of the prediction interval for a new observation.
+ */
+function linearFit(points) {
+  const pts = points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+  const n = pts.length;
+  if (n < 3) return null;
+  const xbar = pts.reduce((a, p) => a + p.x, 0) / n;
+  const ybar = pts.reduce((a, p) => a + p.y, 0) / n;
+  let sxx = 0;
+  let sxy = 0;
+  let syy = 0;
+  pts.forEach(p => {
+    sxx += (p.x - xbar) ** 2;
+    sxy += (p.x - xbar) * (p.y - ybar);
+    syy += (p.y - ybar) ** 2;
+  });
+  if (!(sxx > 0)) return null;
+  const slope = sxy / sxx;
+  const intercept = ybar - slope * xbar;
+  const df = n - 2;
+  const rss = Math.max(0, syy - slope * sxy);
+  const s = Math.sqrt(rss / df);
+  const se = s / Math.sqrt(sxx);
+  const r2 = syy > 0 ? 1 - rss / syy : 1;
+  const r = syy > 0 ? sxy / Math.sqrt(sxx * syy) : NaN;
+  // a perfect line has no residual: the test statistic is infinite and p is 0
+  const p = se > 0 ? tTwoSided(slope / se, df) : 0;
+  const t = tCritical95(df);
+  return {
+    n,
+    slope,
+    intercept,
+    r,
+    r2,
+    p,
+    se,
+    df,
+    s,
+    xbar,
+    sxx,
+    at: x => {
+      const lever = 1 / n + (x - xbar) ** 2 / sxx;
+      return {
+        y: intercept + slope * x,
+        ci: t * s * Math.sqrt(lever),
+        pi: t * s * Math.sqrt(1 + lever),
+        // one standard deviation of the residuals: the same width all along the line
+        sd: s
+      };
+    }
+  };
+}
+
+// BioChartist: trend lines over the points of a chart (bubbles, lines): a straight line fitted by
+// least squares with its band, and a moving average. The fit is the one of the regression chart.
+
+/** The options that switch a fitted line on in the scatter plots. */
+const trendOptions = {
+  trendLine: {
+    type: 'boolean',
+    label: 'Show a trend line',
+    default: false,
+    group: 'chart'
+  },
+  trendBand: {
+    type: 'text',
+    label: 'Band around the trend line',
+    group: 'chart',
+    options: [{
+      label: 'None',
+      value: 'none'
+    }, {
+      label: '95% confidence interval of the line',
+      value: 'confidence'
+    }, {
+      label: '95% prediction interval',
+      value: 'prediction'
+    }, {
+      label: '±1 standard deviation of the residuals',
+      value: 'sd'
+    }],
+    default: 'confidence',
+    disabled: {
+      trendLine: false
+    }
+  },
+  trendStats: {
+    type: 'boolean',
+    label: 'Write the equation, R², p and n over the plot',
+    default: false,
+    group: 'chart',
+    disabled: {
+      trendLine: false
+    }
+  }
+};
+
+/** "y = 1.23·x + 4.5" with the sign of the intercept in the middle. */
+const equationText$1 = (fit, yName = 'y', xName = 'x') => {
+  const f = v => Math.abs(v) >= 100 || Math.abs(v) < 0.01 ? v.toPrecision(3) : String(+v.toFixed(2));
+  const minus = text => text.replace('-', '−');
+  const sign = fit.intercept < 0 ? '−' : '+';
+  return `${yName} = ${minus(f(fit.slope))}·${xName} ${sign} ${f(Math.abs(fit.intercept))}`;
+};
+const pValueText$1 = p => p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`;
+
+/** Half width of the band at a point of the fitted line. */
+const bandHalf = (e, kind) => kind === 'prediction' ? e.pi : kind === 'sd' ? e.sd : e.ci;
+
+/**
+ * Moving average of y over a centred window of `size` points (shorter at the ends), as
+ * pandas rolling(size, center=True, min_periods=1).mean() once the points are sorted by x.
+ * @param {{x: number, y: number}[]} points
+ */
+function movingAverage(points, size) {
+  const sorted = points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y)).sort((a, b) => a.x - b.x);
+  const w = Math.max(1, Math.round(size) || 1);
+  const before = Math.floor(w / 2);
+  const after = w - 1 - before;
+  return sorted.map((p, i) => {
+    const slice = sorted.slice(Math.max(0, i - before), Math.min(sorted.length, i + after + 1));
+    return {
+      x: p.x,
+      y: slice.reduce((a, q) => a + q.y, 0) / slice.length
+    };
+  });
+}
+
+/**
+ * Draw the fitted line (and its band) of each group.
+ * @param layer   where to draw (a d3 selection with the origin of the plot)
+ * @param groups  [{name, color, points: [{x, y}]}] numbers only (dates as milliseconds)
+ * @param options {xScale, yScale, styles, band, stats, strokeWidth, xName, yName}
+ */
+function drawTrend(layer, groups, {
+  xScale,
+  yScale,
+  styles,
+  band = 'none',
+  stats = false,
+  strokeWidth = 1.8,
+  xName = 'x',
+  yName = 'y'
+}) {
+  const g = layer.append('g').attr('class', 'ig-trend');
+  const area = d3__namespace.area().x(p => xScale(p.x)).y0(p => yScale(p.lo)).y1(p => yScale(p.hi));
+  const line = d3__namespace.line().x(p => xScale(p.x)).y(p => yScale(p.y));
+  let row = 0;
+  groups.forEach(grp => {
+    const fit = linearFit(grp.points);
+    if (!fit) return;
+    const [a, b] = d3__namespace.extent(grp.points.filter(p => Number.isFinite(p.x)), p => p.x);
+    const xs = d3__namespace.range(41).map(i => a + (b - a) * i / 40);
+    const one = g.append('g').attr('class', 'ig-trend-group');
+    if (band !== 'none') {
+      one.append('path').attr('class', 'ig-trend-band').attr('d', area(xs.map(x => {
+        const e = fit.at(x);
+        const h = bandHalf(e, band);
+        return {
+          x,
+          lo: e.y - h,
+          hi: e.y + h
+        };
+      }))).attr('fill', grp.color).attr('fill-opacity', 0.18);
+    }
+    one.append('path').attr('class', 'ig-trend-line').attr('d', line([a, b].map(x => ({
+      x,
+      y: fit.at(x).y
+    })))).attr('fill', 'none').attr('stroke', grp.color).attr('stroke-width', strokeWidth).attr('stroke-dasharray', '6 3');
+    if (stats) {
+      one.append('text').attr('class', 'ig-trend-stats').styles(styles.labelSecondary).attr('x', 4).attr('y', 12 + row * 12).text((grp.name !== undefined && grp.name !== null && grp.name !== '' ? `${grp.name}: ` : '') + [equationText$1(fit, yName, xName), `R² = ${fit.r2.toFixed(3)}`, pValueText$1(fit.p), `n = ${fit.n}`].join(';  '));
+    }
+    row++;
+  });
+}
+
 function render$A(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
     width,
@@ -4331,6 +4581,9 @@ function render$A(svgNode, data, visualOptions, mapping, originalData, styles) {
     xOrigin,
     yOrigin,
     xManual,
+    trendLine,
+    trendBand,
+    trendStats,
     xLog,
     yLog,
     refShow,
@@ -4590,6 +4843,28 @@ function render$A(svgNode, data, visualOptions, mapping, originalData, styles) {
       return mapping.size.value ? sizeScale(d.size) : maxRadius;
     }).attr('stroke', showStroke ? 'white' : 'none');
 
+    // BioChartist: the trend of the points of each group (numbers on both axes)
+    if (trendLine && mapping.x.dataType.type !== 'date' && mapping.y.dataType.type !== 'date') {
+      const byGroup = mapping.color.value && mapping.color.dataType.type !== 'number';
+      const groups = d3__namespace.groups(serieData, e => byGroup ? e.color : 'all').map(([name, rows]) => ({
+        name: byGroup ? name : '',
+        color: byGroup ? colorScale(rows[0].color) : '#1b1f27',
+        points: rows.map(e => ({
+          x: e.x,
+          y: e.y
+        }))
+      }));
+      drawTrend(vizLayer, groups, {
+        xScale,
+        yScale,
+        styles,
+        band: trendBand,
+        stats: trendStats,
+        xName: mapping.x.value,
+        yName: mapping.y.value
+      });
+    }
+
     // add dots on the center
     if (showPoints) {
       bubbles.append('circle').attr('cx', d => xScale(d.x)).attr('cy', d => yScale(d.y)).attr('fill', 'black').attr('r', dotsDiameter / 2);
@@ -4731,6 +5006,10 @@ const visualOptions$A = {
   },
   // like the other options of the axes, only once the two axes have a variable
   ...Object.fromEntries(Object.entries(refOptionsXY).map(([k, v]) => [k, {
+    ...v,
+    requiredDimensions: ['x', 'y']
+  }])),
+  ...Object.fromEntries(Object.entries(trendOptions).map(([k, v]) => [k, {
     ...v,
     requiredDimensions: ['x', 'y']
   }])),
@@ -8827,6 +9106,10 @@ function render$p(svgNode, data, visualOptions, mapping, originalData, styles) {
     dotsDiameter,
     yOrigin,
     yManual,
+    trendKind,
+    trendWindow,
+    trendBand,
+    trendStats,
     yLog,
     yMin,
     yMax,
@@ -9028,6 +9311,36 @@ function render$p(svgNode, data, visualOptions, mapping, originalData, styles) {
     const groups = selection.append('g').attr('id', 'viz').selectAll('g').data(d => d[1]) // pass the single line
     .join('g').attr('id', d => d[0]);
     groups.append('path').attr('d', d => line(d[1])).attr('stroke', d => colorScale(d[1][0].color)).attr('stroke-width', strokeWidth).attr('fill', 'none');
+
+    // BioChartist: the trend of each line, a straight line fitted to it or a moving average
+    if (trendKind === 'linear' || trendKind === 'movingAverage') {
+      const asNumber = v => +v;
+      const lines = selection.datum()[1].map(l => ({
+        name: l[0],
+        color: colorScale(l[1][0].color),
+        points: l[1].map(p => ({
+          x: asNumber(p.x),
+          y: p.y
+        }))
+      }));
+      if (trendKind === 'linear') {
+        drawTrend(selection.append('g').attr('id', 'trend'), lines, {
+          xScale,
+          yScale,
+          styles,
+          band: trendBand,
+          stats: trendStats,
+          strokeWidth: strokeWidth * 0.9,
+          xName: mapping.x.value,
+          yName: mapping.y.value
+        });
+      } else {
+        const layer = selection.append('g').attr('id', 'trend').attr('class', 'ig-trend');
+        lines.forEach(l => {
+          layer.append('path').attr('class', 'ig-trend-line').attr('d', d3__namespace.line().x(p => xScale(p.x)).y(p => yScale(p.y))(movingAverage(l.points, trendWindow))).attr('fill', 'none').attr('stroke', l.color).attr('stroke-width', strokeWidth * 0.9).attr('stroke-dasharray', '6 3');
+        });
+      }
+    }
     if (showPoints) {
       groups.append('g').selectAll('circle').data(d => d[1]).join('circle').attr('class', 'dot').attr('cx', d => xScale(d.x)).attr('cy', d => yScale(d.y)).attr('r', dotsDiameter / 2).attr('fill', d => colorScale(d.color));
     }
@@ -9210,6 +9523,62 @@ const visualOptions$p = {
     group: 'chart'
   },
   ...refOptions,
+  trendKind: {
+    type: 'text',
+    label: 'Trend of each line',
+    group: 'chart',
+    options: [{
+      label: 'None',
+      value: 'none'
+    }, {
+      label: 'Straight line (least squares)',
+      value: 'linear'
+    }, {
+      label: 'Moving average',
+      value: 'movingAverage'
+    }],
+    default: 'none'
+  },
+  trendWindow: {
+    type: 'number',
+    label: 'Points in the moving average',
+    default: 5,
+    group: 'chart',
+    disabled: {
+      trendKind: 'none'
+    }
+  },
+  trendBand: {
+    type: 'text',
+    label: 'Band around the trend line',
+    group: 'chart',
+    options: [{
+      label: 'None',
+      value: 'none'
+    }, {
+      label: '95% confidence interval of the line',
+      value: 'confidence'
+    }, {
+      label: '95% prediction interval',
+      value: 'prediction'
+    }, {
+      label: '±1 standard deviation of the residuals',
+      value: 'sd'
+    }],
+    default: 'none',
+    disabled: {
+      trendKind: 'none'
+    }
+  },
+  trendStats: {
+    type: 'boolean',
+    label: 'Write the equation, R², p and n over the plot',
+    default: false,
+    group: 'chart',
+    disabled: {
+      trendKind: 'none'
+    }
+  },
   yManual: {
     type: 'boolean',
     label: 'Set Y range manually',
@@ -15382,64 +15751,6 @@ const mapData$8 = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
-// BioChartist: ordinary least squares line with its confidence and prediction intervals.
-
-/**
- * Straight line y = a + b x through the points, with the numbers a paper reports.
- * @param {{x: number, y: number}[]} points  (points that are not finite are left out)
- * @returns {null | {n, slope, intercept, r, r2, p, se, df, s, xbar, sxx, at: (x) => {y, ci, pi}}}
- *   null with fewer than 3 points or no spread in x. `ci` and `pi` are the half widths of the 95 %
- *   confidence interval of the line and of the prediction interval for a new observation.
- */
-function linearFit(points) {
-  const pts = points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
-  const n = pts.length;
-  if (n < 3) return null;
-  const xbar = pts.reduce((a, p) => a + p.x, 0) / n;
-  const ybar = pts.reduce((a, p) => a + p.y, 0) / n;
-  let sxx = 0;
-  let sxy = 0;
-  let syy = 0;
-  pts.forEach(p => {
-    sxx += (p.x - xbar) ** 2;
-    sxy += (p.x - xbar) * (p.y - ybar);
-    syy += (p.y - ybar) ** 2;
-  });
-  if (!(sxx > 0)) return null;
-  const slope = sxy / sxx;
-  const intercept = ybar - slope * xbar;
-  const df = n - 2;
-  const rss = Math.max(0, syy - slope * sxy);
-  const s = Math.sqrt(rss / df);
-  const se = s / Math.sqrt(sxx);
-  const r2 = syy > 0 ? 1 - rss / syy : 1;
-  const r = syy > 0 ? sxy / Math.sqrt(sxx * syy) : NaN;
-  // a perfect line has no residual: the test statistic is infinite and p is 0
-  const p = se > 0 ? tTwoSided(slope / se, df) : 0;
-  const t = tCritical95(df);
-  return {
-    n,
-    slope,
-    intercept,
-    r,
-    r2,
-    p,
-    se,
-    df,
-    s,
-    xbar,
-    sxx,
-    at: x => {
-      const lever = 1 / n + (x - xbar) ** 2 / sxx;
-      return {
-        y: intercept + slope * x,
-        ci: t * s * Math.sqrt(lever),
-        pi: t * s * Math.sqrt(1 + lever)
-      };
-    }
-  };
-}
-
 // BioChartist: scatter plot with a least squares line per group and its 95% interval
 
 /** "y = 1.23x + 4.5" with the sign of the intercept in the middle. */
@@ -15504,7 +15815,7 @@ function render$9(svgNode, data, visualOptions, mapping, originalData, styles) {
   const showBand = showLine && bandKind !== 'none';
   const bandAt = (g, x) => {
     const e = g.fit.at(x);
-    const h = bandKind === 'prediction' ? e.pi : e.ci;
+    const h = bandKind === 'prediction' ? e.pi : bandKind === 'sd' ? e.sd : e.ci;
     return {
       x,
       y: e.y,
@@ -15661,6 +15972,9 @@ const visualOptions$9 = {
     }, {
       label: '95% prediction interval',
       value: 'prediction'
+    }, {
+      label: '±1 standard deviation of the residuals',
+      value: 'sd'
     }],
     default: 'confidence',
     disabled: {

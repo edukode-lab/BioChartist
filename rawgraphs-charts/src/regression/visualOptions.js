@@ -40,6 +40,7 @@ export const visualOptions = {
       { label: 'None', value: 'none' },
       { label: '95% confidence interval of the line', value: 'confidence' },
       { label: '95% prediction interval', value: 'prediction' },
+      { label: '±1 standard deviation of the residuals', value: 'sd' },
     ],
     default: 'confidence',
     disabled: { showLine: false },
