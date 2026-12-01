@@ -1370,9 +1370,13 @@ charts.choroplethmap = (S) => {
 
 // Thumbnails drawn ahead of their charts: move each entry to FILES (as '<id>/<id>_thumb.svg')
 // when the chart exists.
-const PLANNED = ['volcano', 'blandaltman', 'qqplot', 'roccurve', 'kaplanmeier', 'biplot', 'doseresponse', 'manhattan', 'choroplethmap']
+const PLANNED = ['kaplanmeier', 'biplot', 'doseresponse', 'manhattan', 'choroplethmap']
 
 const FILES = {
+  volcano: 'volcano/volcano_thumb.svg',
+  blandaltman: 'blandaltman/blandaltman_thumb.svg',
+  qqplot: 'qqplot/qqplot_thumb.svg',
+  roccurve: 'roccurve/roccurve_thumb.svg',
   alluvialdiagram: 'alluvialdiagram/alluvialdiagram_thumb.svg',
   arcdiagram: 'arcdiagram/arcdiagram_thumb.svg',
   barchart: 'barchart/barchart_thumb.svg',

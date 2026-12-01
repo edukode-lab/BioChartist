@@ -323,6 +323,7 @@ function recolor(svg, s, pal, colorInfo) {
   const shapes = Array.from(svg.querySelectorAll(SHAPES))
   const map = new Map()
   const found = []
+  const fixed = new Set() // colors with a meaning of their own: no palette repaints them
   shapes.forEach((el) => {
     const cs = getComputedStyle(el)
     ;['fill', 'stroke'].forEach((prop) => {
@@ -332,6 +333,7 @@ function recolor(svg, s, pal, colorInfo) {
       // a category may legitimately be grey; other greys are axes and backgrounds
       if (!byDefault.has(key) && isNeutral(...rgb)) return
       if (!map.has(key)) map.set(key, null)
+      if (el.closest('.ig-fixed-color')) fixed.add(key)
       found.push([el, prop, key])
     })
   })
@@ -369,6 +371,10 @@ function recolor(svg, s, pal, colorInfo) {
     if (byDefault.has(key)) {
       target.set(key, painted[byDefault.get(key)])
       index.set(key, byDefault.get(key))
+    } else if (fixed.has(key)) {
+      // opacity, outline and patterns still act on it
+      target.set(key, key)
+      index.set(key, next++)
     } else if (!items.length) {
       // without categories every data colour follows the palette in order;
       // with them, a colour that is no category (a derived shade) stays as it is

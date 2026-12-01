@@ -22,6 +22,14 @@ const NAME_HINTS = {
   sample: /(sample|muestra|trampa|trap|unidad|unit|parcela|plot|quadrat|cuadrante|transect|evento|event|r[eé]plica|replic)/i,
   species: /(species|especie|\bbin\b|otu|asv|taxon|taxa|tax[oó]n|morfo|haplot|g[eé]nero|genus)/i,
 }
+Object.assign(NAME_HINTS, {
+  effect: /(log2?|fold|change|\bfc\b|efecto|effect|cambio|diferencia)/i,
+  pvalue: /(^p$|p[\s_.-]?val|padj|p[\s_.-]?adj|fdr|q[\s_.-]?val|valor[\s_.-]?p)/i,
+  methodA: /(m[eé]todo|method|instrument|equipo|observ|manual|calib|caliper|referen)/i,
+  methodB: /(m[eé]todo|method|instrument|equipo|observ|autom|imagen|image|nuevo|new)/i,
+  outcome: /(outcome|clase|class|diagn|estado|status|resultado|real|condici|presen|enferm|disease)/i,
+  score: /(score|puntaje|puntuaci|prob|marker|marcador|pred|conc|index|[ií]ndice)/i,
+})
 const VALUE_LIKE = new Set(['size', 'value', 'y'])
 const TIME_NAME = /(year|a[ñn]o|anio|fecha|date|time|tiempo|mes\b|month|d[ií]a\b|day|period|hora|hour|semana|week)/i
 

@@ -137,6 +137,45 @@ function ordinationScores() {
   return rows
 }
 
+// expression changes of 120 invented genes: most do not move, a few go clearly up or down
+function expression() {
+  const rand = rng(41)
+  return Array.from({ length: 120 }, (_, i) => {
+    const shift = i % 8 === 0 ? 1.9 : i % 11 === 0 ? -1.7 : 0
+    const change = shift + normal(rand, 0, 0.55)
+    const z = Math.abs(change / 0.5 + normal(rand, 0, 0.6))
+    const p = Math.min(1, Math.exp(-(z * z) / 2) / (1 + z))
+    return [`Gen ${String(i + 1).padStart(3, '0')}`, r2(change), Number(p.toPrecision(3))]
+  })
+}
+
+// the same 40 specimens measured with a caliper and on a photograph, which reads a little long
+function pairedLengths() {
+  const rand = rng(43)
+  return Array.from({ length: 40 }, (_, i) => {
+    const length = normal(rand, 24, 4)
+    return [`E-${String(i + 1).padStart(2, '0')}`, r1(length + normal(rand, 0, 0.25)), r1(length + 0.4 + normal(rand, 0, 0.35))]
+  })
+}
+
+// an activity that is normal in the control and skewed after the treatment
+function activities() {
+  const rand = rng(47)
+  const rows = []
+  for (let i = 0; i < 30; i++) rows.push(['Control', r2(normal(rand, 12, 1.8))])
+  for (let i = 0; i < 30; i++) rows.push(['Tratamiento', r2(Math.exp(normal(rand, 2.6, 0.35)))])
+  return rows
+}
+
+// two markers in diseased and healthy samples, the first one better
+function markers() {
+  const rand = rng(53)
+  return Array.from({ length: 80 }, (_, i) => {
+    const sick = i % 5 < 2
+    return [`M-${String(i + 1).padStart(2, '0')}`, sick ? 'si' : 'no', r1(normal(rand, sick ? 62 : 45, 10)), r1(normal(rand, sick ? 31 : 26, 7))]
+  })
+}
+
 // effects of nine studies as ratios with their 95% intervals, in three regions
 function studies() {
   const rand = rng(37)
@@ -374,6 +413,26 @@ const TEMPLATES = {
     cols: [['sitio', 'site'], ['muestra', 'sample'], ['PCoA1', 'PCoA1'], ['PCoA2', 'PCoA2']],
     rows: ordinationScores(),
     map: { x: [2], y: [3], group: [0], color: [0] },
+  },
+  'igraphs.volcano': {
+    cols: [['gen', 'gene'], ['log2_cambio', 'log2_fold_change'], ['valor_p', 'p_value']],
+    rows: expression(),
+    map: { label: [0], effect: [1], pvalue: [2] },
+  },
+  'igraphs.blandaltman': {
+    cols: [['especimen', 'specimen'], ['calibrador_mm', 'caliper_mm'], ['imagen_mm', 'image_mm']],
+    rows: pairedLengths(),
+    map: { label: [0], methodA: [1], methodB: [2] },
+  },
+  'igraphs.qqplot': {
+    cols: [['grupo', 'group'], ['actividad', 'activity']],
+    rows: activities(),
+    map: { group: [0], value: [1], color: [0] },
+  },
+  'igraphs.roccurve': {
+    cols: [['muestra', 'sample'], ['enfermedad', 'disease'], ['marcador_A', 'marker_A'], ['marcador_B', 'marker_B']],
+    rows: markers(),
+    map: { outcome: [1], score: [2, 3] },
   },
   'igraphs.forestplot': {
     cols: [['estudio', 'study'], ['razon_de_momios', 'odds_ratio'], ['inferior', 'lower'], ['superior', 'upper'], ['tamano_muestra', 'sample_size'], ['region', 'region']],

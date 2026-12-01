@@ -106,6 +106,39 @@ export function translateNotes(node, lang) {
       i2: Math.round(Number(t.getAttribute('data-i2')) * 100),
     })
   })
+  node.querySelectorAll('text.ig-ba-xlabel, text.ig-ba-ylabel').forEach((t) => {
+    const key = t.classList.contains('ig-ba-xlabel') ? 'ba.xlabel' : t.getAttribute('data-percent') === '1' ? 'ba.ylabel.percent' : 'ba.ylabel'
+    t.textContent = translate(lang, key, { a: t.getAttribute('data-a'), b: t.getAttribute('data-b') })
+  })
+  node.querySelectorAll('text.ig-ba-name').forEach((t) => {
+    t.textContent = translate(lang, 'ba.' + t.getAttribute('data-kind'), { k: t.getAttribute('data-k') })
+  })
+  node.querySelectorAll('text.ig-qq-xlabel').forEach((t) => {
+    t.textContent = translate(lang, 'qq.xlabel')
+  })
+  ;['xlabel', 'ylabel', 'message'].forEach((part) => {
+    node.querySelectorAll(`text.ig-roc-${part}`).forEach((t) => {
+      t.textContent = translate(lang, `roc.${part}`)
+    })
+  })
+  node.querySelectorAll('text.ig-roc-auc').forEach((t) => {
+    const fixed = (name) => Number(t.getAttribute(`data-${name}`)).toFixed(3)
+    let text = translate(lang, 'roc.auc', { name: t.getAttribute('data-name'), auc: fixed('auc') })
+    if (Number.isFinite(Number(t.getAttribute('data-lower')))) text += ' ' + translate(lang, 'roc.ci', { lower: fixed('lower'), upper: fixed('upper') })
+    t.textContent = text
+  })
+  node.querySelectorAll('text.ig-roc-cut').forEach((t) => {
+    t.textContent = translate(lang, 'roc.cut', {
+      sign: t.getAttribute('data-sign'),
+      cut: String(+Number(t.getAttribute('data-cut')).toPrecision(4)),
+      sens: Number(t.getAttribute('data-sens')).toFixed(2),
+      spec: Number(t.getAttribute('data-spec')).toFixed(2),
+    })
+  })
+  node.querySelectorAll('text.ig-roc-note').forEach((t) => {
+    const [positive, pos, neg] = ['positive', 'pos', 'neg'].map((k) => t.getAttribute(`data-${k}`))
+    t.textContent = translate(lang, 'roc.note', { positive, pos, neg })
+  })
   node.querySelectorAll('text.ig-upset-message').forEach((t) => {
     t.textContent = translate(lang, 'note.upset', { found: t.getAttribute('data-found') })
   })
