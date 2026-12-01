@@ -1,6 +1,7 @@
 // Generates modern chart thumbnails (320x160) in four styles.
 //   node tools/thumbs/generate.mjs            -> docs/miniaturas/{A,B,C,S}/*.svg + index.html
 //   node tools/thumbs/generate.mjs --apply S  -> copies style S over src/<chart>/<name>_thumb.svg
+//   node tools/thumbs/generate.mjs --planned  -> style S of the charts not built yet, in tools/thumbs/planned/
 //
 // Style A "Contorno": translucent fill + strong outline, transparent background (the app's reference look).
 // Style B "Sólido":   gradient solid fills on a dark rounded tile.
@@ -1217,6 +1218,160 @@ charts.clustermap = (S) => {
 }
 
 // ---------------------------------------------------------------- output
+// ---------------------------------------------------------------- planned charts (see docs/ROADMAP.md)
+const dash = (x1, y1, x2, y2, color, w = 1.5) =>
+  `<line x1="${n1(x1)}" y1="${n1(y1)}" x2="${n1(x2)}" y2="${n1(y2)}" stroke="${color}" stroke-width="${w}" stroke-dasharray="5 4"/>`
+const gauss = (r) => Math.sqrt(-2 * Math.log(r() || 1e-6)) * Math.cos(2 * Math.PI * r())
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const poly = (pts) => 'M' + pts.map(([x, y]) => `${n1(x)} ${n1(y)}`).join('L')
+
+charts.volcano = (S) => {
+  const r = rng(5)
+  let s = frame(S, 3)
+  for (let i = 0; i < 90; i++) {
+    const x = clamp(gauss(r) * 1.2, -3.5, 3.5)
+    const y = Math.min(7.6, Math.abs(x * gauss(r) * 1.3) + r())
+    const g = y > 2 && Math.abs(x) > 1 ? (x > 0 ? 3 : 0) : 2
+    s += circle(CX + x * 36, B - 8 - y * 15, 3.2, S.dot(g))
+  }
+  s += dash(CX - 36, T, CX - 36, B, S.axis) + dash(CX + 36, T, CX + 36, B, S.axis) + dash(L, B - 38, R, B - 38, S.axis)
+  return s
+}
+
+charts.blandaltman = (S) => {
+  const r = rng(9)
+  let s = frame(S, 0)
+  s += line(L, 74, R, 74, S.line(3), 2.5) + dash(L, 34, R, 34, S.ink, 2) + dash(L, 116, R, 116, S.ink, 2)
+  for (let i = 0; i < 34; i++) s += circle(L + 14 + r() * 244, clamp(74 + gauss(r) * 19, 22, 136), 3.8, S.dot(0))
+  return s
+}
+
+charts.qqplot = (S) => {
+  const r = rng(4)
+  const x = (z) => CX + z * 52
+  const y = (z) => CY - z * 24
+  let s = frame(S, 3)
+  s += pth(
+    poly([[x(-2.5), y(-2.7)], [x(0), y(-0.45)], [x(2.5), y(2.1)], [x(2.5), y(2.7)], [x(0), y(0.45)], [x(-2.5), y(-2.1)]]) + 'Z',
+    `fill="${S.hue(2)}" fill-opacity="0.35"`
+  )
+  s += line(x(-2.5), y(-2.5), x(2.5), y(2.5), S.line(3), 2.5)
+  const q = d3.scaleLinear([0, 23], [-2.2, 2.2])
+  for (let i = 0; i < 24; i++) {
+    const z = q(i)
+    const v = Math.sign(z) * Math.pow(Math.abs(z), 1.12) * 0.98
+    s += circle(x(v), y(v + gauss(r) * 0.13), 3.8, S.dot(0))
+  }
+  return s
+}
+
+charts.roccurve = (S) => {
+  const x = (v) => L + v * (R - L)
+  const y = (v) => B - v * (B - T)
+  const curve = (k) => Array.from({ length: 41 }, (_, i) => [x(i / 40), y(Math.pow(i / 40, k))])
+  let s = frame(S, 3)
+  s += pth(poly([...curve(0.2), [x(1), B], [L, B]]) + 'Z', `fill="${S.hue(0)}" fill-opacity="0.14"`)
+  s += dash(L, B, R, T, S.axis)
+  s += pth(poly(curve(0.2)), S.stroke(0)) + pth(poly(curve(0.52)), S.stroke(3))
+  return s
+}
+
+charts.kaplanmeier = (S) => {
+  let s = frame(S, 3)
+  const steps = (drops, g) => {
+    let xv = L
+    let yv = T + 4
+    let d = `M${xv} ${yv}`
+    let ticks = ''
+    drops.forEach(([dx, dy], i) => {
+      if (i % 2) ticks += line(xv + dx / 2, yv - 5, xv + dx / 2, yv + 5, S.line(g), 2)
+      xv += dx
+      d += `H${n1(xv)}`
+      yv += dy
+      d += `V${n1(yv)}`
+    })
+    return pth(d + `H${R}`, S.stroke(g)) + ticks
+  }
+  s += steps([[44, 8], [38, 10], [30, 7], [42, 11], [34, 6], [36, 9]], 0)
+  s += steps([[22, 14], [24, 18], [28, 20], [30, 22], [34, 16], [40, 14]], 3)
+  return s
+}
+
+charts.biplot = (S) => {
+  const r = rng(21)
+  const cx = 104
+  const cy = 80
+  let s = line(L, cy, 188, cy, S.grid) + line(cx, T, cx, B, S.grid)
+  ;[[66, 56, 0], [146, 68, 3], [100, 116, 1]].forEach(([x, y, g]) => {
+    for (let i = 0; i < 12; i++) s += circle(x + gauss(r) * 12, y + gauss(r) * 9, 3.4, S.dot(g))
+  })
+  ;[[172, 38], [44, 32], [162, 126], [52, 132]].forEach(([x, y]) => {
+    const a = Math.atan2(y - cy, x - cx)
+    const head = [[x, y], [x - 9 * Math.cos(a - 0.45), y - 9 * Math.sin(a - 0.45)], [x - 9 * Math.cos(a + 0.45), y - 9 * Math.sin(a + 0.45)]]
+    s += line(cx, cy, x - 5 * Math.cos(a), y - 5 * Math.sin(a), S.ink, 1.75) + pth(poly(head) + 'Z', `fill="${S.ink}"`)
+  })
+  ;[104, 54, 32, 20, 13].forEach((h, i) => (s += rect(210 + i * 18, B - h, 13, h, S.fill(0), 2)))
+  s += line(204, B, R, B, S.axis, 1.5)
+  return s
+}
+
+charts.doseresponse = (S) => {
+  let s = frame(S, 3)
+  const f = (x, mid) => B - 8 - 116 / (1 + Math.exp((mid - x) / 20))
+  ;[[128, 0], [196, 3]].forEach(([mid, g]) => {
+    s += pth(poly(Array.from({ length: 69 }, (_, i) => [L + i * 4, f(L + i * 4, mid)])), S.stroke(g))
+    ;[-9, 7, -5, 6, -7, 4, -3].forEach((o, i) => {
+      const x = L + 18 + i * 39 + g * 3
+      const y = clamp(f(x, mid) + o, T + 8, B - 8)
+      s += line(x, y - 8, x, y + 8, S.line(g), 1.75) + circle(x, y, 4, S.dot(g))
+    })
+    s += dash(mid, f(mid, mid), mid, B, S.line(g))
+  })
+  return s
+}
+
+charts.manhattan = (S) => {
+  const r = rng(33)
+  let s = frame(S, 0)
+  let x0 = L + 6
+  ;[52, 46, 40, 36, 30, 26, 20, 12].forEach((w, j) => {
+    for (let i = 0; i < w; i++) {
+      const peak = j === 2 && i < 9
+      const v = peak ? 64 + r() * 54 : -Math.log(r() || 1e-6) * 15
+      s += circle(x0 + r() * (w - 4), B - 6 - Math.min(v, 122), 2.6, S.dot(v > 80 ? 3 : j % 2 ? 2 : 0))
+    }
+    x0 += w + 1
+  })
+  s += dash(L, B - 86, R, B - 86, S.line(3))
+  return s
+}
+
+// A schematic tile map (not real geography): one color per region, with record points on top
+charts.choroplethmap = (S) => {
+  const r = rng(17)
+  const size = 17
+  let s = ''
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 7; col++) {
+      if ((row === 0 && (col < 1 || col > 4)) || (row === 4 && (col < 2 || col > 5)) || (row === 1 && col === 6)) continue
+      const cx = 66 + col * 29.5 + (row % 2) * 14.7
+      const cy = 28 + row * 26
+      const hex = Array.from({ length: 6 }, (_, i) => {
+        const a = Math.PI / 6 + (i * Math.PI) / 3
+        return [cx + size * Math.cos(a), cy + size * Math.sin(a)]
+      })
+      const k = clamp(1 - Math.hypot(col - 3, row - 2) / 4 + gauss(r) * 0.1, 0, 1)
+      s += pth(poly(hex) + 'Z', `${S.tint(0, k)} stroke="#fff" stroke-width="1.5"`)
+    }
+  }
+  for (let i = 0; i < 18; i++) s += circle(CX + gauss(r) * 38, CY + gauss(r) * 24, 3.6, S.dot(3))
+  return s
+}
+
+// Thumbnails drawn ahead of their charts: move each entry to FILES (as '<id>/<id>_thumb.svg')
+// when the chart exists.
+const PLANNED = ['volcano', 'blandaltman', 'qqplot', 'roccurve', 'kaplanmeier', 'biplot', 'doseresponse', 'manhattan', 'choroplethmap']
+
 const FILES = {
   alluvialdiagram: 'alluvialdiagram/alluvialdiagram_thumb.svg',
   arcdiagram: 'arcdiagram/arcdiagram_thumb.svg',
@@ -1280,7 +1435,12 @@ export function render(style, id) {
 const styles = { A, B: Bs, C, S: Sb }
 const arg = process.argv.indexOf('--apply')
 
-if (arg > -1) {
+if (process.argv.includes('--planned')) {
+  const dir = path.join(HERE, 'planned')
+  fs.mkdirSync(dir, { recursive: true })
+  for (const id of PLANNED) fs.writeFileSync(path.join(dir, `${id}_thumb.svg`), render(Sb, id))
+  console.log(`Wrote ${PLANNED.length} planned thumbnails to ${dir}`)
+} else if (arg > -1) {
   const key = process.argv[arg + 1]
   if (!styles[key]) throw new Error('--apply A|B|C|S')
   // --only <id>: touch a single thumbnail (a new chart) and leave the others as they are

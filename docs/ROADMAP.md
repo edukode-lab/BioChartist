@@ -29,6 +29,10 @@ Siguiente tanda, por utilidad frente a esfuerzo:
 | 15 | Manhattan | Solo si hay datos genómicos | Media |
 | 16 | Mapas (puntos de registros y coropletas) | Lo más pedido en biodiversidad; merece una etapa propia | Grande |
 
+Las miniaturas de los gráficos 8 a 16 ya están dibujadas en `rawgraphs-charts/tools/thumbs/planned/`
+(`node tools/thumbs/generate.mjs --planned`). Al construir cada gráfico, pasar su entrada de `PLANNED` a `FILES`.
+La del mapa es esquemática.
+
 También a valorar según el campo de trabajo: árbol filogenético con longitudes de rama.
 
 ## 2. Mejoras a gráficos existentes
