@@ -130,3 +130,49 @@ producción ocupa 9,6 MB y todo se procesa en el navegador (se compiló para med
 - Las posiciones, giros, grupos y estilos propios se guardan con una clave por parte. Si cambian los datos
   o el tipo de gráfico, el orden de las partes cambia y lo guardado puede quedar sobre otras.
 - Moverlas o girarlas es solo de maquetación: una barra desplazada ya no coincide con su valor en el eje.
+
+## 7. Pendientes anotados
+
+### 7.1 De la revisión anterior de la aplicación
+
+| Punto | Estado |
+|---|---|
+| README desactualizado | Hecho: describe los gráficos y funciones nuevos (README dice 55+ tipos). Faltan capturas nuevas. |
+| Release `v1.0.0` sin archivos | **Pendiente**, ver la sección 5 (archivo HTML único y release `v1.1.0`). |
+| Proyectos guardados con versiones anteriores | **Pendiente de verificar** que abren bien tras las claves estables; basta un archivo antiguo con datos inventados. Un proyecto con Manhattan no abrirá mientras esté deshabilitado. |
+| Deshacer tras un deshacer | **Pendiente** (fallo menor): una edición hecha en los 0,6 s siguientes se suma al paso anterior. |
+| Paleta apta para daltonismo | Hecho: Okabe-Ito está en el grupo de paletas seguras. |
+| Barras de error con mediana (rango intercuartílico) y tendencias curvas | Hecho (sección 2): polinomio de grado 2 o 3 y LOWESS. |
+| Flechas de variables en la ordenación | Hecho: dimensión «Variables para dibujar como flechas». |
+
+### 7.2 Gráficos que aún faltan
+
+Se comprobó contra la lista real de gráficos: rarefacción, rank-abundance, ridgeline, slope chart, regresión con
+tendencias y ordenación ya existen. Faltan:
+
+| Gráfico | Para qué se usa | Esfuerzo |
+|---|---|---|
+| PCoA y NMDS calculados desde una tabla de abundancias (ver 7.3) | Ecología de comunidades | Alto |
+| Raincloud (violín, caja y puntos juntos) | Distribución y datos individuales a la vez | Bajo |
+| Lollipop y dumbbell | Antes y después, comparación pareada | Bajo |
+| Curva precisión-recuerdo y matriz de confusión | Clasificadores, junto a la ROC | Bajo-medio |
+| Diagrama MA | Genómica, complemento del volcano | Bajo |
+| Gráfico ternario | Suelos, geoquímica, composiciones de tres partes | Medio |
+| Mosaico y tabla de contingencia con chi² | Variables categóricas | Medio |
+| Diagnóstico de regresión (residuos contra ajustados, distancia de Cook) | Validar modelos | Medio |
+| Swimmer plot y waterfall | Clínica y oncología | Bajo-medio |
+| Mapas (ver fila 16) | Biogeografía | Alto, etapa aparte |
+
+Fuera de alcance: logos de secuencia, pistas genómicas y espectrogramas (nicho).
+
+### 7.3 Ordenación calculada desde los datos
+
+Hoy la ordenación solo dibuja dos ejes ya calculados en otro programa y el biplot solo hace PCA. La propuesta, con la
+misma técnica del volcano (`requiredSets`, dos modos: «ejes ya calculados» y «tabla de abundancias»):
+
+- **Distancias:** Bray-Curtis, Jaccard, euclídea y Hellinger.
+- **PCoA:** descomposición de la matriz centrada (ya existe `jacobiEigen` en `linalg`), con el porcentaje de variación por eje.
+- **NMDS:** iterativo, con semilla fija para que el resultado se repita, y el estrés.
+- **PERMANOVA:** prueba de diferencia entre grupos con p por permutaciones, para reportar junto a la gráfica.
+- Contrastar los números con scikit-bio o SciPy antes de darlo por hecho.
+
