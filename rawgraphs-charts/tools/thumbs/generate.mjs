@@ -1077,6 +1077,42 @@ charts.venn = (S) =>
     .map(([x, y, g]) => circle(x, y, 48, `fill="${S.hue(g)}" fill-opacity="0.5" stroke="${S.line(g)}" stroke-width="2"`))
     .join('')
 
+// Combination bars on top, the dot matrix under them and the size of each set on the left
+charts.upset = (S) => {
+  const cols = [[0], [1], [0, 1], [1, 2], [0, 1, 2], [2]]
+  const heights = [66, 52, 40, 30, 20, 12]
+  const rows = [98, 116, 134]
+  const x0 = 124
+  const step = 30
+  const totals = [78, 62, 44]
+  let s = ''
+  cols.forEach((m, i) => {
+    const x = x0 + i * step
+    s += rect(x - 9, 82 - heights[i], 18, heights[i], m.length === 1 ? S.solid(m[0]) : S.solid(4), 2)
+    rows.forEach((y, r) => (s += circle(x, y, 5, `fill="${S.muted}"`)))
+    if (m.length > 1) s += line(x, rows[m[0]], x, rows[m[m.length - 1]], S.ink, 2.5)
+    m.forEach((r) => (s += circle(x, rows[r], 5, `fill="${S.ink}"`)))
+  })
+  rows.forEach((y, r) => (s += rect(L + 2 + (78 - totals[r]), y - 5, totals[r], 10, S.solid(r), 2)))
+  return s
+}
+
+// Three curves: a steep one (a few species dominate), a medium one and an even one
+charts.rankabundance = (S) => {
+  const curve = (a, k, n) => Array.from({ length: n }, (_, i) => [L + 14 + i * ((R - L - 40) / (n - 1)), T + 6 + (B - T - 14) * (1 - Math.exp(-k * i)) * a])
+  let s = frame(S, 3)
+  ;[
+    { a: 0.95, k: 0.45, n: 9, g: 0 },
+    { a: 0.7, k: 0.22, n: 12, g: 1 },
+    { a: 0.4, k: 0.12, n: 14, g: 3 },
+  ].forEach(({ a, k, n, g }) => {
+    const pts = curve(a, k, n)
+    s += pth('M' + pts.map((p) => p.map(n1).join(' ')).join('L'), S.stroke(g, 2.25))
+    pts.forEach((p) => (s += circle(p[0], p[1], 3.2, S.dot(g))))
+  })
+  return s
+}
+
 // ---------------------------------------------------------------- output
 const FILES = {
   alluvialdiagram: 'alluvialdiagram/alluvialdiagram_thumb.svg',
@@ -1108,12 +1144,14 @@ const FILES = {
   piechart: 'piechart/piechart_thumb.svg',
   radarchart: 'radarchart/radarchart_thumb.svg',
   radialbarchart: 'radialbarchart/radialbarchart_thumb.svg',
+  rankabundance: 'rankabundance/rankabundance_thumb.svg',
   rarefaction: 'rarefaction/rarefaction_thumb.svg',
   sankeydiagram: 'sankeydiagram/sankeydiagram_thumb.svg',
   slopechart: 'slopechart/slopechart_thumb.svg',
   streamgraph: 'streamgraph/streamgraph_thumb.svg',
   sunburst: 'sunburst/sunburst_thumb.svg',
   treemap: 'treemap/treemap_thumb.svg',
+  upset: 'upset/upset_thumb.svg',
   venn: 'venn/venn_thumb.svg',
   violinplot: 'violinplot/violinplot_thumb.svg',
   voronoidiagram: 'voronoidiagram/voronoidiagram_thumb.svg',

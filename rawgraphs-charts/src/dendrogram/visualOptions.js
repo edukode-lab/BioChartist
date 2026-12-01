@@ -71,6 +71,14 @@ export const visualOptions = {
     default: 'Size (descending)',
   },
 
+  branchLengths: {
+    type: 'boolean',
+    label: 'Draw branch lengths',
+    default: true,
+    group: 'chart',
+    requiredDimensions: ['length'],
+  },
+
   sizeOnlyLeaves: {
     type: 'boolean',
     label: 'Size only leaf nodes',

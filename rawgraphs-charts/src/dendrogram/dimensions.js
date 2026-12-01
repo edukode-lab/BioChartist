@@ -35,4 +35,13 @@ export const dimensions = [
     aggregation: true,
     aggregationDefault: 'csvDistinct',
   },
+  {
+    // BioChartist: the length of the branch that ends at the node the row describes
+    id: 'length',
+    name: 'Branch length',
+    validTypes: ['number'],
+    required: false,
+    aggregation: true,
+    aggregationDefault: 'mean',
+  },
 ]

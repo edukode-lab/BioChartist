@@ -38,6 +38,7 @@ export function render(
     maxDiameter,
     layout,
     sizeOnlyLeaves,
+    branchLengths,
     sortBy,
     // labels
     showHierarchyLabels,
@@ -108,6 +109,8 @@ export function render(
     .descendants()
     .filter((d) => d.data[0] === '') // select nodes with empty key
     .forEach((d) => {
+      // BioChartist: a row that stops at a level describes that node (its branch length)
+      if (d.data[1] && d.data[1].branch !== undefined) d.parent.ownLength = d.data[1].branch
       const index = d.parent.children.indexOf(d) // get its index in parent's children array
       d.parent.children.splice(index, 1) // remove it
 
@@ -145,6 +148,23 @@ export function render(
   }
 
   const root = tree(data)
+
+  // BioChartist: branch lengths place every node at its distance from the root (a phylogram)
+  const withLengths = !!branchLengths && !!(mapping.length && mapping.length.value)
+  if (withLengths) {
+    const own = (d) => {
+      const v = d.children ? d.ownLength : d.data[1].branch
+      return Number.isFinite(v) && v >= 0 ? v : 1
+    }
+    root.each((d) => {
+      d.depthLength = d.parent ? d.parent.depthLength + own(d) : 0
+    })
+    const reach = d3.max(root.descendants(), (d) => d.depthLength) || 1
+    const lengthScale = d3.scaleLinear().domain([0, reach]).range([0, chartWidth])
+    root.each((d) => {
+      d.y = lengthScale(d.depthLength)
+    })
+  }
 
   // add background
   d3.select(svgNode)

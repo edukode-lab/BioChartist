@@ -7,10 +7,10 @@ Lo que falta por hacer, ordenado por prioridad. Se actualiza al terminar cada pu
 
 | # | Gráfico | Para qué sirve | Esfuerzo |
 |---|---|---|---|
-| 1 | Curva rango-abundancia (Whittaker) | Dominancia y equidad de especies; complementa la rarefacción | Bajo |
+| 1 | ~~Curva rango-abundancia (Whittaker)~~ (hecho) | Dominancia y equidad de especies, una curva por sitio; ejemplo con los registros de la rarefacción | — |
 | 2 | Dispersión con recta de regresión e intervalo de confianza | Relaciones y su incertidumbre; R² y valor p escritos en la figura | Medio |
 | 3 | Ordenación (PCoA, NMDS, PCA) con elipses de confianza y flechas | Comparar comunidades por grupos. Entrada: coordenadas ya calculadas | Medio |
-| 4 | UpSet | Intersecciones de 5 o más conjuntos (el Venn llega a 4) | Medio |
+| 4 | ~~UpSet~~ (hecho) | Intersecciones de 2 o más conjuntos, con los mismos datos que el Venn | — |
 | 5 | Ridgeline (densidades apiladas) | Comparar la distribución de muchos grupos | Bajo |
 | 6 | Gráfico de bosque (forest plot) | Efectos con intervalo de confianza, metanálisis | Bajo |
 | 7 | Mapa de calor con dendrogramas (clustermap) | Agrupar especies y sitios por similitud | Alto |
@@ -34,9 +34,7 @@ grande de construir: merecen una etapa propia.
 - **Orientación** horizontal o vertical con un solo control en barras y barras apiladas.
 - **Leyenda**: número de columnas hecho (leyendas verticales). El orden manual ya existe en Nombres → categorías
   y la leyenda lo sigue. La leyenda a la derecha ensancha la figura si las columnas no caben.
-- **Iconos en el eje X** de barras apiladas pareadas.
-- **Árbol del dendrograma** con longitudes de rama.
-- **UpSet** para el caso de 5 o más conjuntos (ver punto 1.4).
+- **Árbol del dendrograma**: longitudes de rama hechas (variable "Longitud de rama"; una fila que termina en un nivel da la longitud de ese nodo interior).
 
 ## 3. Edición de la figura
 

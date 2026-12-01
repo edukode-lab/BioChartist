@@ -287,6 +287,16 @@ const TEMPLATES = {
     rows: sharedBins(),
     map: { set: [0], element: [1], color: [0] },
   },
+  'igraphs.upset': {
+    cols: [['sitio', 'site'], ['bin', 'bin']],
+    rows: sharedBins(),
+    map: { set: [0], element: [1], color: [0] },
+  },
+  'igraphs.rankabundance': {
+    cols: [['sitio', 'site'], ['trampa', 'trap'], ['bin', 'bin']],
+    rows: survey(),
+    map: { species: [2], group: [0], color: [0] },
+  },
   'igraphs.rarefaction': {
     cols: [['sitio', 'site'], ['trampa', 'trap'], ['bin', 'bin']],
     rows: survey(),

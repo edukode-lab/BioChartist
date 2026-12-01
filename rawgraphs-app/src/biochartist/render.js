@@ -88,6 +88,15 @@ export function translateNotes(node, lang) {
   node.querySelectorAll('text.ig-hist-ylabel').forEach((t) => {
     t.textContent = translate(lang, 'hist.y.' + t.getAttribute('data-measure'))
   })
+  node.querySelectorAll('text.ig-rank-ylabel').forEach((t) => {
+    t.textContent = translate(lang, 'rank.y.' + t.getAttribute('data-measure'))
+  })
+  node.querySelectorAll('text.ig-rank-xlabel').forEach((t) => {
+    t.textContent = translate(lang, 'rank.x')
+  })
+  node.querySelectorAll('text.ig-upset-message').forEach((t) => {
+    t.textContent = translate(lang, 'note.upset', { found: t.getAttribute('data-found') })
+  })
   node.querySelectorAll('text.ig-venn-message').forEach((t) => {
     t.textContent = translate(lang, 'note.venn', { found: t.getAttribute('data-found') })
   })

@@ -15,6 +15,12 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
     dataTypes,
     dimensions
   )
+  const lengthAggregator = getDimensionAggregator(
+    'length',
+    mapping,
+    dataTypes,
+    dimensions
+  )
   const labelAggregators = getDimensionAggregator(
     'label',
     mapping,
@@ -26,6 +32,7 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
   'color' in mapping ? null : (mapping.color = { value: undefined })
   'size' in mapping ? null : (mapping.size = { value: undefined })
   'label' in mapping ? null : (mapping.label = { value: undefined })
+  'length' in mapping ? null : (mapping.length = { value: undefined })
 
   const results = []
 
@@ -40,6 +47,10 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
         color: mapping.color.value
           ? colorAggregator(v.map((d) => d[mapping.color.value]))
           : 'cells color',
+        // BioChartist: the branch that ends at this node (not called length: d3 would read it as children)
+        branch: mapping.length.value
+          ? lengthAggregator(v.map((d) => d[mapping.length.value]))
+          : undefined,
         label: mapping.label.value
           ? mapping.label.value.map((label, i) => {
               return labelAggregators[i](v.map((d) => d[label]))
