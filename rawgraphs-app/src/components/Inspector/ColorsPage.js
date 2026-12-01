@@ -29,6 +29,8 @@ const REVERSE_ICON = (
   </svg>
 )
 
+const START = PALETTES.find((p) => p.id === 'petroleo')
+
 function PaletteList({ style, setStyle, defaultColors }) {
   const t = useT()
   const [all, setAll] = useState(false)
@@ -52,10 +54,12 @@ function PaletteList({ style, setStyle, defaultColors }) {
   return (
     <div className={S.palList} role="radiogroup" aria-label={t('style.palette')}>
       {row(PALETTES[0], defaultColors.length ? defaultColors : ['#1f77b4', '#ff7f0e', '#2ca02c'])}
+      {/* the colours new figures start with, always at hand */}
+      {row(START, stripColors(START))}
       {groups.map((g) => (
         <React.Fragment key={g}>
           <div className={S.palHead}>{t('palg.' + g)}</div>
-          {PALETTES.filter((p) => p.group === g).map((p) => row(p, stripColors(p)))}
+          {PALETTES.filter((p) => p.group === g && p.id !== START.id).map((p) => row(p, stripColors(p)))}
         </React.Fragment>
       ))}
       <button type="button" className={S.palMore} onClick={() => setAll((v) => !v)}>
