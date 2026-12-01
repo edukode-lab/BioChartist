@@ -1,7 +1,7 @@
 # Hoja de ruta de BioChartist
 
 Lo que falta por hacer, ordenado por prioridad. Se actualiza al terminar cada punto.
-Última revisión: 2026-11-30.
+Última revisión: 2026-12-01.
 
 ## 1. Gráficos nuevos
 
@@ -15,10 +15,21 @@ Lo que falta por hacer, ordenado por prioridad. Se actualiza al terminar cada pu
 | 6 | ~~Gráfico de bosque (forest plot)~~ (hecho) | Efectos con intervalo de confianza, efecto combinado fijo o aleatorio, Q e I²; contrastado con statsmodels | — |
 | 7 | ~~Mapa de calor con dendrogramas (clustermap)~~ (hecho) | Agrupa filas y columnas por similitud (distancia y enlace a elegir; estandarizar por fila o columna); agrupamiento idéntico al de SciPy | — |
 
-Según el campo de trabajo, a valorar más adelante: curvas de supervivencia (Kaplan–Meier), curva ROC,
-volcán y Manhattan (genómica), Bland–Altman y QQ plot, árbol filogenético con longitudes de rama,
-y mapas (puntos de registros y coropletas). Los mapas son lo más pedido en biodiversidad y lo más
-grande de construir: merecen una etapa propia.
+Siguiente tanda, por utilidad frente a esfuerzo:
+
+| # | Gráfico | Para qué sirve | Prioridad |
+|---|---|---|---|
+| 8 | Volcán (log₂FC frente a −log₁₀ p, con umbrales) | Expresión diferencial; es una dispersión con líneas de referencia | Alta |
+| 9 | Bland–Altman | Concordancia entre dos métodos de medida | Alta |
+| 10 | QQ plot | Comprobar normalidad | Alta |
+| 11 | Curva ROC con AUC | Capacidad de una medida para separar dos clases | Alta |
+| 12 | Kaplan–Meier (IC y log-rank; contrastar con `lifelines`) | Supervivencia o tiempo hasta un evento | Media |
+| 13 | Biplot y scree plot | Variables y varianza explicada por eje en la ordenación | Media |
+| 14 | Dosis-respuesta (logística de 4 parámetros, EC50) | Bioensayos y ecotoxicología | Media |
+| 15 | Manhattan | Solo si hay datos genómicos | Media |
+| 16 | Mapas (puntos de registros y coropletas) | Lo más pedido en biodiversidad; merece una etapa propia | Grande |
+
+También a valorar según el campo de trabajo: árbol filogenético con longitudes de rama.
 
 ## 2. Mejoras a gráficos existentes
 
@@ -74,7 +85,27 @@ Pendiente:
   hay palabras repetidas. No se puede comprobar sin un proyecto antiguo real; las claves de los textos
   (`palabra#n`) no han cambiado.
 
-## 5. Notas
+## 5. Distribución (después de los nuevos ajustes y gráficos)
+
+Hoy se descarga el código fuente y `BioChartist.bat` instala Node.js y las dependencias y arranca el
+servidor de desarrollo. Es pesado para quien solo quiere usar la aplicación (solo las dependencias de la
+aplicación ocupan 179 MB), requiere internet y puede pedir permisos de administrador. La compilación de
+producción ocupa 9,6 MB y todo se procesa en el navegador (se compiló para medirla; no se probó en ejecución).
+
+- **Para usuarios:** generar un único archivo HTML que se abra con doble clic, sin instalar nada. Hay que
+  incrustar los ejemplos y las fuentes, que hoy se cargan con `fetch` y no funcionan desde un archivo local.
+  Probarlo antes de publicarlo.
+- **Release `v1.1.0`:** adjuntar ese archivo. La `v1.0.0` quedó sin archivos adjuntos y sus notas nombran
+  `iGraphs.bat`, que ya no existe. El repositorio es privado: solo descarga quien tenga acceso.
+- **Opcional:** publicar la misma compilación como página web (GitHub Pages con repositorio privado exige plan
+  de pago y la página sería pública).
+- **Lanzador:** `BioChartist.bat` cierra por la fuerza lo que escuche en el puerto 3000 si no le responde;
+  podría cerrar otro programa.
+- **Limpieza del repositorio:** revisar si sobran `rawgraphs-core/website`, `rawgraphs-charts/example` y los
+  flujos de `rawgraphs-app/.github` (no se ejecutan por estar en una subcarpeta). Comprobar que no se usan
+  antes de borrar.
+
+## 6. Notas
 
 - Las posiciones, giros, grupos y estilos propios se guardan con una clave por parte. Si cambian los datos
   o el tipo de gráfico, el orden de las partes cambia y lo guardado puede quedar sobre otras.
