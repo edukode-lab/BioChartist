@@ -95,6 +95,7 @@ export function FrameSection({ style, setStyle }) {
   const set = setter(setStyle)
   return (
     <Section title={t('style.frame')}>
+      <ToggleField label={t('style.fitCanvas')} value={style.fitCanvas !== false} onChange={set('fitCanvas')} />
       <SliderField label={t('style.padding')} value={style.padding} onChange={set('padding')} min={0} max={80} unit=" px" />
       <ToggleField label={t('style.border')} value={style.borderShow} onChange={set('borderShow')} />
       {style.borderShow && (

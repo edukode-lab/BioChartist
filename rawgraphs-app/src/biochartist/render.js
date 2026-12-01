@@ -5,6 +5,7 @@ import {
   getDefaultOptionsValues,
 } from '@rawgraphs/rawgraphs-core'
 import { tagParts } from './labelDrag'
+import { fitToCanvas } from './fitCanvas'
 import { applyGlobalStyle, hasContinuousScale, isNeutral, parseRgb, strokeFor } from './globalStyle'
 import { translate } from './i18n'
 
@@ -358,6 +359,8 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style, 
     // stable keys for the parts, before the style or the language change anything
     tagParts(node.querySelector('svg'))
     translateNotes(node, lang)
+    // anything the chart drew beyond its canvas is brought back inside (Style > Size can turn this off)
+    if (!style || style.fitCanvas !== false) fitToCanvas(node.querySelector('svg'))
     const colors = colorCategories(viz, mappedData, mapping)
     const styled = style ? applyGlobalStyle(node, { ...style, shapeStroke: strokeFor(style, chart.metadata.id) || null }, options, colors) : { palette: null }
     const hasAxes = !!node.querySelector('.domain, .tick')

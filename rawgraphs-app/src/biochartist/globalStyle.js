@@ -144,6 +144,7 @@ export const DEFAULT_STYLE = {
   borderColor: '#c9ced6',
   borderWidth: 1,
   padding: 0,
+  fitCanvas: true, // content that sticks out of the canvas is moved (and reduced) to fit
 }
 
 const NS = 'http://www.w3.org/2000/svg'

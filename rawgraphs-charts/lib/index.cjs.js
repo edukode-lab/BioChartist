@@ -599,12 +599,18 @@ function render$X(svgNode, data, visualOptions, mapping, originalData, styles) {
   d3__namespace.select(svgNode).append('rect').attr('width', width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
   const svg = d3__namespace.select(svgNode).append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')').attr('id', 'viz');
 
+  // the widest arc would be half as high as the chart is wide: squash every arc by the same factor
+  // so that the tallest one stays inside the canvas (the arcs keep their shape, as half ellipses)
+  const longest = d3__namespace.max(graph.links, d => Math.abs(d.source.x - d.target.x) / 2) || 1;
+  const room = (sameSide ? chartHeight - maxDiameter : chartHeight / 2) - widthScale(d3__namespace.max(graph.links, d => d.value) || 0) / 2;
+  const squash = Math.min(1, Math.max(room, 1) / longest);
+
   // draw links
   const arcs = svg.append('g').attr('id', 'arcs');
   arcs.selectAll('path').data(graph.links).enter().append('path').attr('d', d => {
     const r = Math.abs(d.source.x - d.target.x) / 2;
     const sweep = sameSide ? d.source.x < d.target.x ? 1 : 0 : 1;
-    return `M${d.source.x},${d.source.y}A${r},${r} 0,0,${sweep} ${d.target.x},${d.target.y}`;
+    return `M${d.source.x},${d.source.y}A${r},${r * squash} 0,0,${sweep} ${d.target.x},${d.target.y}`;
   }).attr('fill', 'none').attr('stroke', 'gray').attr('stroke-width', d => widthScale(d.value)).attr('opacity', linkOpacity);
 
   // draw nodes

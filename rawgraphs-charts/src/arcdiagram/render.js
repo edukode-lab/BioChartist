@@ -130,6 +130,12 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     .attr('transform', 'translate(' + margin.left + ',' + margin.top + ')')
     .attr('id', 'viz')
 
+  // the widest arc would be half as high as the chart is wide: squash every arc by the same factor
+  // so that the tallest one stays inside the canvas (the arcs keep their shape, as half ellipses)
+  const longest = d3.max(graph.links, (d) => Math.abs(d.source.x - d.target.x) / 2) || 1
+  const room = (sameSide ? chartHeight - maxDiameter : chartHeight / 2) - widthScale(d3.max(graph.links, (d) => d.value) || 0) / 2
+  const squash = Math.min(1, Math.max(room, 1) / longest)
+
   // draw links
   const arcs = svg.append('g').attr('id', 'arcs')
 
@@ -143,7 +149,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
 
       const sweep = sameSide ? (d.source.x < d.target.x ? 1 : 0) : 1
 
-      return `M${d.source.x},${d.source.y}A${r},${r} 0,0,${sweep} ${d.target.x},${d.target.y}`
+      return `M${d.source.x},${d.source.y}A${r},${r * squash} 0,0,${sweep} ${d.target.x},${d.target.y}`
     })
     .attr('fill', 'none')
     .attr('stroke', 'gray')
