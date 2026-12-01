@@ -219,7 +219,8 @@ describe('rank tests', () => {
 
 // Reference values from SciPy 1.18.1 (scipy.stats): kruskal, mannwhitneyu(method='asymptotic',
 // use_continuity=True), chi2.sf; Dunn's z and p are built from rankdata and tiecorrect with
-// norm.sf and a Holm step-down, apart from the code under test.
+// norm.sf and a Holm step-down, apart from the code under test. The adjusted p of Dunn's test
+// are identical to those of scikit-posthocs 0.18.0 (posthoc_dunn, p_adjust='holm').
 const SCIPY_RANK = {
   "kruskal": [
     {
