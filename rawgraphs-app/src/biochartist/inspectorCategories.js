@@ -22,6 +22,11 @@ const BY_ID = {
   legendWidth: 'legend',
   yOrigin: 'axes',
   yLog: 'axes',
+  xLog: 'axes',
+  refShow: 'axes', // a reference line belongs with the axes it is drawn against
+  refAxis: 'axes',
+  refValue: 'axes',
+  refLabel: 'axes',
   yManual: 'axes',
   yMin: 'axes',
   yMax: 'axes',

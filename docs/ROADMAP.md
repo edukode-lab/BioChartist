@@ -25,11 +25,12 @@ grande de construir: merecen una etapa propia.
 - **Significancia**: ya está en media ± error, cajas, violín y barras (en barras, cuando la medida se agrega con
   media o mediana). La tabla de estadística del panel también sirve para barras (una por serie). Kruskal–Wallis, Mann–Whitney y chi-cuadrado están contrastados con SciPy 1.18, y Dunn con Holm coincide con
   scikit-posthocs 0.18 (`posthoc_dunn`).
-- **Escala logarítmica**: ya está en cajas, media ± error y líneas (solo valores positivos; sin ellos vuelve a la
-  lineal). Queda fuera en barras y violín a propósito: la barra parte de cero y la densidad pierde sentido en log.
-  Pendiente: histograma, dispersión y burbujas.
-- **Línea de referencia** con etiqueta: hecha en media ± error, cajas, violín, barras (vertical y horizontal) y
-  líneas. Pendiente: dispersión, burbujas e histograma.
+- **Escala logarítmica**: ya está en cajas, media ± error, líneas y burbujas (ejes X e Y; solo valores positivos y
+  sin eje que empiece en 0; si no, vuelve a la lineal). Queda fuera, a propósito, en barras y violín (la barra parte de
+  cero y la densidad pierde sentido), en el histograma (los intervalos serían de otro ancho) y en la regresión (la recta
+  se ajusta en la escala original).
+- **Línea de referencia** con etiqueta: hecha en media ± error, cajas, violín, barras, líneas, histograma, burbujas,
+  regresión y ridgeline (en dispersiones, sobre el eje X o el Y).
 - **Orientación** horizontal o vertical con un solo control en barras y barras apiladas.
 - **Leyenda**: número de columnas hecho (leyendas verticales). El orden manual ya existe en Nombres → categorías
   y la leyenda lo sigue. La leyenda a la derecha ensancha la figura si las columnas no caben.

@@ -1,3 +1,5 @@
+import { refOptionsXY } from '../refline'
+
 // BioChartist: options of the scatter plot with regression
 export const visualOptions = {
   marginTop: { type: 'number', label: 'Margin (top)', default: 20, group: 'artboard' },
@@ -57,6 +59,8 @@ export const visualOptions = {
     group: 'labels',
     disabled: { showLine: false },
   },
+
+  ...refOptionsXY,
 
   xManual: { type: 'boolean', label: 'Set X range manually', default: false, group: 'chart' },
   xMin: { type: 'number', label: 'X minimum', default: 0, group: 'chart', disabled: { xManual: false } },

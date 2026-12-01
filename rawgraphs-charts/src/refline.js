@@ -58,3 +58,23 @@ export function drawRefLine(svg, { scale, value, label, length, styles, horizont
     text.attr('x', length).attr('y', p - 4).attr('text-anchor', 'end')
   }
 }
+
+/** The same options for scatter plots, where the value can be on either axis. */
+export const refOptionsXY = {
+  refShow: refOptions.refShow,
+  refAxis: {
+    type: 'text',
+    label: 'Reference line on',
+    group: 'chart',
+    options: [
+      { label: 'Y axis (horizontal line)', value: 'y' },
+      { label: 'X axis (vertical line)', value: 'x' },
+    ],
+    default: 'y',
+    disabled: {
+      refShow: false,
+    },
+  },
+  refValue: refOptions.refValue,
+  refLabel: refOptions.refLabel,
+}

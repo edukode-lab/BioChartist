@@ -1832,6 +1832,29 @@ function drawRefLine(svg, {
   }
 }
 
+/** The same options for scatter plots, where the value can be on either axis. */
+const refOptionsXY = {
+  refShow: refOptions.refShow,
+  refAxis: {
+    type: 'text',
+    label: 'Reference line on',
+    group: 'chart',
+    options: [{
+      label: 'Y axis (horizontal line)',
+      value: 'y'
+    }, {
+      label: 'X axis (vertical line)',
+      value: 'x'
+    }],
+    default: 'y',
+    disabled: {
+      refShow: false
+    }
+  },
+  refValue: refOptions.refValue,
+  refLabel: refOptions.refLabel
+};
+
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
 const formatValue$5 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
@@ -4308,6 +4331,12 @@ function render$A(svgNode, data, visualOptions, mapping, originalData, styles) {
     xOrigin,
     yOrigin,
     xManual,
+    xLog,
+    yLog,
+    refShow,
+    refAxis,
+    refValue,
+    refLabel,
     xMin,
     xMax,
     yManual,
@@ -4461,7 +4490,11 @@ function render$A(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // create scales
     // x scale
-    const xScale = mapping.x.dataType.type === 'date' ? d3__namespace.scaleTime() : d3__namespace.scaleLinear();
+    // BioChartist: a logarithmic axis needs positive numbers (not dates, and not an axis that starts at 0)
+    const positiveDomain = d => Number.isFinite(d[0]) && d[0] > 0 && d[1] > 0;
+    const xLogOn = !!xLog && mapping.x.dataType.type !== 'date' && positiveDomain(manualRange(xManual, xMin, xMax) || xDomain);
+    const yLogOn = !!yLog && mapping.y.dataType.type !== 'date' && positiveDomain(manualRange(yManual, yMin, yMax) || yDomain);
+    const xScale = mapping.x.dataType.type === 'date' ? d3__namespace.scaleTime() : xLogOn ? d3__namespace.scaleLog() : d3__namespace.scaleLinear();
 
     // The bubbles are as big as maxRadius: with room of that size on each side none of them
     // crosses an axis (the axis lines are redrawn full length below)
@@ -4475,7 +4508,7 @@ function render$A(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // y scale
 
-    const yScale = mapping.y.dataType.type === 'date' ? d3__namespace.scaleTime() : d3__namespace.scaleLinear();
+    const yScale = mapping.y.dataType.type === 'date' ? d3__namespace.scaleTime() : yLogOn ? d3__namespace.scaleLog() : d3__namespace.scaleLinear();
     yScale.domain(yRange || yDomain).rangeRound([seriesHeight - inset, inset]);
     if (yRange) yScale.clamp(true);else yScale.nice();
 
@@ -4512,6 +4545,22 @@ function render$A(svgNode, data, visualOptions, mapping, originalData, styles) {
     const axisLayer = selection.append('g').attr('id', 'axis');
     axisLayer.append('g').call(xAxis);
     axisLayer.append('g').call(yAxis);
+    if (refShow) {
+      drawRefLine(selection, refAxis === 'x' ? {
+        scale: xScale,
+        value: refValue,
+        label: refLabel,
+        length: seriesHeight,
+        styles,
+        horizontal: true
+      } : {
+        scale: yScale,
+        value: refValue,
+        label: refLabel,
+        length: seriesWidth,
+        styles
+      });
+    }
     if (inset) {
       // the scales start inside the plot, the axis lines still run from edge to edge
       axisLayer.select('g:nth-child(1) > .domain').attr('d', `M0.5,6V0.5H${seriesWidth + 0.5}V6`);
@@ -4666,6 +4715,25 @@ const visualOptions$A = {
     group: 'chart',
     requiredDimensions: ['x', 'y']
   },
+  xLog: {
+    type: 'boolean',
+    label: 'Logarithmic X scale',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['x', 'y']
+  },
+  yLog: {
+    type: 'boolean',
+    label: 'Logarithmic Y scale',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['x', 'y']
+  },
+  // like the other options of the axes, only once the two axes have a variable
+  ...Object.fromEntries(Object.entries(refOptionsXY).map(([k, v]) => [k, {
+    ...v,
+    requiredDimensions: ['x', 'y']
+  }])),
   xManual: {
     type: 'boolean',
     label: 'Set X range manually',
@@ -15405,6 +15473,10 @@ function render$9(svgNode, data, visualOptions, mapping, originalData, styles) {
     yManual,
     yMin,
     yMax,
+    refShow,
+    refAxis,
+    refValue,
+    refLabel,
     showLegend,
     legendWidth,
     colorScale
@@ -15475,6 +15547,22 @@ function render$9(svgNode, data, visualOptions, mapping, originalData, styles) {
       })))).attr('fill', 'none').attr('stroke', color).attr('stroke-width', strokeWidth);
     }
   });
+  if (refShow) {
+    drawRefLine(svg, refAxis === 'x' ? {
+      scale: xScale,
+      value: refValue,
+      label: refLabel,
+      length: chartHeight,
+      styles,
+      horizontal: true
+    } : {
+      scale: yScale,
+      value: refValue,
+      label: refLabel,
+      length: chartWidth,
+      styles
+    });
+  }
 
   // the numbers a paper reports, one line per group under the x axis title
   if (statsLines) {
@@ -15597,6 +15685,7 @@ const visualOptions$9 = {
       showLine: false
     }
   },
+  ...refOptionsXY,
   xManual: {
     type: 'boolean',
     label: 'Set X range manually',
@@ -17542,6 +17631,9 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
     curveWidth,
     showCounts,
     xManual,
+    refShow,
+    refValue,
+    refLabel,
     xMin,
     xMax,
     yManual,
@@ -17631,6 +17723,16 @@ function render$4(svgNode, data, visualOptions, mapping, originalData, styles) {
   const yScale = d3__namespace.scaleLinear().domain(yRange || [0, Math.max(top, curveTop) * 1.05]).range([chartHeight, 0]);
   if (yRange) yScale.clamp(true);else yScale.nice();
   svg.append('g').attr('id', 'y axis').call(d3__namespace.axisLeft(yScale).ticks(6)).append('text').attr('class', 'ig-hist-ylabel').attr('data-measure', yMeasure).styles(styles.axisLabel).attr('x', 0).attr('y', -10).attr('text-anchor', 'start').text(yMeasure === 'proportion' ? 'Proportion' : yMeasure === 'density' ? 'Density' : 'Count');
+  if (refShow) {
+    drawRefLine(svg, {
+      scale: xScale,
+      value: refValue,
+      label: refLabel,
+      length: chartHeight,
+      styles,
+      horizontal: true
+    });
+  }
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3__namespace.axisBottom(xScale).ticks(Math.max(2, Math.min(10, Math.floor(chartWidth / 70))))).append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 36).attr('text-anchor', 'middle').text(mapping.value.value);
   const clipId = 'ig-hist-clip-' + Math.random().toString(36).slice(2, 8);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -1).attr('y', -1).attr('width', chartWidth + 2).attr('height', chartHeight + 2);
@@ -17795,6 +17897,7 @@ const visualOptions$4 = {
     default: false,
     group: 'labels'
   },
+  ...refOptions,
   xManual: {
     type: 'boolean',
     label: 'Set X range manually',

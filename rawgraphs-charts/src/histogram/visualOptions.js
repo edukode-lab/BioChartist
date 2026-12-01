@@ -1,3 +1,5 @@
+import { refOptions } from '../refline'
+
 // BioChartist: options of the histogram
 export const visualOptions = {
   marginTop: { type: 'number', label: 'Margin (top)', default: 30, group: 'artboard' },
@@ -88,6 +90,8 @@ export const visualOptions = {
     default: false,
     group: 'labels',
   },
+
+  ...refOptions,
 
   xManual: { type: 'boolean', label: 'Set X range manually', default: false, group: 'chart' },
   xMin: { type: 'number', label: 'X minimum', default: 0, group: 'chart', disabled: { xManual: false } },

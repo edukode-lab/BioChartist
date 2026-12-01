@@ -3,6 +3,7 @@ import { legend, dateFormats, labelsOcclusion } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
 import { createXAxis, createYAxis, manualRange } from '../charts-utils'
+import { drawRefLine } from '../refline'
 
 export function render(
   svgNode,
@@ -19,6 +20,12 @@ export function render(
     xOrigin,
     yOrigin,
     xManual,
+    xLog,
+    yLog,
+    refShow,
+    refAxis,
+    refValue,
+    refLabel,
     xMin,
     xMax,
     yManual,
@@ -239,8 +246,12 @@ export function render(
 
     // create scales
     // x scale
+    // BioChartist: a logarithmic axis needs positive numbers (not dates, and not an axis that starts at 0)
+    const positiveDomain = (d) => Number.isFinite(d[0]) && d[0] > 0 && d[1] > 0
+    const xLogOn = !!xLog && mapping.x.dataType.type !== 'date' && positiveDomain((manualRange(xManual, xMin, xMax) || xDomain))
+    const yLogOn = !!yLog && mapping.y.dataType.type !== 'date' && positiveDomain((manualRange(yManual, yMin, yMax) || yDomain))
     const xScale =
-      mapping.x.dataType.type === 'date' ? d3.scaleTime() : d3.scaleLinear()
+      mapping.x.dataType.type === 'date' ? d3.scaleTime() : xLogOn ? d3.scaleLog() : d3.scaleLinear()
 
     // The bubbles are as big as maxRadius: with room of that size on each side none of them
     // crosses an axis (the axis lines are redrawn full length below)
@@ -256,7 +267,7 @@ export function render(
     // y scale
 
     const yScale =
-      mapping.y.dataType.type === 'date' ? d3.scaleTime() : d3.scaleLinear()
+      mapping.y.dataType.type === 'date' ? d3.scaleTime() : yLogOn ? d3.scaleLog() : d3.scaleLinear()
 
     yScale.domain(yRange || yDomain).rangeRound([seriesHeight - inset, inset])
     if (yRange) yScale.clamp(true)
@@ -296,6 +307,15 @@ export function render(
 
     axisLayer.append('g').call(xAxis)
     axisLayer.append('g').call(yAxis)
+
+    if (refShow) {
+      drawRefLine(
+        selection,
+        refAxis === 'x'
+          ? { scale: xScale, value: refValue, label: refLabel, length: seriesHeight, styles, horizontal: true }
+          : { scale: yScale, value: refValue, label: refLabel, length: seriesWidth, styles }
+      )
+    }
 
     if (inset) {
       // the scales start inside the plot, the axis lines still run from edge to edge

@@ -3,6 +3,7 @@ import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import { linearFit } from './stats'
 import { manualRange } from '../charts-utils'
+import { drawRefLine } from '../refline'
 
 // BioChartist: scatter plot with a least squares line per group and its 95% interval
 
@@ -38,6 +39,10 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     yManual,
     yMin,
     yMax,
+    refShow,
+    refAxis,
+    refValue,
+    refLabel,
     showLegend,
     legendWidth,
     colorScale,
@@ -183,6 +188,15 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
         .attr('stroke-width', strokeWidth)
     }
   })
+
+  if (refShow) {
+    drawRefLine(
+      svg,
+      refAxis === 'x'
+        ? { scale: xScale, value: refValue, label: refLabel, length: chartHeight, styles, horizontal: true }
+        : { scale: yScale, value: refValue, label: refLabel, length: chartWidth, styles }
+    )
+  }
 
   // the numbers a paper reports, one line per group under the x axis title
   if (statsLines) {

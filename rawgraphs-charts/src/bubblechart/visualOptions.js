@@ -1,3 +1,5 @@
+import { refOptionsXY } from '../refline'
+
 export const visualOptions = {
   marginTop: {
     type: 'number',
@@ -63,6 +65,25 @@ export const visualOptions = {
     group: 'chart',
     requiredDimensions: ['x', 'y'],
   },
+
+  xLog: {
+    type: 'boolean',
+    label: 'Logarithmic X scale',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['x', 'y'],
+  },
+
+  yLog: {
+    type: 'boolean',
+    label: 'Logarithmic Y scale',
+    default: false,
+    group: 'chart',
+    requiredDimensions: ['x', 'y'],
+  },
+
+  // like the other options of the axes, only once the two axes have a variable
+  ...Object.fromEntries(Object.entries(refOptionsXY).map(([k, v]) => [k, { ...v, requiredDimensions: ['x', 'y'] }])),
 
   xManual: {
     type: 'boolean',

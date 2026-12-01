@@ -2,6 +2,7 @@ import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import { manualRange } from '../charts-utils'
+import { drawRefLine } from '../refline'
 
 // BioChartist: histogram of one measurement, one set of bars per group
 
@@ -64,6 +65,9 @@ export function render(
     curveWidth,
     showCounts,
     xManual,
+    refShow,
+    refValue,
+    refLabel,
     xMin,
     xMax,
     yManual,
@@ -164,6 +168,10 @@ export function render(
     .attr('y', -10)
     .attr('text-anchor', 'start')
     .text(yMeasure === 'proportion' ? 'Proportion' : yMeasure === 'density' ? 'Density' : 'Count')
+
+  if (refShow) {
+    drawRefLine(svg, { scale: xScale, value: refValue, label: refLabel, length: chartHeight, styles, horizontal: true })
+  }
 
   svg.append('g').attr('id', 'x axis')
     .attr('transform', `translate(0,${chartHeight})`)
