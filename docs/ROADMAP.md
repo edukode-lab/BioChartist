@@ -26,12 +26,12 @@ Siguiente tanda, por utilidad frente a esfuerzo:
 | 12 | ~~Kaplan–Meier~~ (hecho) | IC al 95 %, censurados, mediana, número en riesgo y log-rank; contrastado con `lifelines` | — |
 | 13 | ~~Biplot y scree plot~~ (hecho) | PCA de las columnas numéricas, flechas de las variables, elipses y varianza por componente; contrastado con NumPy | — |
 | 14 | ~~Dosis-respuesta~~ (hecho) | Logística de 4 parámetros por grupo, EC50 con IC, extremos fijables y dosis 0; contrastada con SciPy | — |
-| 15 | Manhattan | Solo si hay datos genómicos | Media |
+| 15 | ~~Manhattan~~ (hecho) | −log₁₀ p a lo largo de los cromosomas, umbrales del genoma y sugestivo, nombre de cada pico y aligerado de puntos superpuestos | — |
 | 16 | Mapas (puntos de registros y coropletas) | Lo más pedido en biodiversidad; merece una etapa propia | Grande |
 
-Las miniaturas de los gráficos 15 y 16 ya están dibujadas en `rawgraphs-charts/tools/thumbs/planned/`
+La miniatura del gráfico 16 ya está dibujada en `rawgraphs-charts/tools/thumbs/planned/`
 (`node tools/thumbs/generate.mjs --planned`). Al construir cada gráfico, pasar su entrada de `PLANNED` a `FILES`.
-La del mapa es esquemática.
+Es esquemática.
 
 También a valorar según el campo de trabajo: árbol filogenético con longitudes de rama.
 

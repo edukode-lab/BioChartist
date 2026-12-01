@@ -208,6 +208,22 @@ function inhibition() {
   return rows
 }
 
+// markers on six chromosomes of an invented genome, with one clear peak and a weaker one
+function association() {
+  const rand = rng(79)
+  const rows = []
+  ;[1, 2, 3, 4, 5, 6].forEach((chromosome) => {
+    for (let i = 0; i < 60; i++) {
+      const position = 100000 + i * 150000 + Math.round(rand() * 60000)
+      let score = -Math.log10(1 - rand())
+      if (chromosome === 2 && i >= 28 && i <= 34) score = 9.5 - Math.abs(i - 31) * 1.4 + rand()
+      if (chromosome === 5 && i >= 10 && i <= 13) score = 5.8 - Math.abs(i - 11) * 0.8 + rand() * 0.5
+      rows.push([`M${chromosome}-${String(i + 1).padStart(2, '0')}`, `chr${chromosome}`, position, Number(Math.pow(10, -score).toPrecision(3))])
+    }
+  })
+  return rows
+}
+
 // two markers in diseased and healthy samples, the first one better
 function markers() {
   const rand = rng(53)
@@ -489,6 +505,11 @@ const TEMPLATES = {
     cols: [['compuesto', 'compound'], ['concentracion', 'concentration'], ['inhibicion_pct', 'inhibition_pct']],
     rows: inhibition(),
     map: { group: [0], dose: [1], response: [2], color: [0] },
+  },
+  'igraphs.manhattan': {
+    cols: [['marcador', 'marker'], ['cromosoma', 'chromosome'], ['posicion_pb', 'position_bp'], ['valor_p', 'p_value']],
+    rows: association(),
+    map: { label: [0], chromosome: [1], position: [2], pvalue: [3] },
   },
   'igraphs.forestplot': {
     cols: [['estudio', 'study'], ['razon_de_momios', 'odds_ratio'], ['inferior', 'lower'], ['superior', 'upper'], ['tamano_muestra', 'sample_size'], ['region', 'region']],

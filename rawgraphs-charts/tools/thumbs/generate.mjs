@@ -1370,9 +1370,10 @@ charts.choroplethmap = (S) => {
 
 // Thumbnails drawn ahead of their charts: move each entry to FILES (as '<id>/<id>_thumb.svg')
 // when the chart exists.
-const PLANNED = ['manhattan', 'choroplethmap']
+const PLANNED = ['choroplethmap']
 
 const FILES = {
+  manhattan: 'manhattan/manhattan_thumb.svg',
   kaplanmeier: 'kaplanmeier/kaplanmeier_thumb.svg',
   biplot: 'biplot/biplot_thumb.svg',
   doseresponse: 'doseresponse/doseresponse_thumb.svg',

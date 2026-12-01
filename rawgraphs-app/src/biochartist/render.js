@@ -187,6 +187,9 @@ export function translateNotes(node, lang) {
       kind: translate(lang, t.getAttribute('data-paired') === '1' ? 'roc.paired' : 'roc.independent'),
     })
   })
+  node.querySelectorAll('text.ig-manhattan-xlabel').forEach((t) => {
+    t.textContent = translate(lang, 'manhattan.xlabel')
+  })
   node.querySelectorAll('text.ig-upset-message').forEach((t) => {
     t.textContent = translate(lang, 'note.upset', { found: t.getAttribute('data-found') })
   })

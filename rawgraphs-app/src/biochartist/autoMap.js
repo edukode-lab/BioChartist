@@ -32,6 +32,8 @@ Object.assign(NAME_HINTS, {
   duration: /(time|tiempo|duraci|duration|surviv|superviv|follow|seguimiento|d[ií]as|days|semanas|weeks|meses|months|horas|hours)/i,
   event: /(event|evento|status|estado|dead|death|muert|censor|falla|fail)/i,
   dose: /(dose|dosis|conc|concentra)/i,
+  chromosome: /(^chr|chrom|cromosom)/i,
+  position: /(^pos|position|posici|^bp$|^pb$|_bp$|coord)/i,
   response: /(response|respuesta|inhib|viab|mortal|mortality|activ|effect|efecto|germin|growth|crecim)/i,
 })
 const VALUE_LIKE = new Set(['size', 'value', 'y'])

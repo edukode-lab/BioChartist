@@ -328,6 +328,12 @@ export const OPTION_LABELS_ES = {
   'Share of points in each local fit (LOWESS)': 'Fracción de puntos en cada ajuste local (LOWESS)',
   'Error bars (of a mean, or the quartiles of a median)': 'Barras de error (de una media, o cuartiles de una mediana)',
   'Compare the curves (DeLong test, up to 3)': 'Comparar las curvas (prueba de DeLong, hasta 3)',
+  'Genome-wide threshold (p-value)': 'Umbral del genoma completo (valor p)',
+  'Suggestive threshold (p-value)': 'Umbral sugestivo (valor p)',
+  'Draw only one point where they overlap (lighter figure)': 'Dibujar un solo punto donde se superponen (figura más liviana)',
+  'Color of the 1st, 3rd, 5th… chromosomes': 'Color de los cromosomas 1.º, 3.º, 5.º…',
+  'Color of the 2nd, 4th, 6th… chromosomes': 'Color de los cromosomas 2.º, 4.º, 6.º…',
+  'Color over the genome-wide threshold': 'Color sobre el umbral del genoma completo',
 }
 
 export const OPTION_VALUES_ES = {
