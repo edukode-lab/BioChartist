@@ -315,6 +315,18 @@ function trials() {
   })
 }
 
+// records of an invented survey: four groups, each with a few kinds
+function surveyGroups() {
+  const rand = rng(139)
+  const groups = [
+    ['Aves', ['Paseriformes', 'Rapaces', 'Acuáticas'], [55, 25, 20]],
+    ['Mamíferos', ['Roedores', 'Murciélagos', 'Carnívoros'], [30, 22, 10]],
+    ['Reptiles', ['Lagartos', 'Serpientes'], [28, 22]],
+    ['Anfibios', ['Ranas', 'Salamandras'], [26, 12]],
+  ]
+  return groups.flatMap(([group, kinds, counts]) => kinds.map((kind, i) => [group, kind, counts[i] + Math.round(rand() * 2)]))
+}
+
 // two markers in diseased and healthy samples, the first one better
 function markers() {
   const rand = rng(53)
@@ -641,6 +653,11 @@ const TEMPLATES = {
     cols: [['estudio', 'study'], ['diferencia_estandarizada', 'standardized_difference'], ['error_estandar', 'standard_error']],
     rows: trials(),
     map: { label: [0], estimate: [1], stderr: [2] },
+  },
+  'igraphs.subpies': {
+    cols: [['grupo', 'group'], ['subgrupo', 'subgroup'], ['registros', 'records']],
+    rows: surveyGroups(),
+    map: { group: [0], subgroup: [1], size: [2] },
   },
   'igraphs.forestplot': {
     cols: [['estudio', 'study'], ['razon_de_momios', 'odds_ratio'], ['inferior', 'lower'], ['superior', 'upper'], ['tamano_muestra', 'sample_size'], ['region', 'region']],

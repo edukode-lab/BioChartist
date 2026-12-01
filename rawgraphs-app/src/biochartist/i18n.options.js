@@ -391,6 +391,11 @@ export const OPTION_LABELS_ES = {
   'Show the pseudo 95% limits': 'Mostrar los límites pseudo 95%',
   'Shade the significance around no effect (p 0.1, 0.05, 0.01)': 'Sombrear la significancia alrededor del efecto nulo (p 0,1, 0,05, 0,01)',
   'Write the name of each study': 'Escribir el nombre de cada estudio',
+  'Size each sub-pie by the total of its group': 'Tamaño de cada subtorta según el total de su grupo',
+  'Most parts in a sub-pie (the rest are added up as others)': 'Máximo de partes en una subtorta (el resto se suma como otros)',
+  'Write the total (n) above the main pie': 'Escribir el total (n) sobre la torta principal',
+  'Sort the groups by': 'Ordenar los grupos por',
+  'Labels show': 'Las etiquetas muestran',
 }
 
 export const OPTION_VALUES_ES = {

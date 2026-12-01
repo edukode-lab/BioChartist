@@ -47,6 +47,7 @@ Tercera tanda, con una condición: cada gráfico se calcula dentro de la aplicac
 | 23 | ~~Pirámide de población~~ (hecho) | Clases de edad o talla desde un registro por individuo o conteos, dos grupos, porcentaje y paneles |
 | 24 | ~~Polígono de frecuencias~~ (hecho) | Opción del histograma: solo, o sobre las barras |
 | 25 | ~~Embudo de metaanálisis~~ (hecho) | Efecto contra error estándar, combinado fijo o aleatorio, límites pseudo 95 %, contornos de significancia y prueba de Egger; contrastada con SciPy y statsmodels |
+| 26 | ~~Torta con subtortas~~ (hecho) | Una torta de los grupos y, bajo ella, una torta con las partes de cada grupo unida como un organigrama; subgrupos menores sumados como «otros» |
 
 Descartado: árbol filogenético, porque depende de un árbol inferido en otro programa.
 

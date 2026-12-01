@@ -1479,7 +1479,26 @@ charts.funnel = (S) => {
   return s
 }
 
+charts.subpies = (S) => {
+  const arc = d3.arc()
+  const pie = (cx, cy, r, values, tint) => {
+    let s = ''
+    d3.pie().sort(null)(values).forEach((p, i) => {
+      s += tr(cx, cy, pth(arc({ innerRadius: 0, outerRadius: r, startAngle: p.startAngle, endAngle: p.endAngle }), tint(i)))
+    })
+    return s
+  }
+  let s = pth(`M${CX} 56V68M52 68H268M52 68V84M${CX} 68V84M268 68V84`, `fill="none" stroke="${S.axis}" stroke-width="2.5"`)
+  s += pie(CX, 32, 26, [40, 25, 20, 15], (i) => S.solid(i))
+  ;[[52, [55, 25, 20], 0, 22], [CX, [30, 22, 10], 1, 19], [268, [26, 12], 3, 16]].forEach(([x, values, g, r]) => {
+    s += rect(x - 30, 84, 60, 12, S.tint(g, 0.35), 6)
+    s += pie(x, 124, r, values, (i) => S.tint(g, 1 - i * 0.32))
+  })
+  return s
+}
+
 const FILES = {
+  subpies: 'subpies/subpies_thumb.svg',
   pyramid: 'pyramid/pyramid_thumb.svg',
   funnel: 'funnel/funnel_thumb.svg',
   correlation: 'correlation/correlation_thumb.svg',

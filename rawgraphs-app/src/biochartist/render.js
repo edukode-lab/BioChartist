@@ -305,6 +305,12 @@ export function translateNotes(node, lang) {
   node.querySelectorAll('text.ig-funnel-few').forEach((t) => {
     t.textContent = translate(lang, 'funnel.few')
   })
+  node.querySelectorAll('text.ig-subpies-message').forEach((t) => {
+    t.textContent = translate(lang, 'subpies.message')
+  })
+  node.querySelectorAll('text.ig-subpies-other').forEach((t) => {
+    t.textContent = `${translate(lang, 'subpies.others', { n: t.getAttribute('data-others') })} ${t.getAttribute('data-share')}`
+  })
   node.querySelectorAll('text.ig-upset-message').forEach((t) => {
     t.textContent = translate(lang, 'note.upset', { found: t.getAttribute('data-found') })
   })

@@ -11,7 +11,7 @@ export const typeOf = (t) => (typeof t === 'string' ? t : t && t.type) || 'strin
 const NAME_HINTS = {
   source: /^(source|origen|origin|from|desde|fuente)\b/i,
   target: /^(target|destino|dest|to|hasta)\b/i,
-  size: /(value|valor|count|cuenta|conteo|total|abundan|freq|cantidad|size|tama[nñ]o|peso|weight|(^|[\s_])n$)/i,
+  size: /(value|valor|count|cuenta|conteo|total|abundan|freq|cantidad|regist|record|size|tama[nñ]o|peso|weight|(^|[\s_])n$)/i,
   value: /(value|valor|count|cuenta|conteo|total|abundan|freq|cantidad)/i,
   group: /(group|grupo|type|tipo|class|clase|categor|species|especie|family|familia|region|localidad|status|estado|order|orden)/i,
   color: /(group|grupo|type|tipo|class|clase|categor|family|familia|region|status|estado)/i,
@@ -32,6 +32,7 @@ Object.assign(NAME_HINTS, {
   duration: /(time|tiempo|duraci|duration|surviv|superviv|follow|seguimiento|d[ií]as|days|semanas|weeks|meses|months|horas|hours)/i,
   event: /(event|evento|status|estado|dead|death|muert|censor|falla|fail)/i,
   dose: /(dose|dosis|conc|concentra)/i,
+  subgroup: /(sub[ _-]?(group|grupo|type|tipo|class|clase|categ)|subcat)/i,
   age: /(^age|[_ ]age|edad|talla|size|length|longitud|cohort|clase)/i,
   sex: /(sex|^g[eé]nero$|gender)/i,
   estimate: /(estim|effect|efecto|odds|ratio|raz[oó]n|^or$|^rr$|^hr$|smd|differen|diferencia)/i,
