@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { significance } from '@rawgraphs/rawgraphs-charts'
-import { formatP, groupsOf, pClause, statsText } from './StatsSection'
+import { barSets, formatP, groupsOf, pClause, statsText } from './StatsSection'
 
 const rows = [
   { group: 'A', value: 1 },
@@ -49,5 +49,24 @@ describe('statistics table', () => {
     expect(text).toMatch(/Kruskal–Wallis: H\(2\) = /)
     expect(text).toContain('stats.diffMedian')
     expect(text.split('\n')[1]).toMatch(/^A\t3\t.*\t1\.5000$/)
+  })
+})
+
+describe('barSets', () => {
+  const rows = [
+    { g: 'a', y: 1, s: 'P' },
+    { g: 'b', y: 2, s: 'Q' },
+  ]
+  const m = (agg, extra = {}) => ({
+    bars: { value: ['g'] },
+    size: { value: ['y'], config: { aggregation: agg } },
+    ...extra,
+  })
+  it('groups the size column by bar, per series', () => {
+    expect(barSets(rows, m('mean'))).toEqual([{ name: '', rows: [{ group: 'a', value: 1 }, { group: 'b', value: 2 }] }])
+    expect(barSets(rows, m('median', { series: { value: ['s'] } })).map((x) => x.name)).toEqual(['P', 'Q'])
+  })
+  it('is empty when the bars do not show a mean or median', () => {
+    expect(barSets(rows, m('sum'))).toEqual([])
   })
 })

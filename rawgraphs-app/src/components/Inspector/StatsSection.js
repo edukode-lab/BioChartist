@@ -28,6 +28,27 @@ export function groupsOf(rows) {
   return Array.from(map, ([name, values]) => ({ name, values }))
 }
 
+/**
+ * The rows behind the bars: the size column of the original rows, grouped by bar. With a series
+ * there is one set per series value, as the chart tests each panel on its own.
+ * Empty unless the bars show a mean or a median (what the test compares).
+ */
+export function barSets(dataset, mapping) {
+  const one = (m) => (m && m.value ? [].concat(m.value)[0] : null)
+  const barCol = one(mapping.bars)
+  const sizeCol = one(mapping.size)
+  const seriesCol = one(mapping.series)
+  const agg = mapping.size && mapping.size.config && mapping.size.config.aggregation
+  if (!barCol || !sizeCol || (agg !== 'mean' && agg !== 'median')) return []
+  const sets = new Map()
+  ;(dataset || []).forEach((r) => {
+    const k = seriesCol ? String(r[seriesCol]) : ''
+    if (!sets.has(k)) sets.set(k, [])
+    sets.get(k).push({ group: r[barCol], value: r[sizeCol] })
+  })
+  return Array.from(sets, ([name, rows]) => ({ name, rows }))
+}
+
 /** Tab-separated text of the summary and the comparisons. */
 export function statsText(groups, result, t) {
   const lines = [[t('stats.group'), 'n', t('stats.mean'), t('stats.sd'), t('stats.se'), t('stats.median')].join('\t')]
@@ -54,7 +75,7 @@ export function statsText(groups, result, t) {
   return lines.join('\n')
 }
 
-export default function StatsSection({ rows, test }) {
+export default function StatsSection({ rows, test, title }) {
   const t = useT()
   const [copied, setCopied] = useState(false)
   const groups = useMemo(() => groupsOf(rows), [rows])
@@ -75,7 +96,7 @@ export default function StatsSection({ rows, test }) {
   }
 
   return (
-    <Section title={t('stats.title')}>
+    <Section title={title || t('stats.title')}>
       <table className={`${S.statsTable} ${S.statsSummary}`}>
         <thead>
           <tr>

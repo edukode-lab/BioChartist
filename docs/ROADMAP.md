@@ -23,7 +23,7 @@ grande de construir: merecen una etapa propia.
 ## 2. Mejoras a gráficos existentes
 
 - **Significancia**: ya está en media ± error, cajas, violín y barras (en barras, cuando la medida se agrega con
-  media o mediana). Pendiente: la tabla de estadística del panel para barras, y cruzar Dunn con otra implementación
+  media o mediana). La tabla de estadística del panel también sirve para barras (una por serie). Pendiente: cruzar Dunn con otra implementación
   completa (scikit-posthocs o `dunn.test` de R); Kruskal–Wallis, Mann–Whitney y chi-cuadrado ya están contrastados
   con SciPy 1.18.
 - **Escala logarítmica** en los ejes continuos (junto al rango manual ya hecho). Solo valores positivos.

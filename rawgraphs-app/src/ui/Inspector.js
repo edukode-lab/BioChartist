@@ -28,7 +28,7 @@ import ThemesPage from '../components/Inspector/ThemesPage'
 import { AxesSection, ShapesSection } from '../components/Inspector/AxesPage'
 import { MARGIN_IDS, MarginsSection, SizeSection } from '../components/Inspector/SizePage'
 import LegendSection from '../components/Inspector/LegendSection'
-import StatsSection from '../components/Inspector/StatsSection'
+import StatsSection, { barSets } from '../components/Inspector/StatsSection'
 
 const SIZE_EXCLUDE = [...SIZE_OWN, ...MARGIN_IDS]
 const CAT_KEY = 'ig-inspector-cat'
@@ -227,6 +227,15 @@ export function InspectorPane({ chart, data, mapping, visualOptions, setVisualOp
             test={visualOptions.sigTest ?? defaults.sigTest}
           />
         )}
+        {chart.metadata.id === 'rawgraphs.barchart' &&
+          barSets(data.dataset, mapping).map((set) => (
+            <StatsSection
+              key={set.name}
+              rows={set.rows}
+              test={visualOptions.sigTest ?? defaults.sigTest}
+              title={set.name ? `${t('stats.title')} · ${set.name}` : undefined}
+            />
+          ))}
       </>
     ) : (
       <p className={S.small}>{t('insp.noOptions')}</p>
