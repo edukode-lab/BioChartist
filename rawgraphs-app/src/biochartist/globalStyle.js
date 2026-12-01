@@ -7,7 +7,7 @@ import { color as d3color, hcl, interpolateSpectral, interpolateTurbo, quantize,
 import { setRichText } from './richText'
 import { applyAxesStyle, formatNumberText } from './axesStyle'
 import { placeLegend } from './legendPlace'
-import { styleLegend } from './legendStyle'
+import { fitLegendWidth, styleLegend } from './legendStyle'
 import { hideOverlappingTexts } from './labelFit'
 
 export const FONT_OPTIONS = [
@@ -677,6 +677,7 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   }
   styleLegend(svg, s.legendOrder, s.legendSpacing, s.legendColumns)
   placeLegend(svg, s.legendPosition, { ...options, legendSpacing: s.legendSpacing })
+  if (Number(s.legendColumns) > 1 && (!s.legendPosition || s.legendPosition === 'right')) fitLegendWidth(svg)
 
   // 2. header / footer blocks
   const { w, h } = readSize(svg)

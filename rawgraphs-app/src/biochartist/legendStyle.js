@@ -74,3 +74,21 @@ export function styleLegend(svg, order = 'original', spacing = 0, columns = 1) {
     })
   })
 }
+
+/**
+ * A legend at the right of the plot that columns made wider than the figure: widen the figure
+ * (and its background) to hold it. Needs a browser to measure; elsewhere it does nothing.
+ */
+export function fitLegendWidth(svg) {
+  const legend = svg && Array.from(svg.children).find((n) => n.getAttribute && n.getAttribute('id') === 'legend')
+  if (!legend || !legend.getBoundingClientRect) return
+  const box = svg.getBoundingClientRect()
+  const need = legend.getBoundingClientRect().right - box.left
+  const width = Number(svg.getAttribute('width'))
+  if (!(need > 0) || !width || need <= width - 4) return
+  const w = Math.ceil(need + 12)
+  svg.setAttribute('width', w)
+  const bg = Array.from(svg.children).find((n) => n.getAttribute && n.getAttribute('id') === 'background')
+  if (bg) bg.setAttribute('width', w)
+  svg.removeAttribute('viewBox')
+}

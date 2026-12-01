@@ -33,7 +33,7 @@ grande de construir: merecen una etapa propia.
   líneas. Pendiente: dispersión, burbujas e histograma.
 - **Orientación** horizontal o vertical con un solo control en barras y barras apiladas.
 - **Leyenda**: número de columnas hecho (leyendas verticales). El orden manual ya existe en Nombres → categorías
-  y la leyenda lo sigue. Pendiente: comprobar el ancho de la leyenda a la derecha con varias columnas.
+  y la leyenda lo sigue. La leyenda a la derecha ensancha la figura si las columnas no caben.
 - **Iconos en el eje X** de barras apiladas pareadas.
 - **Árbol del dendrograma** con longitudes de rama.
 - **UpSet** para el caso de 5 o más conjuntos (ver punto 1.4).
