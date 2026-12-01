@@ -151,6 +151,21 @@ function studies() {
   return rows
 }
 
+// species by site abundances in three assemblages, so the clustering has groups to find
+function abundanceMatrix() {
+  const rand = rng(23)
+  const rows = []
+  for (let i = 1; i <= 14; i++) {
+    const guild = (i - 1) % 3
+    'ABCDEFGHI'.split('').forEach((c, k) => {
+      const base = guild === Math.floor(k / 3) ? 28 : 3
+      const n = Math.max(0, Math.round(normal(rand, base, base * 0.35)))
+      if (n > 0) rows.push([`BIN-${String(i).padStart(3, '0')}`, `Sitio ${c}`, n])
+    })
+  }
+  return rows
+}
+
 function clusters() {
   const rand = rng(47)
   const rows = []
@@ -364,6 +379,11 @@ const TEMPLATES = {
     cols: [['estudio', 'study'], ['razon_de_momios', 'odds_ratio'], ['inferior', 'lower'], ['superior', 'upper'], ['tamano_muestra', 'sample_size'], ['region', 'region']],
     rows: studies(),
     map: { label: [0], estimate: [1], lower: [2], upper: [3], weight: [4], group: [5], color: [5] },
+  },
+  'igraphs.clustermap': {
+    cols: [['especie', 'species'], ['sitio', 'site'], ['abundancia', 'abundance']],
+    rows: abundanceMatrix(),
+    map: { rows: [0], columns: [1], color: [2] },
   },
   'rawgraphs.bubblechart': {
     cols: [['especie', 'species'], ['individuo', 'specimen'], ['longitud_mm', 'length_mm'], ['peso_g', 'weight_g'], ['edad_dias', 'age_days']],

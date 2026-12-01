@@ -1192,6 +1192,30 @@ charts.forestplot = (S) => {
   return s
 }
 
+// A grid of cells with a dendrogram on top and another on the left
+charts.clustermap = (S) => {
+  let s = frame(S, 0)
+  const gx = 96
+  const gy = 56
+  const cw = 26
+  const ch = 17
+  const levels = [
+    [3, 0, 1, 0, 2, 0],
+    [0, 3, 0, 2, 0, 1],
+    [1, 0, 3, 0, 1, 0],
+    [0, 2, 0, 3, 0, 2],
+    [2, 0, 1, 0, 3, 0],
+  ]
+  levels.forEach((row, y) => row.forEach((v, x) => (s += rect(gx + x * cw + 1, gy + y * ch + 1, cw - 2, ch - 2, S.tint(0, 0.12 + v * 0.3), 1.5))))
+  const tree = S.axis
+  // top dendrogram over the six columns
+  const cx = (i) => gx + (i + 0.5) * cw
+  s += `<path d="M${cx(0)} ${gy - 4}V${gy - 18}H${cx(2)}V${gy - 4}M${cx(1)} ${gy - 18}V${gy - 30}H${cx(4.5)}V${gy - 18}M${cx(3)} ${gy - 4}V${gy - 12}H${cx(5)}V${gy - 4}" fill="none" stroke="${tree}" stroke-width="2" stroke-linejoin="round"/>`
+  const ry = (i) => gy + (i + 0.5) * ch
+  s += `<path d="M${gx - 4} ${ry(0)}H${gx - 20}V${ry(2)}H${gx - 4}M${gx - 20} ${ry(1)}H${gx - 34}V${ry(3.5)}H${gx - 14}V${ry(4)}H${gx - 4}M${gx - 14} ${ry(3)}H${gx - 4}" fill="none" stroke="${tree}" stroke-width="2" stroke-linejoin="round"/>`
+  return s
+}
+
 // ---------------------------------------------------------------- output
 const FILES = {
   alluvialdiagram: 'alluvialdiagram/alluvialdiagram_thumb.svg',
@@ -1207,6 +1231,7 @@ const FILES = {
   circlepacking: 'circlepacking/circlepacking_thumb.svg',
   circularDendrogram: 'circularDendrogram/circulardendrogram_thumb.svg',
   contourPlot: 'contourPlot/contourPlot_thumb.svg',
+  clustermap: 'clustermap/clustermap_thumb.svg',
   convexHull: 'convexHull/convexHull_thumb.svg',
   dendrogram: 'dendrogram/dendrogram_thumb.svg',
   ganttChart: 'ganttChart/ganttChart_thumb.svg',

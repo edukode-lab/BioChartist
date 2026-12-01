@@ -13,7 +13,7 @@ Lo que falta por hacer, ordenado por prioridad. Se actualiza al terminar cada pu
 | 4 | ~~UpSet~~ (hecho) | Intersecciones de 2 o más conjuntos, con los mismos datos que el Venn | — |
 | 5 | ~~Ridgeline (densidades apiladas)~~ (hecho) | Comparar la distribución de muchos grupos; densidad gaussiana contrastada con SciPy | — |
 | 6 | ~~Gráfico de bosque (forest plot)~~ (hecho) | Efectos con intervalo de confianza, efecto combinado fijo o aleatorio, Q e I²; contrastado con statsmodels | — |
-| 7 | Mapa de calor con dendrogramas (clustermap) | Agrupar especies y sitios por similitud | Alto |
+| 7 | ~~Mapa de calor con dendrogramas (clustermap)~~ (hecho) | Agrupa filas y columnas por similitud (distancia y enlace a elegir; estandarizar por fila o columna); agrupamiento idéntico al de SciPy | — |
 
 Según el campo de trabajo, a valorar más adelante: curvas de supervivencia (Kaplan–Meier), curva ROC,
 volcán y Manhattan (genómica), Bland–Altman y QQ plot, árbol filogenético con longitudes de rama,

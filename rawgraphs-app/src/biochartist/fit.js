@@ -15,6 +15,7 @@ const NEEDS_LONG = new Set([
   'rawgraphs.boxplot',
   'igraphs.meanerror',
   'igraphs.forestplot',
+  'igraphs.clustermap',
   'igraphs.ridgeline',
   'igraphs.rarefaction',
   'igraphs.rankabundance',
