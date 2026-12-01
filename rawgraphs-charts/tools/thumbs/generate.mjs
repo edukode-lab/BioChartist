@@ -187,6 +187,22 @@ const Sb = {
 const n1 = (v) => +v.toFixed(1)
 const rect = (x, y, w, h, attrs, r = 4) =>
   `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(Math.max(w, 0))}" height="${n1(Math.max(h, 0))}" rx="${r}" ${attrs}/>`
+// A bar standing on its base: straight at the base, rounded at the free end (up, down, left or right)
+const bar = (x, y, w, h, attrs, r = 4, dir = 'up') => {
+  w = Math.max(w, 0)
+  h = Math.max(h, 0)
+  const vertical = dir === 'up' || dir === 'down'
+  const k = Math.min(r, vertical ? w / 2 : h / 2, vertical ? h : w)
+  const [X, Y, W, H, K] = [x, y, w, h, k].map(n1)
+  const a = (sweep, ex, ey) => `A${K} ${K} 0 0 ${sweep} ${n1(ex)} ${n1(ey)}`
+  const d = {
+    up: `M${X} ${n1(y + h)}V${n1(y + k)}${a(1, x + k, y)}H${n1(x + w - k)}${a(1, x + w, y + k)}V${n1(y + h)}Z`,
+    down: `M${X} ${Y}V${n1(y + h - k)}${a(0, x + k, y + h)}H${n1(x + w - k)}${a(0, x + w, y + h - k)}V${Y}Z`,
+    right: `M${X} ${Y}H${n1(x + w - k)}${a(1, x + w, y + k)}V${n1(y + h - k)}${a(1, x + w - k, y + h)}H${X}Z`,
+    left: `M${n1(x + w)} ${Y}H${n1(x + k)}${a(0, x, y + k)}V${n1(y + h - k)}${a(0, x + k, y + h)}H${n1(x + w)}Z`,
+  }[dir]
+  return `<path d="${d}" ${attrs}/>`
+}
 const circle = (x, y, r, attrs) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" ${attrs}/>`
 const line = (x1, y1, x2, y2, color, w = 1) =>
   `<line x1="${n1(x1)}" y1="${n1(y1)}" x2="${n1(x2)}" y2="${n1(y2)}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`
@@ -232,7 +248,7 @@ charts.barchart = (S) => {
   vals.forEach((v, i) => {
     const x = L + i * step + (step - bw) / 2
     const top = Math.min(y(v), y(0))
-    s += rect(x, top, bw, Math.abs(y(v) - y(0)), S.fill(v < 0 ? 3 : 0, { sep: false }))
+    s += bar(x, top, bw, Math.abs(y(v) - y(0)), S.fill(v < 0 ? 3 : 0, { sep: false }), 4, v < 0 ? 'down' : 'up')
   })
   return s
 }
@@ -251,7 +267,7 @@ charts.barchartmultiset = (S) => {
   data.forEach((g, gi) => {
     g.forEach((v, i) => {
       const x = L + gi * gw + (gw - (3 * bw + 6)) / 2 + i * (bw + 3)
-      s += rect(x, y(v), bw, B - y(v), S.fill(i), 4)
+      s += bar(x, y(v), bw, B - y(v), S.fill(i), 4, 'up')
     })
   })
   return s
@@ -275,7 +291,7 @@ charts.barchartstacked = (S) => {
     col.forEach((v, i) => {
       const x = L + ci * step + (step - bw) / 2
       const h = y(v)
-      s += rect(x, B - acc - h, bw, h, S.fill(i, { sep: true, sw: 1.5 }), 3)
+      s += bar(x, B - acc - h, bw, h, S.fill(i, { sep: true, sw: 1.5 }), i === col.length - 1 ? 4 : 0, 'up')
       acc += h
     })
   })
@@ -751,7 +767,7 @@ charts.meanerror = (S) => {
   const err = [14, 12, 15]
   let s = line(L, B, R, B, S.axis, 1.5) + yAxis(S, [B, 112, 80, 48, 16])
   xs.forEach((x, i) => {
-    s += rect(x - 28, tops[i], 56, B - tops[i], S.fill(i), 5)
+    s += bar(x - 28, tops[i], 56, B - tops[i], S.fill(i), 4, 'up')
   })
   const rand = rng(4)
   xs.forEach((x, i) => {
@@ -1041,7 +1057,7 @@ charts.histogram = (S) => {
   const hs = [10, 22, 44, 74, 108, 120, 98, 66, 38, 20, 8]
   const w = (R - L - 8) / hs.length
   let s = frame(S, 3)
-  hs.forEach((h, i) => (s += rect(L + 4 + i * w, B - h, S.axes ? w : w - 2, h, S.fill(0, { sep: false }), S.axes ? 0 : 1.5)))
+  hs.forEach((h, i) => (s += bar(L + 4 + i * w, B - h, S.axes ? w : w - 2, h, S.fill(0, { sep: false }), 3, 'up')))
   return s
 }
 
@@ -1089,12 +1105,12 @@ charts.upset = (S) => {
   let s = ''
   cols.forEach((m, i) => {
     const x = x0 + i * step
-    s += rect(x - 9, 82 - heights[i], 18, heights[i], m.length === 1 ? S.solid(m[0]) : S.solid(4), 2)
+    s += bar(x - 9, 82 - heights[i], 18, heights[i], m.length === 1 ? S.solid(m[0]) : S.solid(4), 3, 'up')
     rows.forEach((y, r) => (s += circle(x, y, 5, `fill="${S.muted}"`)))
     if (m.length > 1) s += line(x, rows[m[0]], x, rows[m[m.length - 1]], S.ink, 2.5)
     m.forEach((r) => (s += circle(x, rows[r], 5, `fill="${S.ink}"`)))
   })
-  rows.forEach((y, r) => (s += rect(L + 2 + (78 - totals[r]), y - 5, totals[r], 10, S.solid(r), 2)))
+  rows.forEach((y, r) => (s += bar(L + 2 + (78 - totals[r]), y - 5, totals[r], 10, S.solid(r), 3, 'left')))
   return s
 }
 
@@ -1310,7 +1326,7 @@ charts.biplot = (S) => {
     const head = [[x, y], [x - 9 * Math.cos(a - 0.45), y - 9 * Math.sin(a - 0.45)], [x - 9 * Math.cos(a + 0.45), y - 9 * Math.sin(a + 0.45)]]
     s += line(cx, cy, x - 5 * Math.cos(a), y - 5 * Math.sin(a), S.ink, 1.75) + pth(poly(head) + 'Z', `fill="${S.ink}"`)
   })
-  ;[104, 54, 32, 20, 13].forEach((h, i) => (s += rect(210 + i * 18, B - h, 13, h, S.fill(0), 2)))
+  ;[104, 54, 32, 20, 13].forEach((h, i) => (s += bar(210 + i * 18, B - h, 13, h, S.fill(0), 3, 'up')))
   s += line(204, B, R, B, S.axis, 1.5)
   return s
 }
@@ -1395,7 +1411,7 @@ charts.scattermatrix = (S) => {
       const y = 8 + j * 50
       s += rect(x, y, 68, 44, `fill="none" stroke="${S.grid}" stroke-width="1.5"`, 3)
       if (i === j) {
-        ;[8, 18, 32, 26, 14, 6].forEach((h, k) => (s += rect(x + 5 + k * 10, y + 42 - h, 8.5, h, S.fill(2, { sep: false }), 1)))
+        ;[8, 18, 32, 26, 14, 6].forEach((h, k) => (s += bar(x + 5 + k * 10, y + 42 - h, 8.5, h, S.fill(2, { sep: false }), 2, 'up')))
         continue
       }
       const slope = (i + j) % 2 ? 1 : -0.8
@@ -1449,7 +1465,7 @@ charts.climograph = (S) => {
   const temp = [70, 72, 74, 70, 66, 62, 60, 62, 66, 68, 68, 70]
   const x = (i) => L + ((i + 0.5) * (R - L)) / 12
   let s = frame(S, 3)
-  rain.forEach((h, i) => (s += rect(x(i) - 7, B - h, 14, h, S.fill(0), 2)))
+  rain.forEach((h, i) => (s += bar(x(i) - 7, B - h, 14, h, S.fill(0), 3, 'up')))
   s += pth(poly(temp.map((v, i) => [x(i), B - v])), S.stroke(3))
   temp.forEach((v, i) => (s += circle(x(i), B - v, 3.5, S.dot(3))))
   return s
@@ -1461,7 +1477,7 @@ charts.pyramid = (S) => {
   const right = [20, 36, 56, 80, 92, 112, 122]
   left.forEach((w, i) => {
     const y = T + 2 + i * 18
-    s += rect(CX - 4 - w, y, w, 15, S.fill(0), 2) + rect(CX + 4, y, right[i], 15, S.fill(3), 2)
+    s += bar(CX - 4 - w, y, w, 15, S.fill(0), 3, 'left') + bar(CX + 4, y, right[i], 15, S.fill(3), 3, 'right')
   })
   return s
 }
