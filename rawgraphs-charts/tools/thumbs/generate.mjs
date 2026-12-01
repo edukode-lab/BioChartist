@@ -1455,7 +1455,33 @@ charts.climograph = (S) => {
   return s
 }
 
+charts.pyramid = (S) => {
+  let s = line(CX, T, CX, B, S.axis, 1)
+  const left = [22, 40, 58, 78, 96, 108, 118]
+  const right = [20, 36, 56, 80, 92, 112, 122]
+  left.forEach((w, i) => {
+    const y = T + 2 + i * 18
+    s += rect(CX - 4 - w, y, w, 15, S.fill(0), 2) + rect(CX + 4, y, right[i], 15, S.fill(3), 2)
+  })
+  return s
+}
+
+charts.funnel = (S) => {
+  const r = rng(113)
+  let s = line(L, B, R, B, S.axis, 1.5) + line(L, T, L, B, S.axis, 1.5)
+  s += pth(`M${CX} ${T + 4}L${CX - 104} ${B - 6}H${CX + 104}Z`, `fill="${S.hue(2)}" fill-opacity="0.25"`)
+  s += line(CX, T + 4, CX - 104, B - 6, S.axis, 1.75) + line(CX, T + 4, CX + 104, B - 6, S.axis, 1.75)
+  s += dash(CX, T + 4, CX, B - 6, S.ink)
+  for (let i = 0; i < 24; i++) {
+    const depth = 0.08 + 0.88 * Math.sqrt(r())
+    s += circle(CX + gauss(r) * depth * 50, T + 4 + depth * 112, 4.2, S.dot(0))
+  }
+  return s
+}
+
 const FILES = {
+  pyramid: 'pyramid/pyramid_thumb.svg',
+  funnel: 'funnel/funnel_thumb.svg',
   correlation: 'correlation/correlation_thumb.svg',
   scattermatrix: 'scattermatrix/scattermatrix_thumb.svg',
   diversity: 'diversity/diversity_thumb.svg',

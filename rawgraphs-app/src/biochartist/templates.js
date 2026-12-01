@@ -295,6 +295,26 @@ const climate = () =>
     [24.1, 32], [24.5, 30], [24.2, 82], [23.7, 214], [23.8, 176], [24.1, 66],
   ].map(([t, p], i) => [i + 1, t, p])
 
+// individuals of an invented population: many young ones, females living a little longer
+function population() {
+  const rand = rng(127)
+  return Array.from({ length: 160 }, (_, i) => {
+    const female = i % 2 === 1
+    const age = Math.min(female ? 24 : 21, Math.floor(-Math.log(1 - rand() * 0.98) * (female ? 7 : 6)))
+    return [`Ind ${String(i + 1).padStart(3, '0')}`, female ? 'hembra' : 'macho', age]
+  })
+}
+
+// invented studies: the small ones that found little are missing, so the funnel leans
+function trials() {
+  const rand = rng(131)
+  return Array.from({ length: 16 }, (_, i) => {
+    const se = 0.08 + rand() * 0.34
+    const effect = 0.25 + 0.9 * se + normal(rand, 0, se * 0.8)
+    return [`Estudio ${String(i + 1).padStart(2, '0')}`, r2(effect), Number(se.toFixed(3))]
+  })
+}
+
 // two markers in diseased and healthy samples, the first one better
 function markers() {
   const rand = rng(53)
@@ -611,6 +631,16 @@ const TEMPLATES = {
     cols: [['mes', 'month'], ['temperatura_c', 'temperature_c'], ['precipitacion_mm', 'precipitation_mm']],
     rows: climate(),
     map: { month: [0], temperature: [1], precipitation: [2] },
+  },
+  'igraphs.pyramid': {
+    cols: [['individuo', 'individual'], ['sexo', 'sex'], ['edad_anos', 'age_years']],
+    rows: population(),
+    map: { sex: [1], age: [2] },
+  },
+  'igraphs.funnel': {
+    cols: [['estudio', 'study'], ['diferencia_estandarizada', 'standardized_difference'], ['error_estandar', 'standard_error']],
+    rows: trials(),
+    map: { label: [0], estimate: [1], stderr: [2] },
   },
   'igraphs.forestplot': {
     cols: [['estudio', 'study'], ['razon_de_momios', 'odds_ratio'], ['inferior', 'lower'], ['superior', 'upper'], ['tamano_muestra', 'sample_size'], ['region', 'region']],

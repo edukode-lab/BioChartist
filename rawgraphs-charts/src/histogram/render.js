@@ -64,6 +64,9 @@ export function render(
     showDensity,
     curveWidth,
     showCounts,
+    shape,
+    polygonWidth,
+    polygonOpacity,
     xManual,
     refShow,
     refValue,
@@ -128,7 +131,11 @@ export function render(
     })
   })
 
-  const stacked = groupLayout === 'stacked' && groups.length > 1
+  const polygon = shape === 'polygon' || shape === 'both'
+  const drawBars = shape !== 'polygon'
+  // a polygon starts every group at zero, so its bars are not stacked on each other
+  const layout = polygon && groupLayout === 'stacked' ? 'overlap' : groupLayout
+  const stacked = layout === 'stacked' && groups.length > 1
   if (stacked) {
     bins.forEach((_, i) => {
       let base = 0
@@ -157,7 +164,11 @@ export function render(
     d3.max(groups, (g) => d3.max(g.bars, (b) => b.y1)) || 1
   const curveTop = showDensity ? d3.max(groups, (g) => d3.max(g.curve, (p) => p.y)) || 0 : 0
 
-  const xScale = d3.scaleLinear().domain([bins[0].x0, bins[bins.length - 1].x1]).range([0, chartWidth])
+  // the polygon closes at zero in the middle of an empty bin before the first and after the last
+  const half = (b) => (b.x1 - b.x0) / 2
+  const [firstBin, lastBin] = [bins[0], bins[bins.length - 1]]
+  const reach = polygon && !manual ? [firstBin.x0 - half(firstBin), lastBin.x1 + half(lastBin)] : [firstBin.x0, lastBin.x1]
+  const xScale = d3.scaleLinear().domain(reach).range([0, chartWidth])
   // a range typed by hand cuts the bars and the curves at its ends
   const yRange = manualRange(yManual, yMin, yMax)
   const yScale = d3.scaleLinear().domain(yRange || [0, Math.max(top, curveTop) * 1.05]).range([chartHeight, 0])
@@ -194,15 +205,15 @@ export function render(
 
   const layer = svg.append('g').attr('id', 'bars').attr('clip-path', `url(#${clipId})`)
   const pad = Math.max(0, barPadding)
-  const slot = groupLayout === 'dodge' ? groups.length : 1
+  const slot = layout === 'dodge' ? groups.length : 1
 
   groups.forEach((g, gi) => {
     const color = colorScale(g.color)
     const group = layer.append('g').attr('class', 'ig-hist-group')
-    g.bars.forEach((b) => {
+    ;(drawBars ? g.bars : []).forEach((b) => {
       const full = Math.max(0, xScale(b.x1) - xScale(b.x0) - pad)
-      const w = full / (groupLayout === 'dodge' ? slot : 1)
-      const x = xScale(b.x0) + pad / 2 + (groupLayout === 'dodge' ? gi * w : 0)
+      const w = full / (layout === 'dodge' ? slot : 1)
+      const x = xScale(b.x0) + pad / 2 + (layout === 'dodge' ? gi * w : 0)
       const y = yScale(b.y1)
       const h = Math.max(0, yScale(b.y0) - yScale(b.y1))
       // a group with nothing in this bin draws no bar: an empty one would count as stacked
@@ -214,7 +225,44 @@ export function render(
         .attr('width', w)
         .attr('height', h)
         .attr('fill', color)
+        // under a polygon the bars step back so the line is read
+        .attr('fill-opacity', polygon ? 0.35 : null)
     })
+    if (polygon) {
+      const points = g.bars.map((b) => ({ x: (b.x0 + b.x1) / 2, y: b.value }))
+      const ends = manual
+        ? points
+        : [{ x: firstBin.x0 - half(firstBin), y: 0 }, ...points, { x: lastBin.x1 + half(lastBin), y: 0 }]
+      if (polygonOpacity > 0) {
+        group
+          .append('path')
+          .attr('class', 'ig-hist-polygon-area')
+          .attr(
+            'd',
+            d3
+              .area()
+              .x((p) => xScale(p.x))
+              .y0(yScale(Math.max(0, yScale.domain()[0])))
+              .y1((p) => yScale(p.y))(ends)
+          )
+          .attr('fill', color)
+          .attr('fill-opacity', polygonOpacity)
+      }
+      group
+        .append('path')
+        .attr('class', 'ig-hist-polygon')
+        .attr(
+          'd',
+          d3
+            .line()
+            .x((p) => xScale(p.x))
+            .y((p) => yScale(p.y))(ends)
+        )
+        .attr('fill', 'none')
+        .attr('stroke', color)
+        .attr('stroke-width', polygonWidth)
+        .attr('stroke-linejoin', 'round')
+    }
     if (showDensity) {
       group.append('path')
         .attr('class', 'ig-hist-curve')
@@ -231,8 +279,11 @@ export function render(
       g.bars.forEach((b) => {
         if (!b.count) return
         const full = Math.max(0, xScale(b.x1) - xScale(b.x0) - pad)
-        const w = full / (groupLayout === 'dodge' ? slot : 1)
-        const x = xScale(b.x0) + pad / 2 + (groupLayout === 'dodge' ? gi * w : 0) + w / 2
+        const w = full / (layout === 'dodge' ? slot : 1)
+        // without bars the number goes over its vertex, in the middle of the bin
+        const x = drawBars
+          ? xScale(b.x0) + pad / 2 + (layout === 'dodge' ? gi * w : 0) + w / 2
+          : xScale((b.x0 + b.x1) / 2)
         labels.append('text')
           .attr('class', 'ig-hist-count')
           .styles(styles.labelSecondary)

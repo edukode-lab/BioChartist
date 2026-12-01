@@ -27,7 +27,7 @@ Siguiente tanda, por utilidad frente a esfuerzo:
 | 13 | ~~Biplot y scree plot~~ (hecho) | PCA de las columnas numéricas, flechas de las variables, elipses y varianza por componente; contrastado con NumPy | — |
 | 14 | ~~Dosis-respuesta~~ (hecho) | Logística de 4 parámetros por grupo, EC50 con IC, extremos fijables y dosis 0; contrastada con SciPy | — |
 | 15 | Manhattan (deshabilitado) | Construido, pero no se ofrece en la aplicación porque sus valores p se calculan en otro programa. Para reactivarlo, quitar su id de `disabled` en `rawgraphs-app/src/charts.js`; para calcularlos dentro harían falta genotipos, rasgo, posiciones y corrección por estructura | — |
-| 16 | Mapas (puntos de registros y coropletas) | Lo más pedido en biodiversidad; merece una etapa propia | Grande |
+| 16 | Mapas (coropletas y puntos de registros) | Etapa aparte, pendiente de definir zonas y nivel. Límites de dominio o licencia abierta incluidos (Natural Earth, geoBoundaries) o un GeoJSON del usuario; GADM no permite redistribuir | Grande |
 
 La miniatura del gráfico 16 ya está dibujada en `rawgraphs-charts/tools/thumbs/planned/`
 (`node tools/thumbs/generate.mjs --planned`). Al construir cada gráfico, pasar su entrada de `PLANNED` a `FILES`.
@@ -43,6 +43,10 @@ Tercera tanda, con una condición: cada gráfico se calcula dentro de la aplicac
 | 20 | ~~Patrones de actividad~~ (hecho) | Densidad circular de las horas, noche sombreada y solapamiento Δ1/Δ4 con intervalo; contrastada con NumPy/SciPy, no con el paquete `overlap` de R |
 | 21 | ~~Rosa de direcciones~~ (hecho) | Direcciones, horas o meses en sectores, magnitudes apiladas, media circular y prueba de Rayleigh (comprobada por simulación) |
 | 22 | ~~Climograma~~ (hecho) | Walter-Lieth o barras y línea, con datos mensuales o diarios con fecha |
+
+| 23 | ~~Pirámide de población~~ (hecho) | Clases de edad o talla desde un registro por individuo o conteos, dos grupos, porcentaje y paneles |
+| 24 | ~~Polígono de frecuencias~~ (hecho) | Opción del histograma: solo, o sobre las barras |
+| 25 | ~~Embudo de metaanálisis~~ (hecho) | Efecto contra error estándar, combinado fijo o aleatorio, límites pseudo 95 %, contornos de significancia y prueba de Egger; contrastada con SciPy y statsmodels |
 
 Descartado: árbol filogenético, porque depende de un árbol inferido en otro programa.
 

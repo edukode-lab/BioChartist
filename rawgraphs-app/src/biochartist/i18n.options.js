@@ -380,6 +380,17 @@ export const OPTION_LABELS_ES = {
   'Test': 'Prueba',
   'The measurements are already log2': 'Las mediciones ya están en log2',
   'Added to every measurement before log2': 'Se suma a cada medición antes del log2',
+  'Width of the age or size classes (0 = automatic)': 'Ancho de las clases de edad o talla (0 = automático)',
+  'Bar length': 'Largo de las barras',
+  'Group on the left (empty: males or the first one)': 'Grupo de la izquierda (vacío: machos u hombres, o el primero)',
+  'Youngest class at the top': 'La clase más joven arriba',
+  'Write the value at the end of each bar': 'Escribir el valor al final de cada barra',
+  'Draw as': 'Dibujar como',
+  'Width of the polygon line': 'Grosor de la línea del polígono',
+  'Fill of the polygon (opacity)': 'Relleno del polígono (opacidad)',
+  'Show the pseudo 95% limits': 'Mostrar los límites pseudo 95%',
+  'Shade the significance around no effect (p 0.1, 0.05, 0.01)': 'Sombrear la significancia alrededor del efecto nulo (p 0,1, 0,05, 0,01)',
+  'Write the name of each study': 'Escribir el nombre de cada estudio',
 }
 
 export const OPTION_VALUES_ES = {
@@ -546,4 +557,7 @@ export const OPTION_VALUES_ES = {
   'Bars and line': 'Barras y línea',
   'Welch t test': 'Prueba t de Welch',
   'Mann-Whitney': 'Mann-Whitney',
+  'Percentage of the total': 'Porcentaje del total',
+  'Frequency polygon': 'Polígono de frecuencias',
+  'Bars and polygon': 'Barras y polígono',
 }

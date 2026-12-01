@@ -277,6 +277,34 @@ export function translateNotes(node, lang) {
     }
     t.textContent = parts.join(' · ')
   })
+  node.querySelectorAll('text.ig-pyramid-xlabel').forEach((t) => {
+    t.textContent = translate(lang, 'pyramid.xlabel.' + t.getAttribute('data-measure'))
+  })
+  node.querySelectorAll('text.ig-pyramid-message').forEach((t) => {
+    t.textContent = translate(lang, 'pyramid.message', { n: t.getAttribute('data-n') })
+  })
+  node.querySelectorAll('text.ig-funnel-ylabel').forEach((t) => {
+    t.textContent = translate(lang, 'funnel.ylabel')
+  })
+  node.querySelectorAll('text.ig-funnel-message').forEach((t) => {
+    t.textContent = translate(lang, 'funnel.message.' + t.getAttribute('data-kind'))
+  })
+  node.querySelectorAll('text.ig-funnel-pooled').forEach((t) => {
+    const get = (name) => t.getAttribute(`data-${name}`)
+    t.textContent = `${translate(lang, 'forest.' + get('model'))}: ${get('estimate')} [${get('lower')}, ${get('upper')}] · k = ${get('k')}`
+  })
+  node.querySelectorAll('text.ig-funnel-egger').forEach((t) => {
+    const p = Number(t.getAttribute('data-p'))
+    t.textContent = translate(lang, 'funnel.egger', {
+      intercept: t.getAttribute('data-intercept'),
+      t: t.getAttribute('data-t'),
+      df: t.getAttribute('data-df'),
+      p: p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`,
+    })
+  })
+  node.querySelectorAll('text.ig-funnel-few').forEach((t) => {
+    t.textContent = translate(lang, 'funnel.few')
+  })
   node.querySelectorAll('text.ig-upset-message').forEach((t) => {
     t.textContent = translate(lang, 'note.upset', { found: t.getAttribute('data-found') })
   })

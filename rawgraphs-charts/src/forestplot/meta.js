@@ -8,7 +8,8 @@ const Z975 = 1.959964
  * The standard error of each study comes from the width of its 95% interval, as the
  * estimates of a published forest plot do. With `log` the estimates are ratios (odds, risk or
  * hazard ratios): they are pooled on the log scale and returned as ratios.
- * @param {{estimate: number, lower: number, upper: number}[]} studies
+ * A study that already has its standard error (`se`, of the logarithm for ratios) uses it.
+ * @param {{estimate: number, lower?: number, upper?: number, se?: number}[]} studies
  * @returns {null | {k, fixed: {estimate, lower, upper, se}, random: {estimate, lower, upper, se},
  *   Q, df, p, i2, tau2}}  null with fewer than 2 usable studies
  */
@@ -16,7 +17,7 @@ export function pool(studies, { log = false } = {}) {
   const f = log ? Math.log : (v) => v
   const g = log ? Math.exp : (v) => v
   const rows = studies
-    .map((s) => ({ y: f(s.estimate), se: (f(s.upper) - f(s.lower)) / (2 * Z975) }))
+    .map((s) => ({ y: f(s.estimate), se: s.se !== undefined ? s.se : (f(s.upper) - f(s.lower)) / (2 * Z975) }))
     .filter((r) => Number.isFinite(r.y) && Number.isFinite(r.se) && r.se > 0)
   const k = rows.length
   if (k < 2) return null

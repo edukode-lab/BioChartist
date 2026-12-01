@@ -37,6 +37,34 @@ export const visualOptions = {
     disabled: { binMethod: 'count' },
   },
 
+  shape: {
+    type: 'text',
+    label: 'Draw as',
+    group: 'chart',
+    options: [
+      { label: 'Bars', value: 'bars' },
+      { label: 'Frequency polygon', value: 'polygon' },
+      { label: 'Bars and polygon', value: 'both' },
+    ],
+    default: 'bars',
+  },
+
+  polygonWidth: {
+    type: 'number',
+    label: 'Width of the polygon line',
+    default: 2,
+    group: 'chart',
+    disabled: { shape: 'bars' },
+  },
+
+  polygonOpacity: {
+    type: 'number',
+    label: 'Fill of the polygon (opacity)',
+    default: 0.1,
+    group: 'chart',
+    disabled: { shape: 'bars' },
+  },
+
   yMeasure: {
     type: 'text',
     label: 'Bar height',
