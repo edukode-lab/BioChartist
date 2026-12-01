@@ -29,6 +29,10 @@ Object.assign(NAME_HINTS, {
   methodB: /(m[eé]todo|method|instrument|equipo|observ|autom|imagen|image|nuevo|new)/i,
   outcome: /(outcome|clase|class|diagn|estado|status|resultado|real|condici|presen|enferm|disease)/i,
   score: /(score|puntaje|puntuaci|prob|marker|marcador|pred|conc|index|[ií]ndice)/i,
+  duration: /(time|tiempo|duraci|duration|surviv|superviv|follow|seguimiento|d[ií]as|days|semanas|weeks|meses|months|horas|hours)/i,
+  event: /(event|evento|status|estado|dead|death|muert|censor|falla|fail)/i,
+  dose: /(dose|dosis|conc|concentra)/i,
+  response: /(response|respuesta|inhib|viab|mortal|mortality|activ|effect|efecto|germin|growth|crecim)/i,
 })
 const VALUE_LIKE = new Set(['size', 'value', 'y'])
 const TIME_NAME = /(year|a[ñn]o|anio|fecha|date|time|tiempo|mes\b|month|d[ií]a\b|day|period|hora|hour|semana|week)/i

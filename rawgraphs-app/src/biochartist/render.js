@@ -139,6 +139,44 @@ export function translateNotes(node, lang) {
     const [positive, pos, neg] = ['positive', 'pos', 'neg'].map((k) => t.getAttribute(`data-${k}`))
     t.textContent = translate(lang, 'roc.note', { positive, pos, neg })
   })
+  const pValue = (p) => (p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`)
+  // a line that starts with the name of its group, when there are groups
+  const named = (t, text) => (t.getAttribute('data-name') ? `${t.getAttribute('data-name')}: ${text}` : text)
+  node.querySelectorAll('text.ig-km-ylabel').forEach((t) => {
+    t.textContent = translate(lang, 'km.ylabel.' + t.getAttribute('data-kind'))
+  })
+  node.querySelectorAll('text.ig-km-risk-title').forEach((t) => {
+    t.textContent = translate(lang, 'km.risk')
+  })
+  node.querySelectorAll('text.ig-km-summary').forEach((t) => {
+    const median = t.getAttribute('data-median')
+    const values = { median, events: t.getAttribute('data-events'), n: t.getAttribute('data-n') }
+    t.textContent = named(t, translate(lang, median ? 'km.median' : 'km.median.none', values))
+  })
+  node.querySelectorAll('text.ig-km-logrank').forEach((t) => {
+    t.textContent = translate(lang, 'km.logrank', {
+      chi: Number(t.getAttribute('data-chi')).toFixed(2),
+      df: t.getAttribute('data-df'),
+      p: pValue(Number(t.getAttribute('data-p'))),
+    })
+  })
+  ;[['message', 'message'], ['scree-title', 'scree'], ['scree-axis', 'component']].forEach(([cls, key]) => {
+    node.querySelectorAll(`text.ig-biplot-${cls}`).forEach((t) => {
+      t.textContent = translate(lang, `biplot.${key}`)
+    })
+  })
+  node.querySelectorAll('text.ig-dose-result').forEach((t) => {
+    if (!t.hasAttribute('data-ec50')) {
+      t.textContent = named(t, translate(lang, 'dose.fail'))
+      return
+    }
+    const number = (k) => Number(t.getAttribute(`data-${k}`))
+    const short = (k) => String(+number(k).toPrecision(3))
+    let text = translate(lang, 'dose.fit', { label: t.getAttribute('data-label'), ec50: short('ec50') })
+    if (Number.isFinite(number('lower')) && Number.isFinite(number('upper'))) text += ' ' + translate(lang, 'dose.ci', { lower: short('lower'), upper: short('upper') })
+    if (t.getAttribute('data-inside') === '0') text += translate(lang, 'dose.outside')
+    t.textContent = named(t, `${text}; Hill = ${number('hill').toFixed(2)}; R² = ${number('r2').toFixed(3)}`)
+  })
   node.querySelectorAll('text.ig-upset-message').forEach((t) => {
     t.textContent = translate(lang, 'note.upset', { found: t.getAttribute('data-found') })
   })

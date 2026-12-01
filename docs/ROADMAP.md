@@ -23,13 +23,13 @@ Siguiente tanda, por utilidad frente a esfuerzo:
 | 9 | ~~Bland–Altman~~ (hecho) | Sesgo y límites de acuerdo con IC 95 %, en unidades o en porcentaje, y tendencia opcional; contrastado con NumPy/SciPy | — |
 | 10 | ~~Q-Q plot~~ (hecho) | Cuantiles normales por grupo con línea, banda puntual al 95 % y Shapiro–Wilk; contrastado con SciPy | — |
 | 11 | ~~Curva ROC con AUC~~ (hecho; falta comparar dos curvas con la prueba de DeLong) | Una curva por puntaje o grupo, AUC con IC de DeLong y mejor corte (Youden); contrastada con NumPy/SciPy | — |
-| 12 | Kaplan–Meier (IC y log-rank; contrastar con `lifelines`) | Supervivencia o tiempo hasta un evento | Media |
-| 13 | Biplot y scree plot | Variables y varianza explicada por eje en la ordenación | Media |
-| 14 | Dosis-respuesta (logística de 4 parámetros, EC50) | Bioensayos y ecotoxicología | Media |
+| 12 | ~~Kaplan–Meier~~ (hecho) | IC al 95 %, censurados, mediana, número en riesgo y log-rank; contrastado con `lifelines` | — |
+| 13 | ~~Biplot y scree plot~~ (hecho) | PCA de las columnas numéricas, flechas de las variables, elipses y varianza por componente; contrastado con NumPy | — |
+| 14 | ~~Dosis-respuesta~~ (hecho) | Logística de 4 parámetros por grupo, EC50 con IC, extremos fijables y dosis 0; contrastada con SciPy | — |
 | 15 | Manhattan | Solo si hay datos genómicos | Media |
 | 16 | Mapas (puntos de registros y coropletas) | Lo más pedido en biodiversidad; merece una etapa propia | Grande |
 
-Las miniaturas de los gráficos 12 a 16 ya están dibujadas en `rawgraphs-charts/tools/thumbs/planned/`
+Las miniaturas de los gráficos 15 y 16 ya están dibujadas en `rawgraphs-charts/tools/thumbs/planned/`
 (`node tools/thumbs/generate.mjs --planned`). Al construir cada gráfico, pasar su entrada de `PLANNED` a `FILES`.
 La del mapa es esquemática.
 

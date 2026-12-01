@@ -167,6 +167,47 @@ function activities() {
   return rows
 }
 
+// days until germination of seeds under two treatments; those still closed on day 30 are censored
+function germination() {
+  const rand = rng(59)
+  const rows = []
+  ;[['Control', 19], ['Escarificado', 10]].forEach(([treatment, typical]) => {
+    for (let i = 0; i < 30; i++) {
+      const day = Math.max(1, Math.round(typical * Math.pow(-Math.log(1 - rand()), 0.6) * 1.2))
+      rows.push([treatment, Math.min(30, day), day > 30 ? 0 : 1])
+    }
+  })
+  return rows
+}
+
+// five soil measurements along a gradient across three habitats
+function soils() {
+  const rand = rng(61)
+  const rows = []
+  ;[['Bosque', 0], ['Borde', 1], ['Pastizal', 2]].forEach(([habitat, k]) => {
+    for (let i = 1; i <= 14; i++) {
+      const organic = normal(rand, 12 - 3.5 * k, 1.5)
+      rows.push([habitat, r1(organic), r2(normal(rand, 0.1 * organic + 0.05, 0.12)), r2(normal(rand, 4.8 + 0.55 * k, 0.3)), r1(normal(rand, 20 + 9 * (k % 2), 5)), r2(normal(rand, 0.9 + 0.18 * k, 0.1))])
+    }
+  })
+  return rows
+}
+
+// growth inhibition by two compounds, three replicates per concentration and a control
+function inhibition() {
+  const rand = rng(67)
+  const rows = []
+  ;[['Compuesto A', 1.8, 1.4], ['Compuesto B', 12, 1.1]].forEach(([compound, mid, hill]) => {
+    ;[0, 0.1, 0.3, 1, 3, 10, 30, 100].forEach((dose) => {
+      for (let i = 0; i < 3; i++) {
+        const effect = dose ? 4 + 92 / (1 + Math.pow(mid / dose, hill)) : 4
+        rows.push([compound, dose, r1(effect + normal(rand, 0, 4))])
+      }
+    })
+  })
+  return rows
+}
+
 // two markers in diseased and healthy samples, the first one better
 function markers() {
   const rand = rng(53)
@@ -433,6 +474,21 @@ const TEMPLATES = {
     cols: [['muestra', 'sample'], ['enfermedad', 'disease'], ['marcador_A', 'marker_A'], ['marcador_B', 'marker_B']],
     rows: markers(),
     map: { outcome: [1], score: [2, 3] },
+  },
+  'igraphs.kaplanmeier': {
+    cols: [['tratamiento', 'treatment'], ['dias', 'days'], ['germino', 'germinated']],
+    rows: germination(),
+    map: { group: [0], duration: [1], event: [2], color: [0] },
+  },
+  'igraphs.biplot': {
+    cols: [['habitat', 'habitat'], ['materia_organica', 'organic_matter'], ['nitrogeno', 'nitrogen'], ['pH', 'pH'], ['humedad', 'moisture'], ['densidad', 'bulk_density']],
+    rows: soils(),
+    map: { group: [0], variables: [1, 2, 3, 4, 5], color: [0] },
+  },
+  'igraphs.doseresponse': {
+    cols: [['compuesto', 'compound'], ['concentracion', 'concentration'], ['inhibicion_pct', 'inhibition_pct']],
+    rows: inhibition(),
+    map: { group: [0], dose: [1], response: [2], color: [0] },
   },
   'igraphs.forestplot': {
     cols: [['estudio', 'study'], ['razon_de_momios', 'odds_ratio'], ['inferior', 'lower'], ['superior', 'upper'], ['tamano_muestra', 'sample_size'], ['region', 'region']],
