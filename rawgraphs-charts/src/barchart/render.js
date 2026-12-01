@@ -3,6 +3,13 @@ import { legend, dateFormats } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles.js'
 import { manualRange } from '../charts-utils'
+import {
+  drawBrackets,
+  placeBrackets,
+  runSignificance,
+  shownPairs,
+  sigNoteTextFor,
+} from '../significance/marks'
 
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
 const formatValue = (v) =>
@@ -44,6 +51,11 @@ export function render(
     valueMin,
     valueMax,
     sortBarsBy,
+    // significance
+    sigTest,
+    sigLabel,
+    sigShowNs,
+    sigNote,
     // series options
     columnsNumber,
     useSameScale,
@@ -157,6 +169,36 @@ export function render(
     .sort(barsSortings[sortBarsBy])
     .map((d) => d[0])
 
+  // BioChartist: significance of the bars. What is compared are the values behind each bar (the size
+  // column of the original rows), so the bars must show their mean or median to match the test.
+  const sizeCol = mapping.size.value ? [].concat(mapping.size.value)[0] : null
+  const barCol = [].concat(mapping.bars.value)[0]
+  const seriesCol = mapping.series.value ? [].concat(mapping.series.value)[0] : null
+  const sizeAgg = sizeCol ? mapping.size.config.aggregation : null
+  const aggOk = sizeAgg === 'mean' || sizeAgg === 'median'
+  const sigAsked = sigTest !== 'none' && !!sizeCol && mapping.bars.dataType.type !== 'date'
+  const noSig = { test: 'none', anova: null, pairs: [] }
+  const sigOf = new Map(
+    nestedData.map((n) => {
+      if (!sigAsked || !aggOk) return [n.data[0], noSig]
+      const groups = barsDomain.map((name) => ({
+        name,
+        values: (originalData || [])
+          .filter(
+            (r) =>
+              String(r[barCol]) === String(name) &&
+              (!seriesCol || String(r[seriesCol]) === String(n.data[0]))
+          )
+          .map((r) => r[sizeCol]),
+      }))
+      return [n.data[0], runSignificance(groups, sigTest)]
+    })
+  )
+  const sigNeedsMean = sigAsked && !aggOk
+  const noteTests = sigNeedsMean
+    ? ['needs-mean']
+    : [...new Set([...sigOf.values()].map((q) => q.test).filter((t) => t !== 'none'))]
+
   // add grid
   // the frame around each panel only separates panels: a single one needs none
   if (showGrid && griddingData.length > 1) {
@@ -204,7 +246,8 @@ export function render(
     const turnLabels =
       !horizontalBars && widest + 6 > seriesWidth / barsDomain.length
     const tickBlock = turnLabels ? 9 + widest * 0.71 + 6 : 15
-    const titleBlock = showTitles && bottomTitle ? 16 : 0
+    const showNote = sigNote && showTitles && noteTests.length > 0
+    const titleBlock = (showTitles && bottomTitle ? 16 : 0) + (showNote ? 14 : 0)
     const extraBottom = Math.max(0, tickBlock + titleBlock - margin.bottom)
     const seriesHeight = d.height - margin.top - margin.bottom - extraBottom
 
@@ -253,6 +296,23 @@ export function render(
     else sizeScale.nice()
     sizeScale
       .range(horizontalBars ? [0, seriesWidth - valueRoom] : [seriesHeight, 0])
+
+    // brackets beside the bars (above them, or to the right of horizontal bars), with room made for them
+    const panelSig = sigOf.get(d.data[0]) || noSig
+    const brackets = placeBrackets({
+      pairs: shownPairs(panelSig, sigShowNs),
+      centerOf: (i) => barScale(barsDomain[i]) + barScale.bandwidth() / 2,
+      topOf: (i) =>
+        d3.max(
+          d.data[1].filter((b) => b.bars === barsDomain[i]),
+          (b) => Math.max(0, b.size)
+        ),
+      yScale: sizeScale,
+      chartHeight: horizontalBars ? seriesWidth : seriesHeight,
+      orientation: horizontalBars ? 'right' : 'up',
+      gap: showValues ? 22 : 10,
+      labelRoom: sigLabel === 'p' ? 52 : 28,
+    })
 
     const bars = selection
       .append('g')
@@ -400,6 +460,25 @@ export function render(
             .text(valueTitle)
             .styles(styles.axisLabel)
         )
+    }
+
+    drawBrackets(selection, brackets, {
+      sigLabel,
+      styles,
+      orientation: horizontalBars ? 'right' : 'up',
+    })
+
+    // the test named under the plot, as journals ask for it
+    if (showNote) {
+      selection
+        .append('text')
+        .attr('class', 'ig-sig-note')
+        .attr('data-test', noteTests.join(','))
+        .attr('data-stars', sigLabel === 'p' || sigNeedsMean ? '0' : '1')
+        .styles(styles.labelSecondary)
+        .attr('x', 0)
+        .attr('y', seriesHeight + tickBlock + 12 + (showTitles && bottomTitle ? 14 : 0))
+        .text(sigNoteTextFor(noteTests, sigLabel))
     }
 
     if (showSeriesLabels) {

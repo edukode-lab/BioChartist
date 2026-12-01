@@ -22,11 +22,10 @@ grande de construir: merecen una etapa propia.
 
 ## 2. Mejoras a gráficos existentes
 
-- **Significancia en barras.** Ya existe en media ± error, cajas y violín (t de Welch, ANOVA + Tukey, Dunnett y,
-  sin suponer normalidad, Mann–Whitney / Kruskal–Wallis + Dunn con Holm; estrellas o valor p). Falta llevarla
-  a las barras. Kruskal–Wallis, Mann–Whitney y la cola chi-cuadrado están contrastados con SciPy 1.18; Dunn usa la
-  fórmula estándar con ayudas de SciPy, pero no se ha comparado con otra implementación completa (scikit-posthocs o
-  `dunn.test` de R).
+- **Significancia**: ya está en media ± error, cajas, violín y barras (en barras, cuando la medida se agrega con
+  media o mediana). Pendiente: la tabla de estadística del panel para barras, y cruzar Dunn con otra implementación
+  completa (scikit-posthocs o `dunn.test` de R); Kruskal–Wallis, Mann–Whitney y chi-cuadrado ya están contrastados
+  con SciPy 1.18.
 - **Escala logarítmica** en los ejes continuos (junto al rango manual ya hecho). Solo valores positivos.
 - **Línea de referencia** con etiqueta (una media, un umbral) en gráficos con eje continuo.
 - **Orientación** horizontal o vertical con un solo control en barras y barras apiladas.

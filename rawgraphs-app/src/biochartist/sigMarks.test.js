@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { boxplot, meanerror, violinplot } from '@rawgraphs/rawgraphs-charts'
+import { barchart, boxplot, meanerror, violinplot } from '@rawgraphs/rawgraphs-charts'
 import { renderChart } from './render'
 
 // three groups far apart, so every pair is significant under any of the tests
@@ -87,5 +87,67 @@ describe('significance marks', () => {
     expect(r.error).toBeNull()
     expect(marks(node)).toEqual(['***', '***'])
     expect(note(node, '.ig-note')).toContain('ANOVA + Dunnett')
+  })
+
+  describe('bars', () => {
+    // the values behind each bar are the rows of the size column; the bars show their mean
+    const barsMapping = (agg) => ({
+      bars: { value: ['g'], mappedType: 'string' },
+      size: { value: ['y'], mappedType: 'number', config: { aggregation: agg } },
+      color: { value: ['g'], mappedType: 'string' },
+    })
+    function drawBars(visualOptions = {}, agg = 'mean', extra = {}, rows = dataset) {
+      const node = document.createElement('div')
+      const r = renderChart(node, {
+        chart: barchart,
+        data: { dataset: rows, dataTypes: { ...dataTypes, s: 'string' } },
+        mapping: { ...barsMapping(agg), ...extra },
+        visualOptions,
+        lang: 'en',
+      })
+      return { node, r }
+    }
+
+    it('marks the pairs above the bars and names the test', () => {
+      const { node, r } = drawBars({ sigTest: 'auto' })
+      expect(r.error).toBeNull()
+      expect(marks(node)).toEqual(['***', '***', '***'])
+      expect(note(node)).toBe('ANOVA + Tukey: * p < 0.05, ** p < 0.01, *** p < 0.001')
+      // above the bars: the bracket goes down at both ends (V before H)
+      expect(brackets(node)[0].querySelector('path').getAttribute('d')).toMatch(/^M[-\d.]+,[-\d.]+V[-\d.]+H/)
+    })
+
+    it('puts the brackets to the right of horizontal bars', () => {
+      const { node, r } = drawBars({ sigTest: 'rank', barsOrientation: 'horizontal' })
+      expect(r.error).toBeNull()
+      expect(brackets(node)).toHaveLength(3)
+      expect(brackets(node)[0].querySelector('path').getAttribute('d')).toMatch(/^M[-\d.]+,[-\d.]+H[-\d.]+V/)
+      expect(brackets(node)[0].querySelector('text').getAttribute('text-anchor')).toBe('start')
+      expect(note(node)).toBe('Kruskal–Wallis + Dunn (Holm): * p < 0.05, ** p < 0.01, *** p < 0.001')
+    })
+
+    it('works with the median too, and asks for it when the bars show a sum', () => {
+      expect(brackets(drawBars({ sigTest: 'auto' }, 'median').node)).toHaveLength(3)
+      const sum = drawBars({ sigTest: 'auto' }, 'sum')
+      expect(brackets(sum.node)).toHaveLength(0)
+      expect(note(sum.node)).toBe('Significance: set the size aggregation to mean or median')
+    })
+
+    it('tests each panel of a series on its own values', () => {
+      const rows = [...dataset.map((d) => ({ ...d, s: 'P1' })), ...dataset.map((d) => ({ ...d, s: 'P2', y: d.y * 2 }))]
+      const { node, r } = drawBars({ sigTest: 'auto' }, 'mean', { series: { value: ['s'], mappedType: 'string' } }, rows)
+      expect(r.error).toBeNull()
+      expect(brackets(node)).toHaveLength(6)
+      // named once, under the first panel
+      expect(node.querySelectorAll('.ig-sig-note')).toHaveLength(1)
+    })
+
+    it('draws nothing without a test, and shows the pairs with no difference only when asked', () => {
+      expect(brackets(drawBars().node)).toHaveLength(0)
+      expect(note(drawBars().node)).toBeUndefined()
+      const same = dataset.map((d) => ({ ...d, y: d.y - { A: 0, B: 10, C: 20 }[d.g] }))
+      expect(brackets(drawBars({ sigTest: 'auto' }, 'mean', {}, same).node)).toHaveLength(0)
+      expect(brackets(drawBars({ sigTest: 'auto', sigShowNs: true }, 'mean', {}, same).node)).toHaveLength(3)
+    })
   })
 })

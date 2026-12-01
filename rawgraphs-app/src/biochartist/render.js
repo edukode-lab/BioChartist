@@ -80,7 +80,8 @@ export function translateNotes(node, lang) {
   })
   // the test a box plot or a violin names under the figure
   node.querySelectorAll('text.ig-sig-note').forEach((t) => {
-    let text = translate(lang, `note.test.${t.getAttribute('data-test')}`)
+    const tests = (t.getAttribute('data-test') || '').split(',').filter(Boolean)
+    let text = tests.map((k) => translate(lang, `note.test.${k}`)).join(' / ')
     if (t.getAttribute('data-stars') !== '0') text += ': ' + translate(lang, 'note.stars')
     t.textContent = text
   })
