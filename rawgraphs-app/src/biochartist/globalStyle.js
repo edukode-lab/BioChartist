@@ -25,6 +25,8 @@ export const FONT_OPTIONS = [
 export const PALETTE_GROUPS = ['safe', 'journals', 'pastel', 'modern', 'general', 'sequential']
 export const PALETTES = [
   { id: '', colors: [] },
+  // the colours new figures start with: sober, in the key of the thumbnails (blue-green, coral, aqua, navy)
+  { id: 'petroleo', group: 'modern', colors: ['#136E86', '#E0633F', '#6CC5C0', '#1C3D57', '#A9B8C4', '#D9A441', '#7A6C9D', '#8FA66B'] },
   { id: 'okabe', group: 'safe', colors: ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'] },
   // Paul Tol's schemes, designed to stay distinct with colour blindness
   { id: 'tolBright', group: 'safe', colors: ['#4477AA', '#EE6677', '#228833', '#CCBB44', '#66CCEE', '#AA3377', '#BBBBBB'] },
@@ -84,7 +86,7 @@ export { STYLE_PRESETS } from './presets'
 export const CONTENT_KEYS = ['title', 'subtitle', 'caption', 'labels', 'categoryOrder', 'panelLabel', 'labelOffsets', 'groups', 'highlight']
 
 export const DEFAULT_STYLE = {
-  palette: '',
+  palette: 'petroleo', // '' keeps the colours the chart itself picks (Spectral)
   paletteReverse: false,
   customColors: null, // older projects: edited list that replaces the palette's colours
   colorsByCategory: null, // { category name: '#rrggbb' } chosen one by one
@@ -571,7 +573,8 @@ export const hasContinuousScale = (options) =>
   Object.values(options || {}).some((v) => v && typeof v === 'object' && v.scaleType && v.scaleType !== 'ordinal')
 
 const same = (a, b) => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
-const isDefault = (s) => Object.keys(DEFAULT_STYLE).every((k) => same(s[k], DEFAULT_STYLE[k]))
+// the chart's own colours (palette '') are the only look that needs no restyling when all else is default
+const isDefault = (s) => s.palette === '' && Object.keys(DEFAULT_STYLE).every((k) => k === 'palette' || same(s[k], DEFAULT_STYLE[k]))
 const hasOverrides = (s) => !!s.colorsByCategory && Object.keys(s.colorsByCategory).length > 0
 
 /** A colour faded for the categories that are not highlighted: a pale tint of itself, or grey. */

@@ -45,7 +45,7 @@ describe('themes', () => {
 
   it('a dark background and rounded corners reach the drawing', () => {
     const { container, svg } = chart()
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, background: '#0f172a', barRadius: 6 })
+    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: '', background: '#0f172a', barRadius: 6 })
     const rects = Array.from(svg.querySelectorAll('rect'))
     expect(rects.filter((r) => r.getAttribute('rx') === '6')).toHaveLength(2) // coloured only, not the grey one
     const bg = rects.find((r) => r.parentNode === svg) // drawn first, under the chart

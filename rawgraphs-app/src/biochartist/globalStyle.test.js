@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { color as d3color } from 'd3'
 import { applyGlobalStyle, barBaseline, darken, DEFAULT_STYLE, extendPalette, fadeColor, PALETTES, paletteColors, patternIdFor, PATTERNS, roundedEndPath, STYLE_PRESETS, strokeFor } from './globalStyle'
 
+// the style most tests start from: the colours the chart picks itself (new figures start with the BioChartist palette)
+const PLAIN = { ...DEFAULT_STYLE, palette: '' }
+
 const NS = 'http://www.w3.org/2000/svg'
 
 // A tiny "chart": one rect per colour, in the order given, plus a grey axis.
@@ -63,13 +66,30 @@ describe('applyGlobalStyle', () => {
   it('leaves the chart untouched with the default style', () => {
     const { container, svg } = chart([rgb(1), rgb(2)])
     const before = svg.outerHTML
-    expect(applyGlobalStyle(container, { ...DEFAULT_STYLE })).toEqual({ palette: null })
+    expect(applyGlobalStyle(container, { ...PLAIN })).toEqual({ palette: null })
+    expect(svg.outerHTML).toBe(before)
+  })
+
+  it('new figures start with the sober BioChartist palette, not with the Spectral of the chart', () => {
+    expect(DEFAULT_STYLE.palette).toBe('petroleo')
+    const { container, svg } = chart([rgb(1), rgb(2), rgb(3)])
+    const { palette } = applyGlobalStyle(container, { ...DEFAULT_STYLE })
+    expect(palette.status).toBe('ok')
+    const petrol = PALETTES.find((p) => p.id === 'petroleo').colors
+    expect(fills(svg).map((c) => d3color(c).formatHex().toLowerCase())).toEqual(petrol.slice(0, 3).map((c) => c.toLowerCase()))
+  })
+
+  it('the palette of the chart itself is still one click away', () => {
+    expect(PALETTES[0].id).toBe('')
+    const { container, svg } = chart([rgb(1), rgb(2)])
+    const before = svg.outerHTML
+    expect(applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: '' })).toEqual({ palette: null })
     expect(svg.outerHTML).toBe(before)
   })
 
   it('maps each data colour to the palette in order of appearance', () => {
     const { container, svg } = chart([rgb(1), rgb(2), rgb(1), rgb(3)])
-    const { palette } = applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' })
+    const { palette } = applyGlobalStyle(container, { ...PLAIN, palette: 'okabe' })
     expect(palette.status).toBe('ok')
     expect(palette.categories).toBe(3)
     const f = fills(svg)
@@ -80,41 +100,41 @@ describe('applyGlobalStyle', () => {
   it('reverses the palette', () => {
     const a = chart([rgb(1), rgb(2)])
     const b = chart([rgb(1), rgb(2)])
-    applyGlobalStyle(a.container, { ...DEFAULT_STYLE, palette: 'okabe' })
-    applyGlobalStyle(b.container, { ...DEFAULT_STYLE, palette: 'okabe', paletteReverse: true })
+    applyGlobalStyle(a.container, { ...PLAIN, palette: 'okabe' })
+    applyGlobalStyle(b.container, { ...PLAIN, palette: 'okabe', paletteReverse: true })
     expect(fills(a.svg)[0]).not.toBe(fills(b.svg)[0])
   })
 
   it('does not recolour greys (axes)', () => {
     const { container, svg } = chart([rgb(1)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' })
+    applyGlobalStyle(container, { ...PLAIN, palette: 'okabe' })
     expect(svg.querySelector('line').style.stroke).toBe('rgb(51, 51, 51)')
   })
 
   it('extends the palette when there are more categories than colours', () => {
     const { container, svg } = chart(Array.from({ length: 12 }, (_, i) => rgb(i + 1)))
-    const { palette } = applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' })
+    const { palette } = applyGlobalStyle(container, { ...PLAIN, palette: 'okabe' })
     expect(palette.status).toBe('extended')
     expect(new Set(fills(svg)).size).toBe(12)
   })
 
   it('leaves gradients alone', () => {
     const { container } = chart(Array.from({ length: 30 }, (_, i) => `rgb(${i * 8}, 100, 200)`))
-    expect(applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' }).palette.status).toBe('continuous')
+    expect(applyGlobalStyle(container, { ...PLAIN, palette: 'okabe' }).palette.status).toBe('continuous')
     const b = chart([rgb(1), rgb(2)])
     const options = { color: { scaleType: 'sequential' } }
-    expect(applyGlobalStyle(b.container, { ...DEFAULT_STYLE, palette: 'okabe' }, options).palette.status).toBe('continuous')
+    expect(applyGlobalStyle(b.container, { ...PLAIN, palette: 'okabe' }, options).palette.status).toBe('continuous')
   })
 
   it('uses the edited colours of a custom list', () => {
     const { container, svg } = chart([rgb(1), rgb(2)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe', customColors: ['#ff0000', '#00ff00'] })
+    applyGlobalStyle(container, { ...PLAIN, palette: 'okabe', customColors: ['#ff0000', '#00ff00'] })
     expect(fills(svg).map(toRgb)).toEqual(['rgb(255, 0, 0)', 'rgb(0, 255, 0)'])
   })
 
   it('adds title, subtitle and caption and grows the svg', () => {
     const { container, svg } = chart([rgb(1)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, title: 'T', subtitle: 'S', caption: 'C' })
+    applyGlobalStyle(container, { ...PLAIN, title: 'T', subtitle: 'S', caption: 'C' })
     const texts = Array.from(svg.querySelectorAll(':scope > text')).map((t) => t.textContent)
     expect(texts).toEqual(expect.arrayContaining(['T', 'S', 'C']))
     expect(Number(svg.getAttribute('height'))).toBeGreaterThan(300)
@@ -123,7 +143,7 @@ describe('applyGlobalStyle', () => {
 
   it('adds padding on every side and draws the border', () => {
     const { container, svg } = chart([rgb(1)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, padding: 10, borderShow: true, borderWidth: 2 })
+    applyGlobalStyle(container, { ...PLAIN, padding: 10, borderShow: true, borderWidth: 2 })
     expect(svg.getAttribute('width')).toBe('420')
     expect(svg.getAttribute('height')).toBe('320')
     const border = svg.lastChild
@@ -133,7 +153,7 @@ describe('applyGlobalStyle', () => {
 
   it('scales chart text and applies font and colour', () => {
     const { container, svg } = chart([rgb(1)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, fontScale: 150, fontFamily: 'Georgia, serif', textColor: '#000000' })
+    applyGlobalStyle(container, { ...PLAIN, fontScale: 150, fontFamily: 'Georgia, serif', textColor: '#000000' })
     const t = svg.querySelector('text')
     expect(t.style.fontSize).toBe('15px')
     expect(t.style.fontFamily).toContain('Georgia')
@@ -155,7 +175,7 @@ describe('colours by category', () => {
 
   it('gives the palette to categories in the chart order, greys included', () => {
     const { container, svg } = drawn()
-    const { palette } = applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' }, {}, info)
+    const { palette } = applyGlobalStyle(container, { ...PLAIN, palette: 'okabe' }, {}, info)
     expect(fills(svg).map(toRgb)).toEqual([okabeHex[0], okabeHex[1], okabeHex[2], okabeHex[0]])
     expect(palette.items.map((i) => i.name)).toEqual(['Control', 'N', 'P'])
     expect(palette.items[2].default).toBe('#7f7f7f')
@@ -163,7 +183,7 @@ describe('colours by category', () => {
 
   it('a colour chosen for one category wins over the palette', () => {
     const { container, svg } = drawn()
-    const style = { ...DEFAULT_STYLE, palette: 'okabe', colorsByCategory: { Control: '#999999' } }
+    const style = { ...PLAIN, palette: 'okabe', colorsByCategory: { Control: '#999999' } }
     const { palette } = applyGlobalStyle(container, style, {}, info)
     expect(fills(svg).map(toRgb)).toEqual(['rgb(153, 153, 153)', okabeHex[1], okabeHex[2], 'rgb(153, 153, 153)'])
     expect(palette.items[0]).toMatchObject({ name: 'Control', color: '#999999', custom: true })
@@ -171,13 +191,13 @@ describe('colours by category', () => {
 
   it('works with the chart palette too: only the chosen category changes', () => {
     const { container, svg } = drawn()
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, colorsByCategory: { N: '#000000' } }, {}, info)
+    applyGlobalStyle(container, { ...PLAIN, colorsByCategory: { N: '#000000' } }, {}, info)
     expect(fills(svg).map(toRgb)).toEqual(['rgb(31, 119, 180)', 'rgb(0, 0, 0)', 'rgb(127, 127, 127)', 'rgb(31, 119, 180)'])
   })
 
   it('highlights one category and fades the others to a pale tint of their own colour', () => {
     const { container, svg } = drawn()
-    const { palette } = applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe', highlight: 'N' }, {}, info)
+    const { palette } = applyGlobalStyle(container, { ...PLAIN, palette: 'okabe', highlight: 'N' }, {}, info)
     const f = fills(svg).map(toRgb)
     expect(f[1]).toBe(okabeHex[1]) // N keeps its colour
     expect(f[0]).toBe(toRgb(fadeColor(okabe[0])))
@@ -188,54 +208,54 @@ describe('colours by category', () => {
 
   it('fades the others to grey when asked, and ignores a highlight that is no category', () => {
     const { container, svg } = drawn()
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe', highlight: 'Control', highlightRest: 'grey' }, {}, info)
+    applyGlobalStyle(container, { ...PLAIN, palette: 'okabe', highlight: 'Control', highlightRest: 'grey' }, {}, info)
     expect(fills(svg).map(toRgb)).toEqual([okabeHex[0], 'rgb(211, 216, 224)', 'rgb(211, 216, 224)', okabeHex[0]])
     const other = drawn()
-    applyGlobalStyle(other.container, { ...DEFAULT_STYLE, palette: 'okabe', highlight: 'Gone' }, {}, info)
+    applyGlobalStyle(other.container, { ...PLAIN, palette: 'okabe', highlight: 'Gone' }, {}, info)
     expect(fills(other.svg).map(toRgb)).toEqual([okabeHex[0], okabeHex[1], okabeHex[2], okabeHex[0]])
   })
 
   it('a highlight alone (no palette) fades the chart colours', () => {
     const { container, svg } = drawn()
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, highlight: 'Control', highlightRest: 'grey' }, {}, info)
+    applyGlobalStyle(container, { ...PLAIN, highlight: 'Control', highlightRest: 'grey' }, {}, info)
     expect(fills(svg).map(toRgb)).toEqual(['rgb(31, 119, 180)', 'rgb(211, 216, 224)', 'rgb(211, 216, 224)', 'rgb(31, 119, 180)'])
   })
 
   it('leaves derived shades that are no category as they are', () => {
     const { container, svg } = chart(['rgb(31, 119, 180)', 'rgb(200, 30, 90)'])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe' }, {}, info)
+    applyGlobalStyle(container, { ...PLAIN, palette: 'okabe' }, {}, info)
     expect(fills(svg).map(toRgb)[1]).toBe('rgb(200, 30, 90)')
   })
 
   it('sets the fill opacity of data shapes only', () => {
     const { container, svg } = drawn()
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, fillOpacity: 60 }, {}, info)
+    applyGlobalStyle(container, { ...PLAIN, fillOpacity: 60 }, {}, info)
     Array.from(svg.querySelectorAll('rect[data-i]')).forEach((r) => expect(r.style.fillOpacity).toBe('0.6'))
     expect(svg.querySelector('line').style.fillOpacity).toBe('')
   })
 
   it('an empty choice list counts as default', () => {
     const { container } = drawn()
-    expect(applyGlobalStyle(container, { ...DEFAULT_STYLE, colorsByCategory: {} }, {}, info)).toEqual({ palette: null })
+    expect(applyGlobalStyle(container, { ...PLAIN, colorsByCategory: {} }, {}, info)).toEqual({ palette: null })
   })
 })
 
 describe('texts in the figure', () => {
   it('renames chart texts without touching others', () => {
     const { container, svg } = chart([rgb(1)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, labels: { 38: 'Treinta y ocho', other: 'x' } })
+    applyGlobalStyle(container, { ...PLAIN, labels: { 38: 'Treinta y ocho', other: 'x' } })
     expect(svg.querySelector('text').textContent).toBe('Treinta y ocho')
   })
   it('applies markup to renamed texts and titles', () => {
     const { container, svg } = chart([rgb(1)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, labels: { 38: 'm^2' }, title: '*E. coli*' })
+    applyGlobalStyle(container, { ...PLAIN, labels: { 38: 'm^2' }, title: '*E. coli*' })
     expect(svg.querySelector('g text').children).toHaveLength(2)
     const title = Array.from(svg.querySelectorAll(':scope > text')).find((t) => t.textContent === 'E. coli')
     expect(title.firstChild.getAttribute('font-style')).toBe('italic')
   })
   it('adds a panel letter and makes room for it', () => {
     const { container, svg } = chart([rgb(1)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, panelLabel: 'B', panelLabelSize: 30 })
+    applyGlobalStyle(container, { ...PLAIN, panelLabel: 'B', panelLabelSize: 30 })
     const letter = Array.from(svg.querySelectorAll(':scope > text')).find((t) => t.textContent === 'B')
     expect(letter.getAttribute('font-weight')).toBe('700')
     expect(Number(svg.getAttribute('height'))).toBeGreaterThan(300 + 30)
@@ -245,13 +265,13 @@ describe('texts in the figure', () => {
 describe('shapes and numbers', () => {
   it('outlines data shapes only', () => {
     const { container, svg } = chart([rgb(1), rgb(2)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, shapeStroke: 1.5, shapeStrokeColor: '#ffffff' })
+    applyGlobalStyle(container, { ...PLAIN, shapeStroke: 1.5, shapeStrokeColor: '#ffffff' })
     Array.from(svg.querySelectorAll('rect[data-i]')).forEach((r) => expect(r.style.strokeWidth).toBe('1.5'))
     expect(svg.querySelector('line').style.strokeWidth).toBe('')
   })
   it('fills categories with patterns, the first one plain', () => {
     const { container, svg } = chart([rgb(1), rgb(2), rgb(3)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, patterns: true })
+    applyGlobalStyle(container, { ...PLAIN, patterns: true })
     const f = fills(svg)
     expect(f[0]).not.toMatch(/url/)
     expect(f[1]).toMatch(/^url\("?#ig-pattern-\d+-1"?\)$/)
@@ -260,7 +280,7 @@ describe('shapes and numbers', () => {
   it('uses the pattern chosen for a category, by its name', () => {
     const { container, svg } = chart([rgb(1), rgb(2), rgb(3)])
     const names = ['A', 'B', 'C']
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, patterns: true, patternsByCategory: { A: 'dots', B: 'none' } }, {}, { field: 'g', items: names.map((name, i) => ({ name, color: rgb(i + 1) })) })
+    applyGlobalStyle(container, { ...PLAIN, patterns: true, patternsByCategory: { A: 'dots', B: 'none' } }, {}, { field: 'g', items: names.map((name, i) => ({ name, color: rgb(i + 1) })) })
     const f = fills(svg)
     expect(f[0]).toMatch(/url/) // A was plain by default: now dotted
     expect(f[1]).not.toMatch(/url/) // B turned plain
@@ -277,7 +297,7 @@ describe('shapes and numbers', () => {
   it('writes numbers with a decimal comma', () => {
     const { container, svg } = chart([rgb(1)])
     svg.querySelector('text').textContent = '35.375'
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, decimalMark: 'comma' })
+    applyGlobalStyle(container, { ...PLAIN, decimalMark: 'comma' })
     expect(svg.querySelector('g text').textContent).toBe('35,375')
   })
 })
@@ -313,7 +333,7 @@ describe('bars with a rounded end', () => {
   })
   it('rounds only the free end; a segment with another stacked on it stays square', () => {
     const { container, svg } = bars()
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 6, barCorners: 'end' })
+    applyGlobalStyle(container, { ...PLAIN, barRadius: 6, barCorners: 'end' })
     const paths = svg.querySelectorAll('path.ig-bar')
     expect(paths).toHaveLength(3)
     expect(paths[0].getAttribute('d')).toBe(roundedEndPath({ x: 10, y: 100, w: 20, h: 100 }, 'top', 6))
@@ -324,20 +344,20 @@ describe('bars with a rounded end', () => {
   it('rounds all four corners of rectangles no chart marked as bars (tiles, cells)', () => {
     const { container, svg } = bars()
     svg.querySelectorAll('rect[style]').forEach((r) => r.removeAttribute('class'))
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 6, barCorners: 'end' })
+    applyGlobalStyle(container, { ...PLAIN, barRadius: 6, barCorners: 'end' })
     expect(svg.querySelectorAll('path.ig-bar')).toHaveLength(0)
     svg.querySelectorAll('rect[style]').forEach((r) => expect(r.getAttribute('rx')).toBe('6'))
   })
   it('rounds all four corners of rectangles no chart marked as bars (tiles, cells)', () => {
     const { container, svg } = bars()
     svg.querySelectorAll('rect[style]').forEach((r) => r.removeAttribute('class'))
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 6, barCorners: 'end' })
+    applyGlobalStyle(container, { ...PLAIN, barRadius: 6, barCorners: 'end' })
     expect(svg.querySelectorAll('path.ig-bar')).toHaveLength(0)
     svg.querySelectorAll('rect[style]').forEach((r) => expect(r.getAttribute('rx')).toBe('6'))
   })
   it('rounds all four corners by default', () => {
     const { container, svg } = bars()
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 6 })
+    applyGlobalStyle(container, { ...PLAIN, barRadius: 6 })
     expect(svg.querySelectorAll('path.ig-bar')).toHaveLength(0)
     svg.querySelectorAll('rect[style]').forEach((r) => expect(r.getAttribute('rx')).toBe('6'))
   })
@@ -346,7 +366,7 @@ describe('bars with a rounded end', () => {
 describe('outline in the colour of each shape', () => {
   it('uses the colour the palette gives each shape', () => {
     const { container, svg } = chart([rgb(1), rgb(2)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe', shapeStroke: 1.5, shapeStrokeMatch: true })
+    applyGlobalStyle(container, { ...PLAIN, palette: 'okabe', shapeStroke: 1.5, shapeStrokeMatch: true })
     Array.from(svg.querySelectorAll('rect[data-i]')).forEach((r, i) => expect(toRgb(r.style.stroke)).toBe(toRgb(okabe[i])))
   })
   it('recolours labels painted in their series colour, without opacity or outline', () => {
@@ -356,7 +376,7 @@ describe('outline in the colour of each shape', () => {
     t.setAttribute('style', `fill: ${rgb(1)}`)
     t.textContent = 'Serie'
     svg.appendChild(t)
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'okabe', fillOpacity: 40, shapeStroke: 2 })
+    applyGlobalStyle(container, { ...PLAIN, palette: 'okabe', fillOpacity: 40, shapeStroke: 2 })
     expect(toRgb(t.style.fill)).toBe(toRgb(okabe[0]))
     expect(t.style.fillOpacity).toBe('')
     expect(t.style.stroke).toBe('')
@@ -376,7 +396,7 @@ describe('darker outlines', () => {
   })
   it('outlines each shape in a darker tone of its palette colour', () => {
     const { container, svg } = chart([rgb(1), rgb(2)])
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, palette: 'pastel', fillOpacity: 45, shapeStroke: 1.5, shapeStrokeMatch: true, shapeStrokeDarken: 30 })
+    applyGlobalStyle(container, { ...PLAIN, palette: 'pastel', fillOpacity: 45, shapeStroke: 1.5, shapeStrokeMatch: true, shapeStrokeDarken: 30 })
     Array.from(svg.querySelectorAll('rect[data-i]')).forEach((r, i) => {
       expect(toRgb(r.style.fill)).toBe(toRgb(PALETTES.find((p) => p.id === 'pastel').colors[i]))
       expect(toRgb(r.style.stroke)).toBe(toRgb(darken(PALETTES.find((p) => p.id === 'pastel').colors[i], 30)))
@@ -401,13 +421,13 @@ describe('box plot lines', () => {
   }
   it('whiskers take the outline width and the median is thicker than it', () => {
     const { container, whisker, median } = box()
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, shapeStroke: 2 })
+    applyGlobalStyle(container, { ...PLAIN, shapeStroke: 2 })
     expect(whisker.style.strokeWidth).toBe('2')
     expect(parseFloat(median.style.strokeWidth)).toBeCloseTo(3.4)
   })
   it('leaves the whiskers alone without an outline', () => {
     const { container, whisker } = box()
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, barRadius: 4 })
+    applyGlobalStyle(container, { ...PLAIN, barRadius: 4 })
     expect(whisker.style.strokeWidth).toBe('')
   })
 })
@@ -430,15 +450,15 @@ describe('numbers written on the parts of a bar', () => {
   }
   it('are white on a dark fill and dark on a light one', () => {
     const dark = part('rgb(49, 46, 129)')
-    applyGlobalStyle(dark.container, { ...DEFAULT_STYLE, barRadius: 1 })
+    applyGlobalStyle(dark.container, { ...PLAIN, barRadius: 1 })
     expect(d3color(dark.text.style.fill).formatHex()).toBe('#ffffff')
     const light = part('rgb(254, 243, 199)')
-    applyGlobalStyle(light.container, { ...DEFAULT_STYLE, barRadius: 1 })
+    applyGlobalStyle(light.container, { ...PLAIN, barRadius: 1 })
     expect(d3color(light.text.style.fill).formatHex()).toBe('#1b1f27')
   })
   it('turn dark when a dark fill becomes translucent', () => {
     const { container, text } = part('rgb(49, 46, 129)')
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, fillOpacity: 20 })
+    applyGlobalStyle(container, { ...PLAIN, fillOpacity: 20 })
     expect(d3color(text.style.fill).formatHex()).toBe('#1b1f27')
   })
 })
@@ -449,7 +469,7 @@ describe('outline default per chart', () => {
     expect(strokeFor({ shapeStroke: 1.5 }, 'rawgraphs.bubblechart')).toBe(1.5)
     expect(strokeFor({ shapeStroke: 0 }, 'rawgraphs.bubblechart')).toBe(0)
     expect(strokeFor(DEFAULT_STYLE, 'rawgraphs.barchart')).toBe(0)
-    STYLE_PRESETS.filter((p) => !p.style.shapeStroke).forEach((p) => expect(strokeFor({ ...DEFAULT_STYLE, ...p.style }, 'rawgraphs.bubblechart')).toBe(0.5))
+    STYLE_PRESETS.filter((p) => !p.style.shapeStroke).forEach((p) => expect(strokeFor({ ...PLAIN, ...p.style }, 'rawgraphs.bubblechart')).toBe(0.5))
   })
 })
 
@@ -471,7 +491,7 @@ describe('dark backgrounds', () => {
     svg.append(g, bar, txt)
     container.appendChild(svg)
     document.body.appendChild(container)
-    applyGlobalStyle(container, { ...DEFAULT_STYLE, background: '#0f172a', textColor: '#e2e8f0' })
+    applyGlobalStyle(container, { ...PLAIN, background: '#0f172a', textColor: '#e2e8f0' })
     expect(g.style.mixBlendMode).toBe('screen')
     expect(d3color(bar.style.fill).formatHex()).toBe('#e2e8f0')
     expect(d3color(txt.style.stroke).formatHex()).toBe('#0f172a')
