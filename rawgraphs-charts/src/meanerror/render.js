@@ -9,6 +9,7 @@ import {
   runSignificance,
   shownPairs,
 } from '../significance/marks'
+import { drawRefLine, refOptions } from '../refline'
 
 // BioChartist: the mean of each group with its error bar, as bars or points
 
@@ -46,8 +47,12 @@ export function render(
     sigShowNs,
     yOrigin,
     yManual,
+    yLog,
     yMin,
     yMax,
+    refShow,
+    refValue,
+    refLabel,
     showLegend,
     legendWidth,
     colorScale,
@@ -100,16 +105,25 @@ export function render(
     hasErr(g) && errorDirection !== 'up' ? g.mean - g.err : g.mean,
     ...(showPoints ? g.rows.map((d) => d.value) : []),
   ]).filter(Number.isFinite)
-  if (bars || yOrigin) reach.push(0)
+  if ((bars || yOrigin) && !yLog) reach.push(0)
   const manual =
     yManual && Number.isFinite(yMin) && Number.isFinite(yMax) && yMin !== yMax
-  const yScale = d3
-    .scaleLinear()
+  // BioChartist: a logarithmic axis needs positive values; the rest are left out of it
+  const positive = reach.filter((v) => v > 0)
+  const log = !!yLog && positive.length > 0
+  const logLow = log ? (manual ? Math.max(Math.min(yMin, yMax), d3.min(positive)) : d3.min(positive) / 1.1) : 0
+  const yScale = (log ? d3.scaleLog() : d3.scaleLinear())
     .domain(
-      manual ? [Math.min(yMin, yMax), Math.max(yMin, yMax)] : d3.extent(reach)
+      manual
+        ? [log ? logLow : Math.min(yMin, yMax), Math.max(yMin, yMax)]
+        : log
+        ? [logLow, d3.max(positive) * 1.1]
+        : d3.extent(reach)
     )
     .range([chartHeight, 0])
-  if (!manual) yScale.nice()
+  if (!manual && !log) yScale.nice()
+  // a value that cannot be drawn on a log axis sits at the foot of it
+  const ys = (v) => yScale(log ? Math.max(v, yScale.domain()[0]) : v)
 
   const xScale = d3
     .scaleBand()
@@ -143,7 +157,7 @@ export function render(
   svg
     .append('g')
     .attr('id', 'y axis')
-    .call(d3.axisLeft(yScale))
+    .call(log ? d3.axisLeft(yScale).ticks(6, '~g') : d3.axisLeft(yScale))
     .append('text')
     .styles(styles.axisLabel)
     .attr('x', 0)
@@ -183,15 +197,15 @@ export function render(
     .data(groups)
     .join('g')
 
-  const base = yScale(Math.max(yScale.domain()[0], Math.min(0, yScale.domain()[1])))
+  const base = yScale(log ? yScale.domain()[0] : Math.max(yScale.domain()[0], Math.min(0, yScale.domain()[1])))
   if (bars) {
     marks
       .append('rect')
       .attr('class', 'ig-bar-mark')
       .attr('x', (g) => xScale(g.group))
       .attr('width', xScale.bandwidth())
-      .attr('y', (g) => Math.min(base, yScale(g.mean)))
-      .attr('height', (g) => Math.abs(base - yScale(g.mean)))
+      .attr('y', (g) => Math.min(base, ys(g.mean)))
+      .attr('height', (g) => Math.abs(base - ys(g.mean)))
       .attr('fill', (g) => colorScale(g.color))
   }
 
@@ -206,7 +220,7 @@ export function render(
       .join('circle')
       .attr('r', pointsColored ? 3.5 : 2.5)
       .attr('cx', (d) => xScale(d.group) + xScale.bandwidth() / 2 + (random() - 0.5) * spread)
-      .attr('cy', (d) => yScale(d.value))
+      .attr('cy', (d) => ys(d.value))
       .attr('fill', bars && !pointsColored ? '#333333' : (d) => colorScale(d.color))
       .attr('fill-opacity', pointsColored ? 0.9 : 0.6)
       .attr('stroke', '#ffffff')
@@ -216,8 +230,8 @@ export function render(
   // error bars: a vertical line with a cap at each end
   const errorColor = (g) => (bars ? '#1b1f27' : colorScale(g.color))
   const withErr = marks.filter(hasErr).append('g').attr('class', 'ig-error')
-  const top = (g) => yScale(g.mean + g.err)
-  const bottom = (g) => (errorDirection === 'up' ? yScale(g.mean) : yScale(g.mean - g.err))
+  const top = (g) => ys(g.mean + g.err)
+  const bottom = (g) => (errorDirection === 'up' ? ys(g.mean) : ys(g.mean - g.err))
   withErr
     .append('line')
     .attr('x1', center)
@@ -250,13 +264,16 @@ export function render(
       .append('circle')
       .attr('class', 'ig-mean')
       .attr('cx', center)
-      .attr('cy', (g) => yScale(g.mean))
+      .attr('cy', (g) => ys(g.mean))
       .attr('r', dotsDiameter / 2)
       .attr('fill', (g) => colorScale(g.color))
       .attr('stroke', background)
   }
 
   drawBrackets(svg, brackets, { sigLabel, styles })
+  if (refShow) {
+    drawRefLine(svg, { scale: yScale, value: refValue, label: refLabel, length: chartWidth, styles })
+  }
 
   // what the error bars are and how many values each mean has: journals ask for it
   if (showNote && groups.length) {

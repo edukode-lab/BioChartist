@@ -10,6 +10,7 @@ import {
   shownPairs,
   sigNoteTextFor,
 } from '../significance/marks'
+import { drawRefLine, refOptions } from '../refline'
 
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
 const formatValue = (v) =>
@@ -56,6 +57,9 @@ export function render(
     sigLabel,
     sigShowNs,
     sigNote,
+    refShow,
+    refValue,
+    refLabel,
     // series options
     columnsNumber,
     useSameScale,
@@ -460,6 +464,17 @@ export function render(
             .text(valueTitle)
             .styles(styles.axisLabel)
         )
+    }
+
+    if (refShow) {
+      drawRefLine(selection, {
+        scale: sizeScale,
+        value: refValue,
+        label: refLabel,
+        length: horizontalBars ? seriesHeight : seriesWidth,
+        styles,
+        horizontal: horizontalBars,
+      })
     }
 
     drawBrackets(selection, brackets, {

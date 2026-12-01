@@ -126,6 +126,7 @@ export const DEFAULT_STYLE = {
   legendPosition: 'right', // right | bottom | top | inside (see legendPlace.js)
   legendOrder: 'original', // original | az | za: order of the categories in the legend (see legendStyle.js)
   legendTitle: '', // own title of the legend ('' = the chart's)
+  legendColumns: 1, // categories of a vertical legend flow down this many columns
   legendSpacing: 0, // extra px between the categories of the legend
   title: '',
   subtitle: '',
@@ -674,7 +675,7 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
       t.textContent = s.legendTitle.trim()
     })
   }
-  styleLegend(svg, s.legendOrder, s.legendSpacing)
+  styleLegend(svg, s.legendOrder, s.legendSpacing, s.legendColumns)
   placeLegend(svg, s.legendPosition, { ...options, legendSpacing: s.legendSpacing })
 
   // 2. header / footer blocks

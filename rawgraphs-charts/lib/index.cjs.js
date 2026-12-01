@@ -1773,6 +1773,65 @@ function drawBrackets(svg, brackets, {
   });
 }
 
+// BioChartist: a reference line (a mean, a threshold) across the plot, shared by the charts with a
+// continuous value axis: the options that place it and the drawing of the line with its label.
+
+const refOptions = {
+  refShow: {
+    type: 'boolean',
+    label: 'Reference line',
+    default: false,
+    group: 'chart'
+  },
+  refValue: {
+    type: 'number',
+    label: 'Reference value',
+    default: 0,
+    group: 'chart',
+    disabled: {
+      refShow: false
+    }
+  },
+  refLabel: {
+    type: 'text',
+    label: 'Reference label',
+    default: '',
+    group: 'chart',
+    disabled: {
+      refShow: false
+    }
+  }
+};
+
+/**
+ * Draw the line when its value falls inside the scale.
+ * @param svg        the plot group
+ * @param scale      the value scale
+ * @param length     the extent of the plot across the value axis (its width for a vertical value axis)
+ * @param horizontal true when the values run along x (horizontal bars)
+ */
+function drawRefLine(svg, {
+  scale,
+  value,
+  label,
+  length,
+  styles,
+  horizontal = false
+}) {
+  if (!Number.isFinite(value)) return;
+  const p = scale(value);
+  const [a, b] = scale.range();
+  if (!Number.isFinite(p) || p < Math.min(a, b) - 0.5 || p > Math.max(a, b) + 0.5) return;
+  const g = svg.append('g').attr('class', 'ig-refline');
+  g.append('line').attr('x1', horizontal ? p : 0).attr('x2', horizontal ? p : length).attr('y1', horizontal ? 0 : p).attr('y2', horizontal ? length : p).attr('stroke', '#c0392b').attr('stroke-width', 1.2).attr('stroke-dasharray', '5 4');
+  const text = g.append('text').styles(styles.labelSecondary).attr('fill', '#c0392b').text(label || String(value));
+  if (horizontal) {
+    text.attr('x', p + 4).attr('y', 10).attr('text-anchor', 'start');
+  } else {
+    text.attr('x', length).attr('y', p - 4).attr('text-anchor', 'end');
+  }
+}
+
 // a bar's value as written on the bar: whole numbers as they are, others with up to 2 decimals
 const formatValue$5 = v => Number.isInteger(v) ? d3__namespace.format(',')(v) : d3__namespace.format(',.2~f')(v);
 
@@ -1809,6 +1868,9 @@ function render$y(svgNode, data, visualOptions, mapping, originalData, styles) {
     sigLabel,
     sigShowNs,
     sigNote,
+    refShow,
+    refValue,
+    refLabel,
     // series options
     columnsNumber,
     useSameScale,
@@ -2023,6 +2085,16 @@ function render$y(svgNode, data, visualOptions, mapping, originalData, styles) {
       }).call(g => g.append('text').attr('x', seriesWidth / 2).attr('y', seriesHeight - sizeScale(0) + tickBlock + 12).attr('text-anchor', 'middle').attr('display', showTitles ? null : 'none').text(mapping['bars'].value).styles(styles.axisLabel));
       selection.append('g').attr('id', 'yAxis').call(d3__namespace.axisLeft(sizeScale)).call(g => g.append('text').attr('x', 0).attr('y', -8).attr('text-anchor', 'start').attr('display', showTitles ? null : 'none').text(valueTitle).styles(styles.axisLabel));
     }
+    if (refShow) {
+      drawRefLine(selection, {
+        scale: sizeScale,
+        value: refValue,
+        label: refLabel,
+        length: horizontalBars ? seriesHeight : seriesWidth,
+        styles,
+        horizontal: horizontalBars
+      });
+    }
     drawBrackets(selection, brackets, {
       sigLabel,
       styles,
@@ -2195,6 +2267,7 @@ const visualOptions$y = {
     group: 'series'
   },
   // BioChartist: significance marks over the bars compared (needs the mean or median of the size)
+  ...refOptions,
   ...sigOptions,
   ...sigNoteOption,
   showValues: {
@@ -3810,6 +3883,9 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     yManual,
     yMin,
     yMax,
+    refShow,
+    refValue,
+    refLabel,
     // significance
     sigTest,
     sigLabel,
@@ -3937,6 +4013,15 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     sigLabel,
     styles
   });
+  if (refShow) {
+    drawRefLine(svg, {
+      scale: yScale,
+      value: refValue,
+      label: refLabel,
+      length: chartWidth,
+      styles
+    });
+  }
 
   // BioChartist: the test named under the figure, as journals ask for it
   if (sigNote && sig.test !== 'none') {
@@ -4098,6 +4183,7 @@ const visualOptions$u = {
     }
   },
   // BioChartist: significance marks over the groups compared
+  ...refOptions,
   ...sigOptions,
   ...sigNoteOption,
   showLegend: {
@@ -8632,8 +8718,12 @@ function render$i(svgNode, data, visualOptions, mapping, originalData, styles) {
     dotsDiameter,
     yOrigin,
     yManual,
+    yLog,
     yMin,
     yMax,
+    refShow,
+    refValue,
+    refLabel,
     // ticks options
     xTicksAuto,
     xTicksAmount,
@@ -8748,6 +8838,15 @@ function render$i(svgNode, data, visualOptions, mapping, originalData, styles) {
       yDomain[0] = 0;
     }
 
+    // BioChartist: a logarithmic axis needs positive values; lower ones sit at the foot of it
+    const yValues = useSameScale ? data : d[1].map(e => e[1]).flat(2);
+    const lowestPositive = d3__namespace.min(yValues.filter(e => e.y > 0), e => e.y);
+    const yLogOn = !!yLog && lowestPositive !== undefined;
+    if (yLogOn) {
+      yDomain[0] = lowestPositive / 1.1;
+      yDomain[1] = yDomain[1] * 1.1;
+    }
+
     // define the x scale
     let xScale;
     switch (mapping.x.dataType.type) {
@@ -8761,9 +8860,9 @@ function render$i(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // define the y scale
     const yRange = manualRange(yManual, yMin, yMax);
-    const yScale = d3__namespace.scaleLinear().domain(yRange || yDomain);
+    const yScale = (yLogOn ? d3__namespace.scaleLog() : d3__namespace.scaleLinear()).domain(yRange ? yLogOn ? [Math.max(yRange[0], yDomain[0]), yRange[1]] : yRange : yDomain);
     // typed by hand: the lines are cut at the ends of the range
-    if (yRange) yScale.clamp(true);else yScale.nice();
+    if (yRange || yLogOn) yScale.clamp(true);else yScale.nice();
     yScale.range([serieHeight, 0]);
 
     // define the line path function
@@ -8804,6 +8903,15 @@ function render$i(svgNode, data, visualOptions, mapping, originalData, styles) {
     const axisLayer = selection.append('g').attr('id', 'axis');
     axisLayer.append('g').call(xAxis);
     axisLayer.append('g').call(yAxis);
+    if (refShow) {
+      drawRefLine(selection, {
+        scale: yScale,
+        value: refValue,
+        label: refLabel,
+        length: serieWidth,
+        styles
+      });
+    }
 
     // create a group for each line.
     // the group will contain the line and the dots.
@@ -8986,6 +9094,13 @@ const visualOptions$i = {
     group: 'chart',
     requiredDimensions: ['y']
   },
+  yLog: {
+    type: 'boolean',
+    label: 'Logarithmic Y scale',
+    default: false,
+    group: 'chart'
+  },
+  ...refOptions,
   yManual: {
     type: 'boolean',
     label: 'Set Y range manually',
@@ -12556,6 +12671,9 @@ function render$8(svgNode, data, visualOptions, mapping, originalData, styles) {
     yManual,
     yMin,
     yMax,
+    refShow,
+    refValue,
+    refLabel,
     // significance
     sigTest,
     sigLabel,
@@ -12692,6 +12810,15 @@ function render$8(svgNode, data, visualOptions, mapping, originalData, styles) {
     sigLabel,
     styles
   });
+  if (refShow) {
+    drawRefLine(svg, {
+      scale: yScale,
+      value: refValue,
+      label: refLabel,
+      length: chartWidth,
+      styles
+    });
+  }
 
   // BioChartist: the test named under the figure, as journals ask for it
   if (sigNote && sig.test !== 'none') {
@@ -12928,6 +13055,7 @@ const visualOptions$8 = {
     group: 'chart'
   },
   // BioChartist: significance marks over the groups compared
+  ...refOptions,
   ...sigOptions,
   ...sigNoteOption,
   showLegend: {
@@ -13125,8 +13253,12 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
     sigShowNs,
     yOrigin,
     yManual,
+    yLog,
     yMin,
     yMax,
+    refShow,
+    refValue,
+    refLabel,
     showLegend,
     legendWidth,
     colorScale
@@ -13163,10 +13295,16 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   // Y range: means with their errors, the points when shown, and 0 for bars
   const hasErr = g => Number.isFinite(g.err);
   const reach = groups.flatMap(g => [g.mean, hasErr(g) ? g.mean + g.err : g.mean, hasErr(g) && errorDirection !== 'up' ? g.mean - g.err : g.mean, ...(showPoints ? g.rows.map(d => d.value) : [])]).filter(Number.isFinite);
-  if (bars || yOrigin) reach.push(0);
+  if ((bars || yOrigin) && !yLog) reach.push(0);
   const manual = yManual && Number.isFinite(yMin) && Number.isFinite(yMax) && yMin !== yMax;
-  const yScale = d3__namespace.scaleLinear().domain(manual ? [Math.min(yMin, yMax), Math.max(yMin, yMax)] : d3__namespace.extent(reach)).range([chartHeight, 0]);
-  if (!manual) yScale.nice();
+  // BioChartist: a logarithmic axis needs positive values; the rest are left out of it
+  const positive = reach.filter(v => v > 0);
+  const log = !!yLog && positive.length > 0;
+  const logLow = log ? manual ? Math.max(Math.min(yMin, yMax), d3__namespace.min(positive)) : d3__namespace.min(positive) / 1.1 : 0;
+  const yScale = (log ? d3__namespace.scaleLog() : d3__namespace.scaleLinear()).domain(manual ? [log ? logLow : Math.min(yMin, yMax), Math.max(yMin, yMax)] : log ? [logLow, d3__namespace.max(positive) * 1.1] : d3__namespace.extent(reach)).range([chartHeight, 0]);
+  if (!manual && !log) yScale.nice();
+  // a value that cannot be drawn on a log axis sits at the foot of it
+  const ys = v => yScale(log ? Math.max(v, yScale.domain()[0]) : v);
   const xScale = d3__namespace.scaleBand().range([0, chartWidth]).domain(groups.map(g => g.group)).paddingInner(1 - Math.max(0.1, Math.min(1, barsWidth))).paddingOuter(0.5);
   const center = g => xScale(g.group) + xScale.bandwidth() / 2;
 
@@ -13186,7 +13324,7 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
     yScale,
     chartHeight
   });
-  svg.append('g').attr('id', 'y axis').call(d3__namespace.axisLeft(yScale)).append('text').styles(styles.axisLabel).attr('x', 0).attr('y', -6).attr('text-anchor', 'start').text(mapping['value'].value);
+  svg.append('g').attr('id', 'y axis').call(log ? d3__namespace.axisLeft(yScale).ticks(6, '~g') : d3__namespace.axisLeft(yScale)).append('text').styles(styles.axisLabel).attr('x', 0).attr('y', -6).attr('text-anchor', 'start').text(mapping['value'].value);
   svg.append('g').attr('id', 'x axis').attr('transform', 'translate(0,' + chartHeight + ')').call(d3__namespace.axisBottom(xScale)).call(g => {
     if (!mapping['group'].value) return;
     g.append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 29).attr('text-anchor', 'middle').text(mapping['group'].value);
@@ -13194,21 +13332,21 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   const clipId = 'ig-mean-clip-' + Math.random().toString(36).slice(2, 8);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -margin.left).attr('width', chartWidth + margin.left + margin.right).attr('height', chartHeight);
   const marks = svg.append('g').attr('id', 'means').attr('clip-path', manual ? `url(#${clipId})` : null).selectAll('g').data(groups).join('g');
-  const base = yScale(Math.max(yScale.domain()[0], Math.min(0, yScale.domain()[1])));
+  const base = yScale(log ? yScale.domain()[0] : Math.max(yScale.domain()[0], Math.min(0, yScale.domain()[1])));
   if (bars) {
-    marks.append('rect').attr('class', 'ig-bar-mark').attr('x', g => xScale(g.group)).attr('width', xScale.bandwidth()).attr('y', g => Math.min(base, yScale(g.mean))).attr('height', g => Math.abs(base - yScale(g.mean))).attr('fill', g => colorScale(g.color));
+    marks.append('rect').attr('class', 'ig-bar-mark').attr('x', g => xScale(g.group)).attr('width', xScale.bandwidth()).attr('y', g => Math.min(base, ys(g.mean))).attr('height', g => Math.abs(base - ys(g.mean))).attr('fill', g => colorScale(g.color));
   }
   if (showPoints) {
     const spread = xScale.bandwidth() * Math.max(0, Math.min(1, pointsJitter || 0));
     const random = d3__namespace.randomLcg(42);
-    marks.append('g').attr('class', 'ig-points').selectAll('circle').data(g => g.rows.filter(d => Number.isFinite(d.value))).join('circle').attr('r', pointsColored ? 3.5 : 2.5).attr('cx', d => xScale(d.group) + xScale.bandwidth() / 2 + (random() - 0.5) * spread).attr('cy', d => yScale(d.value)).attr('fill', bars && !pointsColored ? '#333333' : d => colorScale(d.color)).attr('fill-opacity', pointsColored ? 0.9 : 0.6).attr('stroke', '#ffffff').attr('stroke-width', pointsColored ? 1 : 0.5);
+    marks.append('g').attr('class', 'ig-points').selectAll('circle').data(g => g.rows.filter(d => Number.isFinite(d.value))).join('circle').attr('r', pointsColored ? 3.5 : 2.5).attr('cx', d => xScale(d.group) + xScale.bandwidth() / 2 + (random() - 0.5) * spread).attr('cy', d => ys(d.value)).attr('fill', bars && !pointsColored ? '#333333' : d => colorScale(d.color)).attr('fill-opacity', pointsColored ? 0.9 : 0.6).attr('stroke', '#ffffff').attr('stroke-width', pointsColored ? 1 : 0.5);
   }
 
   // error bars: a vertical line with a cap at each end
   const errorColor = g => bars ? '#1b1f27' : colorScale(g.color);
   const withErr = marks.filter(hasErr).append('g').attr('class', 'ig-error');
-  const top = g => yScale(g.mean + g.err);
-  const bottom = g => errorDirection === 'up' ? yScale(g.mean) : yScale(g.mean - g.err);
+  const top = g => ys(g.mean + g.err);
+  const bottom = g => errorDirection === 'up' ? ys(g.mean) : ys(g.mean - g.err);
   withErr.append('line').attr('x1', center).attr('x2', center).attr('y1', top).attr('y2', bottom);
   withErr.append('line').attr('x1', g => center(g) - capWidth / 2).attr('x2', g => center(g) + capWidth / 2).attr('y1', top).attr('y2', top);
   if (errorDirection !== 'up') {
@@ -13218,12 +13356,21 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
     return errorColor(d3__namespace.select(this.parentNode).datum());
   }).attr('stroke-width', errorWidth);
   if (!bars) {
-    marks.append('circle').attr('class', 'ig-mean').attr('cx', center).attr('cy', g => yScale(g.mean)).attr('r', dotsDiameter / 2).attr('fill', g => colorScale(g.color)).attr('stroke', background);
+    marks.append('circle').attr('class', 'ig-mean').attr('cx', center).attr('cy', g => ys(g.mean)).attr('r', dotsDiameter / 2).attr('fill', g => colorScale(g.color)).attr('stroke', background);
   }
   drawBrackets(svg, brackets, {
     sigLabel,
     styles
   });
+  if (refShow) {
+    drawRefLine(svg, {
+      scale: yScale,
+      value: refValue,
+      label: refLabel,
+      length: chartWidth,
+      styles
+    });
+  }
 
   // what the error bars are and how many values each mean has: journals ask for it
   if (showNote && groups.length) {
@@ -13386,6 +13533,7 @@ const visualOptions$7 = {
     }
   },
   // BioChartist: significance marks over the groups compared
+  ...refOptions,
   ...sigOptions,
   showNote: {
     type: 'boolean',
@@ -13402,6 +13550,12 @@ const visualOptions$7 = {
     disabled: {
       markType: 'bars'
     }
+  },
+  yLog: {
+    type: 'boolean',
+    label: 'Logarithmic Y scale',
+    default: false,
+    group: 'chart'
   },
   yManual: {
     type: 'boolean',

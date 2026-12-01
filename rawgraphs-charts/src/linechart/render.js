@@ -3,6 +3,7 @@ import { legend } from '@rawgraphs/rawgraphs-core'
 import * as d3Gridding from 'd3-gridding'
 import '../d3-styles'
 import { createXAxis, createYAxis, hideOverlappingLabels, manualRange } from '../charts-utils'
+import { drawRefLine, refOptions } from '../refline'
 
 // width of a text in the label font, to leave room for it before drawing
 function textWidth(text, font = '10px sans-serif') {
@@ -40,8 +41,12 @@ export function render(
     dotsDiameter,
     yOrigin,
     yManual,
+    yLog,
     yMin,
     yMax,
+    refShow,
+    refValue,
+    refLabel,
     // ticks options
     xTicksAuto,
     xTicksAmount,
@@ -214,6 +219,18 @@ export function render(
       yDomain[0] = 0
     }
 
+    // BioChartist: a logarithmic axis needs positive values; lower ones sit at the foot of it
+    const yValues = useSameScale ? data : d[1].map((e) => e[1]).flat(2)
+    const lowestPositive = d3.min(
+      yValues.filter((e) => e.y > 0),
+      (e) => e.y
+    )
+    const yLogOn = !!yLog && lowestPositive !== undefined
+    if (yLogOn) {
+      yDomain[0] = lowestPositive / 1.1
+      yDomain[1] = yDomain[1] * 1.1
+    }
+
     // define the x scale
     let xScale
 
@@ -228,9 +245,11 @@ export function render(
 
     // define the y scale
     const yRange = manualRange(yManual, yMin, yMax)
-    const yScale = d3.scaleLinear().domain(yRange || yDomain)
+    const yScale = (yLogOn ? d3.scaleLog() : d3.scaleLinear()).domain(
+      yRange ? (yLogOn ? [Math.max(yRange[0], yDomain[0]), yRange[1]] : yRange) : yDomain
+    )
     // typed by hand: the lines are cut at the ends of the range
-    if (yRange) yScale.clamp(true)
+    if (yRange || yLogOn) yScale.clamp(true)
     else yScale.nice()
     yScale.range([serieHeight, 0])
 
@@ -286,6 +305,16 @@ export function render(
 
     axisLayer.append('g').call(xAxis)
     axisLayer.append('g').call(yAxis)
+
+    if (refShow) {
+      drawRefLine(selection, {
+        scale: yScale,
+        value: refValue,
+        label: refLabel,
+        length: serieWidth,
+        styles,
+      })
+    }
 
     // create a group for each line.
     // the group will contain the line and the dots.

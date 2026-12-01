@@ -1,3 +1,4 @@
+import { refOptions } from '../refline'
 import { sigNoteOption, sigOptions } from '../significance/marks'
 
 export const visualOptions = {
@@ -131,6 +132,8 @@ export const visualOptions = {
   },
 
   // BioChartist: significance marks over the groups compared
+  ...refOptions,
+
   ...sigOptions,
   ...sigNoteOption,
 

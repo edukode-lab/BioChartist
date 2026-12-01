@@ -32,6 +32,14 @@ export default function LegendSection({ style, setStyle, legendOn }) {
         options={orders}
       />
       <SliderField
+        label={t('legend.columns')}
+        value={Number(style.legendColumns) || 1}
+        onChange={(v) => setStyle((prev) => ({ ...prev, legendColumns: v }))}
+        min={1}
+        max={6}
+        step={1}
+      />
+      <SliderField
         label={t('legend.spacing')}
         value={Number(style.legendSpacing) || 0}
         onChange={(v) => setStyle((prev) => ({ ...prev, legendSpacing: v }))}

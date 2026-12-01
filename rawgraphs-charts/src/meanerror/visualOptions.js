@@ -1,4 +1,5 @@
 import { sigOptions } from '../significance/marks'
+import { refOptions } from '../refline'
 
 // BioChartist: options of the mean ± error chart
 export const visualOptions = {
@@ -143,6 +144,8 @@ export const visualOptions = {
   },
 
   // BioChartist: significance marks over the groups compared
+  ...refOptions,
+
   ...sigOptions,
 
   showNote: {
@@ -161,6 +164,13 @@ export const visualOptions = {
     disabled: {
       markType: 'bars',
     },
+  },
+
+  yLog: {
+    type: 'boolean',
+    label: 'Logarithmic Y scale',
+    default: false,
+    group: 'chart',
   },
 
   yManual: {

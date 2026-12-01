@@ -66,7 +66,7 @@ export const STYLE_KEYS = {
   size: ['padding', 'borderShow', 'borderColor', 'borderWidth'],
   axes: ['axisLines', 'axisTicks', 'axisValues', 'axisWidth', 'axisColor', 'axisFontScale', 'axisTitleScale', 'axisTitleX', 'axisTitleY', 'axisTextColor', 'axisGrid', 'gridColor', 'gridWidth', 'gridDash', 'decimalMark', 'decimals'],
   marks: ['barRadius', 'barCorners', 'shapeStroke', 'shapeStrokeColor', 'shapeStrokeMatch', 'shapeStrokeDarken', 'patterns', 'patternsByCategory'],
-  legend: ['legendPosition', 'legendTitle', 'legendOrder', 'legendSpacing'],
+  legend: ['legendPosition', 'legendTitle', 'legendOrder', 'legendColumns', 'legendSpacing'],
 }
 
 // Options that only mean something when a variable is chosen. The charts declare some of

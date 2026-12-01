@@ -16,14 +16,27 @@ const labelOf = (cell) => {
   return t ? (t.textContent || '').trim() : ''
 }
 
+// the width of a cell: measured when the browser can, else a guess from the name
+const widthOf = (cell) => {
+  try {
+    const w = cell.getBBox().width
+    if (w > 0) return w
+  } catch (e) {
+    // not drawn: fall through
+  }
+  return labelOf(cell).length * 6.5 + 24
+}
+
 /**
  * @param {SVGSVGElement} svg
  * @param {string} order   'original' | 'az' | 'za'
  * @param {number} spacing extra pixels between categories (0 = as the chart draws it)
+ * @param {number} columns categories in a vertical legend flow down this many columns (1 = one list)
  */
-export function styleLegend(svg, order = 'original', spacing = 0) {
+export function styleLegend(svg, order = 'original', spacing = 0, columns = 1) {
   const extra = Number(spacing) || 0
-  if (!svg || (order === 'original' && !extra)) return
+  const cols = Math.max(1, Math.min(6, Math.round(Number(columns)) || 1))
+  if (!svg || (order === 'original' && !extra && cols < 2)) return
   svg.querySelectorAll('#legend .legendColor .legendCells, #legend .legendSize .legendCells').forEach((group) => {
     const cells = Array.from(group.children).filter((n) => n.classList && n.classList.contains('cell'))
     if (cells.length < 2) return
@@ -39,8 +52,21 @@ export function styleLegend(svg, order = 'original', spacing = 0) {
     }
     // a continuous scale is a gradient: most of its cells have no name, and it keeps its order
     if (cells.some((c) => !labelOf(c))) return
+    // columns: the list is cut into equal runs, each one a column as wide as its longest name
+    const flow = cols > 1 && !horizontal
+    const rows = flow ? Math.ceil(cells.length / cols) : cells.length
+    const colWidth = flow ? Math.max(...cells.map(widthOf)) + 16 : 0
     sorted.forEach((cell, i) => {
       group.appendChild(cell)
+      if (flow) {
+        const first = spots[0]
+        const step = spots.length > 1 ? spots[1].y - spots[0].y : 20
+        cell.setAttribute(
+          'transform',
+          `translate(${first.x + Math.floor(i / rows) * colWidth},${first.y + (i % rows) * (step + extra)})`
+        )
+        return
+      }
       const p = spots[i]
       const dx = horizontal ? i * extra : 0
       const dy = horizontal ? 0 : i * extra

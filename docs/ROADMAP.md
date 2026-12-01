@@ -26,10 +26,14 @@ grande de construir: merecen una etapa propia.
   media o mediana). La tabla de estadística del panel también sirve para barras (una por serie). Pendiente: cruzar Dunn con otra implementación
   completa (scikit-posthocs o `dunn.test` de R); Kruskal–Wallis, Mann–Whitney y chi-cuadrado ya están contrastados
   con SciPy 1.18.
-- **Escala logarítmica** en los ejes continuos (junto al rango manual ya hecho). Solo valores positivos.
-- **Línea de referencia** con etiqueta (una media, un umbral) en gráficos con eje continuo.
+- **Escala logarítmica**: ya está en cajas, media ± error y líneas (solo valores positivos; sin ellos vuelve a la
+  lineal). Queda fuera en barras y violín a propósito: la barra parte de cero y la densidad pierde sentido en log.
+  Pendiente: histograma, dispersión y burbujas.
+- **Línea de referencia** con etiqueta: hecha en media ± error, cajas, violín, barras (vertical y horizontal) y
+  líneas. Pendiente: dispersión, burbujas e histograma.
 - **Orientación** horizontal o vertical con un solo control en barras y barras apiladas.
-- **Leyenda**: orden manual arrastrando las categorías y número de columnas.
+- **Leyenda**: número de columnas hecho (leyendas verticales). El orden manual ya existe en Nombres → categorías
+  y la leyenda lo sigue. Pendiente: comprobar el ancho de la leyenda a la derecha con varias columnas.
 - **Iconos en el eje X** de barras apiladas pareadas.
 - **Árbol del dendrograma** con longitudes de rama.
 - **UpSet** para el caso de 5 o más conjuntos (ver punto 1.4).

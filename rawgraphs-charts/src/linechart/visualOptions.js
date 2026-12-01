@@ -1,3 +1,5 @@
+import { refOptions } from '../refline'
+
 export const visualOptions = {
   marginTop: {
     type: 'number',
@@ -111,6 +113,15 @@ export const visualOptions = {
     group: 'chart',
     requiredDimensions: ['y'],
   },
+
+  yLog: {
+    type: 'boolean',
+    label: 'Logarithmic Y scale',
+    default: false,
+    group: 'chart',
+  },
+
+  ...refOptions,
 
   yManual: {
     type: 'boolean',

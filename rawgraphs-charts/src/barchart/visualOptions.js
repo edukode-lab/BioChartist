@@ -1,3 +1,4 @@
+import { refOptions } from '../refline'
 import { sigNoteOption, sigOptions } from '../significance/marks'
 
 export const visualOptions = {
@@ -159,6 +160,8 @@ export const visualOptions = {
   },
 
   // BioChartist: significance marks over the bars compared (needs the mean or median of the size)
+  ...refOptions,
+
   ...sigOptions,
   ...sigNoteOption,
 

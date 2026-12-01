@@ -9,6 +9,7 @@ import {
   shownPairs,
   sigNoteText,
 } from '../significance/marks'
+import { drawRefLine, refOptions } from '../refline'
 
 export function render(
   svgNode,
@@ -50,6 +51,9 @@ export function render(
     yManual,
     yMin,
     yMax,
+    refShow,
+    refValue,
+    refLabel,
     // significance
     sigTest,
     sigLabel,
@@ -289,6 +293,9 @@ export function render(
   }
 
   drawBrackets(svg, brackets, { sigLabel, styles })
+  if (refShow) {
+    drawRefLine(svg, { scale: yScale, value: refValue, label: refLabel, length: chartWidth, styles })
+  }
 
   // BioChartist: the test named under the figure, as journals ask for it
   if (sigNote && sig.test !== 'none') {
