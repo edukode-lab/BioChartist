@@ -224,6 +224,72 @@ function association() {
   return rows
 }
 
+// measurements of invented stream sites: some move together, others do not
+function streamSites() {
+  const rand = rng(89)
+  return Array.from({ length: 30 }, () => {
+    const flow = normal(rand, 0, 1)
+    const shade = normal(rand, 0, 1)
+    return [
+      r1(18 - 1.8 * shade + normal(rand, 0, 0.6)),
+      r1(7.4 + 0.8 * flow + normal(rand, 0, 0.35)),
+      r1(220 - 45 * flow + normal(rand, 0, 18)),
+      r1(40 + 20 * shade + normal(rand, 0, 7)),
+      Math.max(2, Math.round(18 + 5 * flow + 2 * shade + normal(rand, 0, 2.5))),
+    ]
+  })
+}
+
+// leaf traits of three invented species
+function leafTraits() {
+  const rand = rng(97)
+  return SPECIES.flatMap((species, s) =>
+    Array.from({ length: 15 }, () => {
+      const length = normal(rand, 48 + s * 14, 6)
+      return [species, r1(length), r1(length * (0.42 + s * 0.08) + normal(rand, 0, 2)), r1(normal(rand, 210 - s * 35, 20))]
+    })
+  )
+}
+
+// individuals of each species at three invented sites: one rich and even, one dominated
+function beetles() {
+  const sites = [
+    ['Bosque', [14, 12, 11, 10, 9, 8, 7, 7, 6, 5, 4, 3, 2, 1, 1]],
+    ['Borde', [34, 18, 11, 7, 5, 4, 3, 2, 1, 1]],
+    ['Potrero', [61, 9, 4, 2, 1, 1]],
+  ]
+  return sites.flatMap(([site, counts]) => counts.map((n, i) => [site, `sp${String(i + 1).padStart(2, '0')}`, n]))
+}
+
+// camera trap times of two invented species: one at dawn and dusk, one at night
+function cameraTimes() {
+  const rand = rng(101)
+  const clock = (h) => {
+    const minutes = (Math.round(h * 60) + 1440) % 1440
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+  }
+  const prey = Array.from({ length: 48 }, (_, i) => ['Especie alfa', clock(normal(rand, i % 2 ? 6 : 18, 1.4))])
+  const hunter = Array.from({ length: 36 }, () => ['Especie beta', clock(normal(rand, 21.5, 2.6))])
+  return prey.concat(hunter)
+}
+
+// wind at an invented station: mostly from the north-east
+function wind() {
+  const rand = rng(103)
+  return Array.from({ length: 90 }, (_, i) => {
+    const main = i % 4 !== 0
+    const direction = Math.round((normal(rand, main ? 55 : 230, main ? 28 : 45) + 360) % 360)
+    return [direction, r1(Math.max(0.3, normal(rand, main ? 4.5 : 2.5, 1.6)))]
+  })
+}
+
+// monthly climate of an invented station with two rainy seasons
+const climate = () =>
+  [
+    [24.6, 28], [25.1, 36], [25.3, 88], [24.8, 168], [24.2, 190], [23.9, 74],
+    [24.1, 32], [24.5, 30], [24.2, 82], [23.7, 214], [23.8, 176], [24.1, 66],
+  ].map(([t, p], i) => [i + 1, t, p])
+
 // two markers in diseased and healthy samples, the first one better
 function markers() {
   const rand = rng(53)
@@ -510,6 +576,36 @@ const TEMPLATES = {
     cols: [['marcador', 'marker'], ['cromosoma', 'chromosome'], ['posicion_pb', 'position_bp'], ['valor_p', 'p_value']],
     rows: association(),
     map: { label: [0], chromosome: [1], position: [2], pvalue: [3] },
+  },
+  'igraphs.correlation': {
+    cols: [['temperatura', 'temperature'], ['oxigeno', 'oxygen'], ['conductividad', 'conductivity'], ['sombra', 'shade'], ['familias', 'families']],
+    rows: streamSites(),
+    map: { variables: [0, 1, 2, 3, 4] },
+  },
+  'igraphs.scattermatrix': {
+    cols: [['especie', 'species'], ['largo_mm', 'length_mm'], ['ancho_mm', 'width_mm'], ['area_especifica', 'specific_area']],
+    rows: leafTraits(),
+    map: { variables: [1, 2, 3], group: [0] },
+  },
+  'igraphs.diversity': {
+    cols: [['sitio', 'site'], ['especie', 'species'], ['abundancia', 'abundance']],
+    rows: beetles(),
+    map: { group: [0], species: [1], count: [2] },
+  },
+  'igraphs.activity': {
+    cols: [['especie', 'species'], ['hora', 'time']],
+    rows: cameraTimes(),
+    map: { group: [0], time: [1] },
+  },
+  'igraphs.rose': {
+    cols: [['direccion_grados', 'direction_deg'], ['velocidad_ms', 'speed_ms']],
+    rows: wind(),
+    map: { direction: [0], magnitude: [1] },
+  },
+  'igraphs.climograph': {
+    cols: [['mes', 'month'], ['temperatura_c', 'temperature_c'], ['precipitacion_mm', 'precipitation_mm']],
+    rows: climate(),
+    map: { month: [0], temperature: [1], precipitation: [2] },
   },
   'igraphs.forestplot': {
     cols: [['estudio', 'study'], ['razon_de_momios', 'odds_ratio'], ['inferior', 'lower'], ['superior', 'upper'], ['tamano_muestra', 'sample_size'], ['region', 'region']],

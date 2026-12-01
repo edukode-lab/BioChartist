@@ -1372,7 +1372,96 @@ charts.choroplethmap = (S) => {
 // when the chart exists.
 const PLANNED = ['choroplethmap']
 
+charts.correlation = (S) => {
+  const m = [
+    [1, 0.8, 0.45, -0.3, -0.7],
+    [0.8, 1, 0.3, -0.5, -0.4],
+    [0.45, 0.3, 1, 0.2, -0.25],
+    [-0.3, -0.5, 0.2, 1, 0.6],
+    [-0.7, -0.4, -0.25, 0.6, 1],
+  ]
+  const color = d3.scaleLinear([-1, 0, 1], [S.hue(3), '#F1F3F5', S.hue(0)])
+  let s = ''
+  m.forEach((row, j) => row.forEach((v, i) => (s += rect(CX - 70 + i * 28, CY - 70 + j * 28, 26, 26, `fill="${color(v)}"`, 3))))
+  return s
+}
+
+charts.scattermatrix = (S) => {
+  const r = rng(31)
+  let s = ''
+  for (let j = 0; j < 3; j++) {
+    for (let i = 0; i < 3; i++) {
+      const x = 52 + i * 74
+      const y = 8 + j * 50
+      s += rect(x, y, 68, 44, `fill="none" stroke="${S.grid}" stroke-width="1.5"`, 3)
+      if (i === j) {
+        ;[8, 18, 32, 26, 14, 6].forEach((h, k) => (s += rect(x + 5 + k * 10, y + 42 - h, 8.5, h, S.fill(2, { sep: false }), 1)))
+        continue
+      }
+      const slope = (i + j) % 2 ? 1 : -0.8
+      for (let k = 0; k < 14; k++) {
+        const u = r()
+        const v = clamp(0.5 + slope * (u - 0.5) + gauss(r) * 0.12, 0.04, 0.96)
+        s += circle(x + 5 + u * 58, y + 40 - v * 36, 2.6, S.dot(k % 2 ? 0 : 3))
+      }
+    }
+  }
+  return s
+}
+
+charts.diversity = (S) => {
+  let s = frame(S, 3)
+  ;[[112, 0.9, 62, 0], [90, 0.6, 38, 3], [66, 1.4, 22, 1]].forEach(([top, k, low, g]) => {
+    const pts = Array.from({ length: 41 }, (_, i) => [L + (i / 40) * (R - L), B - low - (top - low) * Math.exp((-i / 40) * 3 * k)])
+    s += pth(poly(pts), S.stroke(g))
+    ;[0, 13, 27].forEach((i) => (s += circle(pts[i][0], pts[i][1], 4, S.dot(g))))
+  })
+  return s
+}
+
+charts.activity = (S) => {
+  const bump = (h, mu, k) => Math.exp(k * (Math.cos(((h - mu) / 24) * 2 * Math.PI) - 1))
+  const curve = (f) => Array.from({ length: 49 }, (_, i) => [L + (i / 48) * (R - L), B - f(i / 2)])
+  const a = curve((h) => 6 + 100 * bump(h, 6, 9) + 62 * bump(h, 18, 11))
+  const b = curve((h) => 6 + 96 * bump(h, 22, 3.5))
+  let s = rect(L, T, 68, B - T, `fill="${S.muted}" fill-opacity="0.28"`, 0) + rect(R - 68, T, 68, B - T, `fill="${S.muted}" fill-opacity="0.28"`, 0)
+  s += frame(S, 0)
+  ;[[a, 0], [b, 3]].forEach(([pts, g]) => {
+    s += pth(poly([...pts, [R, B], [L, B]]) + 'Z', `fill="${S.hue(g)}" fill-opacity="0.2"`) + pth(poly(pts), S.stroke(g))
+  })
+  return s
+}
+
+charts.rose = (S) => {
+  let s = ''
+  ;[24, 44, 66].forEach((r) => (s += circle(CX, CY, r, `fill="none" stroke="${S.grid}" stroke-width="1.5"`)))
+  const arc = d3.arc()
+  ;[[20, 10], [34, 18], [58, 34], [66, 40], [44, 24], [26, 12], [16, 8], [14, 6], [18, 10], [24, 12], [30, 16], [22, 10]].forEach(([r, inner], i) => {
+    const angles = { startAngle: ((i * 30 + 1.5) * Math.PI) / 180, endAngle: ((i * 30 + 28.5) * Math.PI) / 180 }
+    s += tr(CX, CY, pth(arc({ innerRadius: 0, outerRadius: inner, ...angles }), S.solid(0)) + pth(arc({ innerRadius: inner, outerRadius: r, ...angles }), S.solid(1)))
+  })
+  s += line(CX, CY, CX + 40, CY - 4, S.line(3), 3.5) + pth(`M${CX + 50} ${CY - 5}L${CX + 38} ${CY - 10}L${CX + 39} ${CY + 2}Z`, `fill="${S.line(3)}"`)
+  return s
+}
+
+charts.climograph = (S) => {
+  const rain = [22, 30, 62, 96, 84, 40, 24, 20, 46, 104, 88, 44]
+  const temp = [70, 72, 74, 70, 66, 62, 60, 62, 66, 68, 68, 70]
+  const x = (i) => L + ((i + 0.5) * (R - L)) / 12
+  let s = frame(S, 3)
+  rain.forEach((h, i) => (s += rect(x(i) - 7, B - h, 14, h, S.fill(0), 2)))
+  s += pth(poly(temp.map((v, i) => [x(i), B - v])), S.stroke(3))
+  temp.forEach((v, i) => (s += circle(x(i), B - v, 3.5, S.dot(3))))
+  return s
+}
+
 const FILES = {
+  correlation: 'correlation/correlation_thumb.svg',
+  scattermatrix: 'scattermatrix/scattermatrix_thumb.svg',
+  diversity: 'diversity/diversity_thumb.svg',
+  activity: 'activity/activity_thumb.svg',
+  rose: 'rose/rose_thumb.svg',
+  climograph: 'climograph/climograph_thumb.svg',
   manhattan: 'manhattan/manhattan_thumb.svg',
   kaplanmeier: 'kaplanmeier/kaplanmeier_thumb.svg',
   biplot: 'biplot/biplot_thumb.svg',

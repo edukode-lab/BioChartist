@@ -190,6 +190,68 @@ export function translateNotes(node, lang) {
   node.querySelectorAll('text.ig-manhattan-xlabel').forEach((t) => {
     t.textContent = translate(lang, 'manhattan.xlabel')
   })
+  ;[
+    'diversity-xlabel',
+    'diversity-ylabel',
+    'activity-xlabel',
+    'activity-ylabel',
+    'activity-message',
+    'rose-message',
+    'climate-message',
+  ].forEach((name) => {
+    node.querySelectorAll(`text.ig-${name}`).forEach((t) => {
+      t.textContent = translate(lang, name.replace('-', '.'))
+    })
+  })
+  node.querySelectorAll('text.ig-corr-note').forEach((t) => {
+    const method = t.getAttribute('data-method') === 'spearman' ? 'Spearman' : 'Pearson'
+    const parts = [`${method} · n = ${t.getAttribute('data-n')}`]
+    if (t.getAttribute('data-stars') !== '0') parts.push(translate(lang, 'note.stars'))
+    const adjust = t.getAttribute('data-adjust')
+    if (adjust !== 'none') parts.push(translate(lang, `corr.${adjust}`))
+    t.textContent = parts.join(' · ')
+  })
+  node.querySelectorAll('text.ig-activity-overlap').forEach((t) => {
+    const fixed = (name) => Number(t.getAttribute(`data-${name}`)).toFixed(2)
+    t.textContent = translate(lang, 'activity.overlap', {
+      a: t.getAttribute('data-a'),
+      b: t.getAttribute('data-b'),
+      estimator: t.getAttribute('data-estimator'),
+      value: fixed('value'),
+      lower: fixed('lower'),
+      upper: fixed('upper'),
+    })
+  })
+  const listed = (key, i) => translate(lang, key).split(',')[i]
+  const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+  node.querySelectorAll('text.ig-rose-name[data-compass]').forEach((t) => {
+    t.textContent = listed('rose.compass', COMPASS.indexOf(t.getAttribute('data-compass')))
+  })
+  node.querySelectorAll('text.ig-rose-name[data-month]').forEach((t) => {
+    t.textContent = listed('month.names', Number(t.getAttribute('data-month')))
+  })
+  node.querySelectorAll('text.ig-rose-stats').forEach((t) => {
+    const p = Number(t.getAttribute('data-p'))
+    let mean = t.getAttribute('data-mean')
+    if (t.getAttribute('data-unit') === 'months') {
+      mean = listed('month.names', translate('en', 'month.names').split(',').indexOf(mean))
+    }
+    t.textContent = translate(lang, 'rose.stats', {
+      n: t.getAttribute('data-n'),
+      mean,
+      r: Number(t.getAttribute('data-r')).toFixed(2),
+      p: p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`,
+    })
+  })
+  node.querySelectorAll('text.ig-climate-month').forEach((t) => {
+    t.textContent = listed('month.initials', Number(t.getAttribute('data-month')))
+  })
+  node.querySelectorAll('text.ig-climate-summary').forEach((t) => {
+    t.textContent = translate(lang, 'climate.summary', {
+      t: Number(t.getAttribute('data-t')).toFixed(1),
+      p: Math.round(Number(t.getAttribute('data-p'))),
+    })
+  })
   node.querySelectorAll('text.ig-upset-message').forEach((t) => {
     t.textContent = translate(lang, 'note.upset', { found: t.getAttribute('data-found') })
   })

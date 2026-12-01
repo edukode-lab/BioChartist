@@ -33,7 +33,18 @@ La miniatura del gráfico 16 ya está dibujada en `rawgraphs-charts/tools/thumbs
 (`node tools/thumbs/generate.mjs --planned`). Al construir cada gráfico, pasar su entrada de `PLANNED` a `FILES`.
 Es esquemática.
 
-También a valorar según el campo de trabajo: árbol filogenético con longitudes de rama.
+Tercera tanda, con una condición: cada gráfico se calcula dentro de la aplicación a partir de la tabla.
+
+| # | Gráfico | Qué hace |
+|---|---|---|
+| 17 | ~~Matriz de correlación~~ (hecho) | Pearson o Spearman por pares, significancia con corrección de Holm o FDR y orden por similitud; contrastada con SciPy y statsmodels |
+| 18 | ~~Matriz de dispersión~~ (hecho) | Todas las variables de dos en dos, histograma o densidad en la diagonal, correlación por grupo y rectas de tendencia |
+| 19 | ~~Perfil de diversidad~~ (hecho) | Números de Hill por sitio entre q = 0 y el máximo elegido (valores observados, sin corrección por esfuerzo) |
+| 20 | ~~Patrones de actividad~~ (hecho) | Densidad circular de las horas, noche sombreada y solapamiento Δ1/Δ4 con intervalo; contrastada con NumPy/SciPy, no con el paquete `overlap` de R |
+| 21 | ~~Rosa de direcciones~~ (hecho) | Direcciones, horas o meses en sectores, magnitudes apiladas, media circular y prueba de Rayleigh (comprobada por simulación) |
+| 22 | ~~Climograma~~ (hecho) | Walter-Lieth o barras y línea, con datos mensuales o diarios con fecha |
+
+Descartado: árbol filogenético, porque depende de un árbol inferido en otro programa.
 
 ## 2. Mejoras a gráficos existentes
 

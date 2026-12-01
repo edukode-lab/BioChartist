@@ -1,0 +1,25 @@
+station	month	temperature_c	precipitation_mm
+Lowland station	1	26.8	38
+Lowland station	2	27.3	52
+Lowland station	3	27.5	105
+Lowland station	4	27.0	210
+Lowland station	5	26.4	265
+Lowland station	6	26.2	118
+Lowland station	7	26.5	62
+Lowland station	8	26.9	58
+Lowland station	9	26.6	124
+Lowland station	10	26.0	290
+Lowland station	11	26.1	232
+Lowland station	12	26.4	96
+Highland station	1	12.1	24
+Highland station	2	12.5	41
+Highland station	3	12.8	62
+Highland station	4	13.0	104
+Highland station	5	13.1	88
+Highland station	6	12.7	31
+Highland station	7	12.2	18
+Highland station	8	12.3	16
+Highland station	9	12.4	44
+Highland station	10	12.3	128
+Highland station	11	12.2	96
+Highland station	12	12.0	47

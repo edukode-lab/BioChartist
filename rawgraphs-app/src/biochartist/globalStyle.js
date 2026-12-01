@@ -339,7 +339,9 @@ function recolor(svg, s, pal, colorInfo) {
   })
 
   const custom = s.customColors && s.customColors.length ? s.customColors : null
-  const n = Math.max(items.length, map.size)
+  // fixed colors take no place of the palette
+  const own = map.size - fixed.size
+  const n = Math.max(items.length, own)
   let base = pal && pal.id ? custom || paletteColors(pal, Math.max(1, items.length || map.size)) : []
   if (s.paletteReverse) base = [...base].reverse()
   const extended = base.length > 0 && n > base.length
@@ -350,7 +352,7 @@ function recolor(svg, s, pal, colorInfo) {
   const lit = s.highlight && items.some((it) => it.name === s.highlight) ? s.highlight : null
   const painted = lit ? finals.map((c, i) => (items[i].name === lit ? c : fadeColor(c, s.highlightRest))) : finals
   const result = {
-    categories: items.length || map.size,
+    categories: items.length || own,
     colors: base.length,
     items: items.map((it, i) => ({
       name: it.name,
@@ -361,12 +363,13 @@ function recolor(svg, s, pal, colorInfo) {
       patternCustom: !!(s.patternsByCategory && s.patternsByCategory[it.name]),
     })),
   }
-  if (!items.length && map.size > MAX_CATEGORIES) return { ...result, status: 'continuous' } // a gradient: leave alone
+  if (!items.length && own > MAX_CATEGORIES) return { ...result, status: 'continuous' } // a gradient: leave alone
   if (map.size === 0) return { ...result, status: items.length ? 'ok' : 'none' }
 
   const target = new Map()
   const index = new Map() // data colour -> category number (for patterns)
   let next = 0
+  let swatch = 0
   map.forEach((_, key) => {
     if (byDefault.has(key)) {
       target.set(key, painted[byDefault.get(key)])
@@ -378,7 +381,7 @@ function recolor(svg, s, pal, colorInfo) {
     } else if (!items.length) {
       // without categories every data colour follows the palette in order;
       // with them, a colour that is no category (a derived shade) stays as it is
-      if (colors.length) target.set(key, colors[next])
+      if (colors.length) target.set(key, colors[swatch++])
       index.set(key, next++)
     }
   })
