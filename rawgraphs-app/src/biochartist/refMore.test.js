@@ -82,3 +82,17 @@ describe('scatter with regression reference line', () => {
     expect(x.getAttribute('x1')).toBe(x.getAttribute('x2'))
   })
 })
+
+describe('histogram with a range typed by hand', () => {
+  const mapping = { value: num('x') }
+  const vals = Array.from({ length: 60 }, (_, i) => ({ g: 'A', x: (i % 12) + (i % 7) * 0.1, y: 0 }))
+  const xs = (node) =>
+    Array.from(node.querySelectorAll('[id="x axis"] .tick text')).map((t) => Number(t.textContent)).filter(Number.isFinite)
+
+  it('ends at the maximum written, not at the next whole bin', () => {
+    const { node, r } = draw(histogram, mapping, { xManual: true, xMin: 0, xMax: 5, binMethod: 'width', binWidth: 2 }, vals)
+    expect(r.error).toBeNull()
+    expect(Math.max(...xs(node))).toBe(5)
+    expect(Math.min(...xs(node))).toBe(0)
+  })
+})

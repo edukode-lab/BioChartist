@@ -109,7 +109,12 @@ export function render(
   const manual = xManual && Number.isFinite(xMin) && Number.isFinite(xMax) && xMin !== xMax
   const range = manual ? [Math.min(xMin, xMax), Math.max(xMin, xMax)] : d3.extent(all)
   const edges = binEdges(all, range, { binMethod, binCount, binWidth })
-  const bins = edges.slice(0, -1).map((x0, i) => ({ x0, x1: edges[i + 1] }))
+  // the bins keep whole widths, so the last ones can reach past a range typed by hand: they stop at its
+  // ends, and only the values inside them are counted
+  const bins = edges
+    .slice(0, -1)
+    .map((x0, i) => ({ x0: manual ? Math.max(x0, range[0]) : x0, x1: manual ? Math.min(edges[i + 1], range[1]) : edges[i + 1] }))
+    .filter((b) => b.x1 > b.x0)
 
   // per group: how many values in each bin, as count, proportion or density
   groups.forEach((g) => {
@@ -152,7 +157,7 @@ export function render(
     d3.max(groups, (g) => d3.max(g.bars, (b) => b.y1)) || 1
   const curveTop = showDensity ? d3.max(groups, (g) => d3.max(g.curve, (p) => p.y)) || 0 : 0
 
-  const xScale = d3.scaleLinear().domain([edges[0], edges[edges.length - 1]]).range([0, chartWidth])
+  const xScale = d3.scaleLinear().domain([bins[0].x0, bins[bins.length - 1].x1]).range([0, chartWidth])
   // a range typed by hand cuts the bars and the curves at its ends
   const yRange = manualRange(yManual, yMin, yMax)
   const yScale = d3.scaleLinear().domain(yRange || [0, Math.max(top, curveTop) * 1.05]).range([chartHeight, 0])

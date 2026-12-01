@@ -56,14 +56,23 @@ Pendiente:
 Descartado: añadir anotaciones (texto, flechas, recuadros) dentro de la aplicación. La idea es
 exportar la figura y añadir esos elementos en PowerPoint.
 
-## 4. Verificaciones pendientes
+## 4. Verificaciones
 
-- Guardado real de un proyecto y recarga en el navegador para confirmar el aviso de cambios sin guardar
-  (se probó el aviso, pero no el camino de guardar de punta a punta).
-- Abrir un proyecto con grupos guardados.
-- Rango manual de ejes en líneas, burbujas e histograma (probado solo por código y pruebas automáticas).
-- Los proyectos guardados antes de las claves estables pueden tener textos movidos en la parte equivocada.
-- Distribuir y los demás botones de alinear se probaron con la misma lógica, pero no uno a uno.
+Hechas en la aplicación real (2026-12-01):
+- Guardar un proyecto y abrirlo después de recargar la página: se recuperan el título de un eje renombrado, los textos
+  movidos, el grupo, la parte bloqueada y el rango manual del eje. El aviso de cambios sin guardar no salta al abrir el
+  proyecto, salta tras una edición y se apaga al guardar (con ejemplos no avisa, a propósito).
+- Proyecto con grupos guardados: al hacer clic en una parte del grupo se selecciona todo el grupo, y la parte bloqueada
+  sigue sin moverse con las flechas.
+- Rango manual de ejes: en líneas, burbujas e histograma. El del histograma cortaba mal el eje X (los intervalos de
+  ancho fijo lo pasaban); ahora el último intervalo se corta en el máximo escrito y solo cuenta los valores de dentro.
+- Los ocho botones de alinear y distribuir, uno a uno, sobre tres textos en posiciones distintas: izquierda, centro,
+  derecha, arriba, medio, abajo, distribuir en horizontal y en vertical.
+
+Pendiente:
+- Los proyectos guardados antes de las claves estables pueden tener textos movidos en la parte equivocada cuando
+  hay palabras repetidas. No se puede comprobar sin un proyecto antiguo real; las claves de los textos
+  (`palabra#n`) no han cambiado.
 
 ## 5. Notas
 
