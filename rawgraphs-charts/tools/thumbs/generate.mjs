@@ -1133,6 +1133,23 @@ charts.regression = (S) => {
   return s
 }
 
+// Two groups of points, each inside a tilted confidence ellipse
+charts.ordination = (S) => {
+  let s = frame(S, 0)
+  const blob = (cx, cy, a, b, deg, g, pts) => {
+    const r = (deg * Math.PI) / 180
+    s += `<ellipse cx="${n1(cx)}" cy="${n1(cy)}" rx="${a}" ry="${b}" transform="rotate(${deg} ${n1(cx)} ${n1(cy)})" fill="${S.hue(g)}" fill-opacity="0.22" stroke="${S.line(g)}" stroke-width="2"/>`
+    pts.forEach(([u, v]) => {
+      s += circle(cx + u * Math.cos(r) - v * Math.sin(r), cy + u * Math.sin(r) + v * Math.cos(r), 4, S.dot(g))
+    })
+    s += line(cx - 6, cy, cx + 6, cy, S.ink, 2) + line(cx, cy - 6, cx, cy + 6, S.ink, 2)
+  }
+  const pts = [[-30, -6], [-14, 8], [0, -10], [16, 6], [30, -4], [-4, 10], [22, -9]]
+  blob(112, 62, 56, 28, -22, 0, pts)
+  blob(208, 104, 52, 26, 18, 3, pts)
+  return s
+}
+
 // ---------------------------------------------------------------- output
 const FILES = {
   alluvialdiagram: 'alluvialdiagram/alluvialdiagram_thumb.svg',
@@ -1165,6 +1182,7 @@ const FILES = {
   radarchart: 'radarchart/radarchart_thumb.svg',
   radialbarchart: 'radialbarchart/radialbarchart_thumb.svg',
   rankabundance: 'rankabundance/rankabundance_thumb.svg',
+  ordination: 'ordination/ordination_thumb.svg',
   rarefaction: 'rarefaction/rarefaction_thumb.svg',
   regression: 'regression/regression_thumb.svg',
   sankeydiagram: 'sankeydiagram/sankeydiagram_thumb.svg',

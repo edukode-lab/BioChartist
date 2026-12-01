@@ -1,0 +1,209 @@
+import * as d3 from 'd3'
+import { legend } from '@rawgraphs/rawgraphs-core'
+import '../d3-styles.js'
+import { confidenceEllipse, ellipsePoints } from './stats'
+
+// BioChartist: ordination plot with a confidence ellipse per group
+
+export function render(svgNode, data, visualOptions, mapping, originalData, styles) {
+  const {
+    width,
+    height,
+    background,
+    marginTop,
+    marginRight,
+    marginBottom,
+    marginLeft,
+    xTitle,
+    yTitle,
+    equalAspect,
+    showPoints,
+    dotsDiameter,
+    pointsOpacity,
+    ellipseKind,
+    ellipseOpacity,
+    strokeWidth,
+    showCentroids,
+    showPointLabels,
+    showZeroLines,
+    showLegend,
+    legendWidth,
+    colorScale,
+  } = visualOptions
+
+  const valid = data.filter((d) => Number.isFinite(d.x) && Number.isFinite(d.y))
+  const withEllipse = ellipseKind === 'data' || ellipseKind === 'mean'
+  const groups = d3.groups(valid, (d) => d.group).map(([group, rows]) => {
+    const e = withEllipse ? confidenceEllipse(rows, 0.95, ellipseKind) : null
+    return {
+      group,
+      color: rows[0].color,
+      rows,
+      ellipse: e,
+      outline: e ? ellipsePoints(e) : null,
+      centroid: { x: d3.mean(rows, (d) => d.x), y: d3.mean(rows, (d) => d.y) },
+    }
+  })
+
+  const margin = { top: marginTop, right: marginRight, bottom: marginBottom, left: marginLeft }
+  const chartWidth = width - margin.left - margin.right
+  const chartHeight = height - margin.top - margin.bottom
+
+  d3.select(svgNode)
+    .append('rect')
+    .attr('width', showLegend ? width + legendWidth : width)
+    .attr('height', height)
+    .attr('x', 0)
+    .attr('y', 0)
+    .attr('fill', background)
+    .attr('id', 'background')
+
+  const svg = d3
+    .select(svgNode)
+    .append('g')
+    .attr('transform', `translate(${margin.left},${margin.top})`)
+    .attr('id', 'viz')
+
+  // the extent holds the points and the ellipses, with a little room around
+  const xs = [...valid.map((d) => d.x), ...groups.flatMap((g) => (g.outline ? g.outline.map((p) => p.x) : []))]
+  const ys = [...valid.map((d) => d.y), ...groups.flatMap((g) => (g.outline ? g.outline.map((p) => p.y) : []))]
+  const pad = (extent) => {
+    const [a, b] = extent
+    const room = (b - a || 1) * 0.06
+    return [a - room, b + room]
+  }
+  const xDomain = pad(d3.extent(xs))
+  const yDomain = pad(d3.extent(ys))
+  let xRange = [0, chartWidth]
+  let yRange = [chartHeight, 0]
+  if (equalAspect) {
+    // one unit takes the same pixels on both axes: the plot is as wide and tall as the data need
+    const k = Math.min(chartWidth / (xDomain[1] - xDomain[0]), chartHeight / (yDomain[1] - yDomain[0]))
+    const w = k * (xDomain[1] - xDomain[0])
+    const h = k * (yDomain[1] - yDomain[0])
+    xRange = [(chartWidth - w) / 2, (chartWidth + w) / 2]
+    yRange = [(chartHeight + h) / 2, (chartHeight - h) / 2]
+  }
+  const xScale = d3.scaleLinear().domain(xDomain).range(xRange)
+  const yScale = d3.scaleLinear().domain(yDomain).range(yRange)
+
+  const bottom = yRange[0]
+  svg
+    .append('g')
+    .attr('id', 'y axis')
+    .attr('transform', `translate(${xRange[0]},0)`)
+    .call(d3.axisLeft(yScale))
+    .append('text')
+    .styles(styles.axisLabel)
+    .attr('x', 0)
+    .attr('y', yRange[1] - 6)
+    .attr('text-anchor', 'start')
+    .text(yTitle || mapping.y.value)
+
+  svg
+    .append('g')
+    .attr('id', 'x axis')
+    .attr('transform', `translate(0,${bottom})`)
+    .call(d3.axisBottom(xScale))
+    .append('text')
+    .styles(styles.axisLabel)
+    .attr('x', (xRange[0] + xRange[1]) / 2)
+    .attr('y', 32)
+    .attr('text-anchor', 'middle')
+    .text(xTitle || mapping.x.value)
+
+  if (showZeroLines) {
+    const zero = svg.append('g').attr('class', 'ig-ord-zero')
+    if (xDomain[0] < 0 && xDomain[1] > 0) {
+      zero
+        .append('line')
+        .attr('x1', xScale(0))
+        .attr('x2', xScale(0))
+        .attr('y1', yRange[0])
+        .attr('y2', yRange[1])
+        .attr('stroke', '#999')
+        .attr('stroke-dasharray', '4 3')
+    }
+    if (yDomain[0] < 0 && yDomain[1] > 0) {
+      zero
+        .append('line')
+        .attr('x1', xRange[0])
+        .attr('x2', xRange[1])
+        .attr('y1', yScale(0))
+        .attr('y2', yScale(0))
+        .attr('stroke', '#999')
+        .attr('stroke-dasharray', '4 3')
+    }
+  }
+
+  const outline = d3
+    .line()
+    .x((p) => xScale(p.x))
+    .y((p) => yScale(p.y))
+    .curve(d3.curveLinearClosed)
+  const layer = svg.append('g').attr('id', 'groups')
+
+  groups.forEach((g) => {
+    const color = colorScale(g.color)
+    const one = layer.append('g').attr('class', 'ig-ord-group')
+    if (g.outline) {
+      one
+        .append('path')
+        .attr('class', 'ig-ord-ellipse')
+        .attr('d', outline(g.outline))
+        .attr('fill', color)
+        .attr('fill-opacity', ellipseOpacity)
+        .attr('stroke', color)
+        .attr('stroke-width', strokeWidth)
+    }
+    if (showPoints) {
+      one
+        .selectAll('circle')
+        .data(g.rows)
+        .join('circle')
+        .attr('class', 'ig-ord-point')
+        .attr('cx', (d) => xScale(d.x))
+        .attr('cy', (d) => yScale(d.y))
+        .attr('r', Math.max(1, dotsDiameter / 2))
+        .attr('fill', color)
+        .attr('fill-opacity', pointsOpacity)
+        .attr('stroke', background)
+        .attr('stroke-width', 0.75)
+    }
+    if (showPointLabels && mapping.label.value) {
+      one
+        .selectAll('text')
+        .data(g.rows.filter((d) => d.label !== undefined && d.label !== null && d.label !== ''))
+        .join('text')
+        .attr('class', 'ig-ord-label')
+        .styles(styles.labelSecondary)
+        .attr('x', (d) => xScale(d.x) + dotsDiameter / 2 + 3)
+        .attr('y', (d) => yScale(d.y) + 3)
+        .text((d) => d.label)
+    }
+    if (showCentroids) {
+      const cx = xScale(g.centroid.x)
+      const cy = yScale(g.centroid.y)
+      const r = Math.max(4, dotsDiameter * 0.8)
+      one
+        .append('path')
+        .attr('class', 'ig-ord-centroid')
+        .attr('d', `M${cx - r},${cy}H${cx + r}M${cx},${cy - r}V${cy + r}`)
+        .attr('stroke', '#1b1f27')
+        .attr('stroke-width', 2)
+        .attr('fill', 'none')
+    }
+  })
+
+  if (showLegend) {
+    const legendLayer = d3
+      .select(svgNode)
+      .append('g')
+      .attr('id', 'legend')
+      .attr('transform', `translate(${width},${marginTop})`)
+    const chartLegend = legend().legendWidth(legendWidth)
+    const name = mapping.color.value || mapping.group.value
+    if (name) chartLegend.addColor(name, colorScale)
+    legendLayer.call(chartLegend)
+  }
+}

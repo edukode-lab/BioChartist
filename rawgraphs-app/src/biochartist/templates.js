@@ -123,6 +123,20 @@ function morphometrics() {
   return rows
 }
 
+// samples of three communities on two ordination axes: each group tilted and with its own spread
+function ordinationScores() {
+  const rand = rng(29)
+  const rows = []
+  ;[['Sitio A', -0.28, 0.1, 0.13, 0.05, -0.6], ['Sitio B', 0.12, -0.14, 0.11, 0.06, 0.5], ['Sitio C', 0.2, 0.22, 0.09, 0.05, 0.1]].forEach(([site, cx, cy, sa, sb, ang]) => {
+    for (let i = 1; i <= 18; i++) {
+      const u = normal(rand, 0, sa)
+      const v = normal(rand, 0, sb)
+      rows.push([site, `${site.slice(-1)}-${String(i).padStart(2, '0')}`, r2(cx + u * Math.cos(ang) - v * Math.sin(ang)), r2(cy + u * Math.sin(ang) + v * Math.cos(ang))])
+    }
+  })
+  return rows
+}
+
 function clusters() {
   const rand = rng(47)
   const rows = []
@@ -320,6 +334,11 @@ const TEMPLATES = {
   'igraphs.regression': {
     cols: [['especie', 'species'], ['individuo', 'specimen'], ['longitud_mm', 'length_mm'], ['peso_g', 'weight_g']],
     rows: morphometrics(),
+    map: { x: [2], y: [3], group: [0], color: [0] },
+  },
+  'igraphs.ordination': {
+    cols: [['sitio', 'site'], ['muestra', 'sample'], ['PCoA1', 'PCoA1'], ['PCoA2', 'PCoA2']],
+    rows: ordinationScores(),
     map: { x: [2], y: [3], group: [0], color: [0] },
   },
   'rawgraphs.bubblechart': {
