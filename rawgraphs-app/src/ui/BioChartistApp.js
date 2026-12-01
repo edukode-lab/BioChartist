@@ -562,6 +562,7 @@ export default function BioChartistApp() {
         charts={charts}
         data={data}
         profiles={profiles}
+        style={style}
         onPick={pickChart}
         onTemplate={(chartId) => setDialog({ kind: 'template', chartId })}
         onClose={chart ? () => setGalleryOpen(false) : null}

@@ -72,6 +72,29 @@ export const CHART_RULES = {
   'rawgraphs.arcdiagram': { sameSet: ['source', 'target'] },
 }
 
+// Charts that can be drawn with any column of the right type but only say something when the
+// data has enough of the thing they show: each returns false when the picture would be empty.
+const first = (mapping, id) => {
+  const v = mapping[id] && mapping[id].value
+  return Array.isArray(v) ? v[0] : v
+}
+const levels = (mapping, id, profiles) => {
+  const c = first(mapping, id)
+  return c && profiles[c] ? profiles[c].distinct : null
+}
+export const CHART_FIT = {
+  // a curve of species needs a few species
+  'igraphs.rankabundance': (m, p) => (levels(m, 'species', p) ?? 99) >= 4,
+  'igraphs.diversity': (m, p) => (levels(m, 'species', p) ?? 99) >= 4,
+  // with two variables it is one scatter plot with two histograms
+  'igraphs.scattermatrix': (m) => ((m.variables && m.variables.value) || []).length >= 3,
+  // a grid of categories: neither side can be a continuous number or a single value
+  'rawgraphs.matrixplot': (m, p) => ['x', 'y'].every((id) => {
+    const n = levels(m, id, p)
+    return n === null || (n >= 2 && n <= 40)
+  }),
+}
+
 export const acceptsType = (dim, type) =>
   !dim.validTypes || dim.validTypes.length === 0 || dim.validTypes.includes(type)
 
@@ -214,6 +237,8 @@ export function assessMapping(chart, mapping, profiles) {
     if (a && b && known(a) && known(b) && overlap(profiles[a], profiles[b]) < 0.3) return 'possible'
   }
   if (rules.sameUnits && rules.sameUnits.flatMap(cols).length < 2) return 'possible'
+  const fits = CHART_FIT[chart.metadata.id]
+  if (fits && !fits(mapping, profiles)) return 'possible'
   for (const dim of chart.dimensions || []) {
     const used = cols(dim.id).filter(known)
     // numbers that are really identifiers or codes, where a quantity is expected

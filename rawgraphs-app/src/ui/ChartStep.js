@@ -3,7 +3,7 @@ import S from './ui.module.scss'
 import { useLang, useT } from '../biochartist/i18n'
 import { GOALS, chartInfo } from '../biochartist/chartGuide'
 import { autoMapChart } from '../biochartist/autoMap'
-import { renderThumbnail } from '../biochartist/render'
+import { renderThumbnail, thumbStyle } from '../biochartist/render'
 import { analyzeStructure } from '../biochartist/structure'
 import { dimensionName } from '../biochartist/dimensionHelp'
 
@@ -26,11 +26,13 @@ function enqueue(task) {
   )
 }
 
-function ChartThumb({ chart, data, mapping, onError }) {
+function ChartThumb({ chart, data, mapping, style, lang, onError }) {
   const ref = useRef(null)
   const errorRef = useRef(onError)
   errorRef.current = onError
   const [state, setState] = useState('waiting')
+  // the previews follow the colours of the figure; a new object with the same values does not redraw them
+  const styleKey = JSON.stringify(thumbStyle(style))
 
   useEffect(() => {
     const node = ref.current
@@ -41,9 +43,10 @@ function ChartThumb({ chart, data, mapping, onError }) {
       observer.disconnect()
       enqueue(() => {
         if (!alive) return
-        const { error } = renderThumbnail(node, chart, data, mapping)
-        setState(error ? 'error' : 'done')
-        if (error && errorRef.current) errorRef.current(error)
+        const { error, message } = renderThumbnail(node, chart, data, mapping, JSON.parse(styleKey), lang)
+        setState(error || message ? 'error' : 'done')
+        // a chart that only writes a notice does not suit these data: it moves to the charts that do not fit
+        if ((error || message) && errorRef.current) errorRef.current(error, message)
       })
     }, { rootMargin: '200px' })
     observer.observe(node)
@@ -51,7 +54,7 @@ function ChartThumb({ chart, data, mapping, onError }) {
       alive = false
       observer.disconnect()
     }
-  }, [chart, data, mapping])
+  }, [chart, data, mapping, styleKey, lang])
 
   return (
     <div className={S.thumb}>
@@ -65,7 +68,7 @@ function ChartThumb({ chart, data, mapping, onError }) {
   )
 }
 
-export default function ChartStep({ charts, data, profiles, onPick, onTemplate, onClose }) {
+export default function ChartStep({ charts, data, profiles, style, onPick, onTemplate, onClose }) {
   const t = useT()
   const lang = useLang()
   const [goal, setGoal] = useState('all')
@@ -109,7 +112,9 @@ export default function ChartStep({ charts, data, profiles, onPick, onTemplate, 
         chart={chart}
         data={sample}
         mapping={auto.mapping}
-        onError={() => setFailed((f) => ({ ...f, [chart.metadata.id]: true }))}
+        style={style}
+        lang={lang}
+        onError={(error, message) => setFailed((f) => ({ ...f, [chart.metadata.id]: message || true }))}
       />
       <div className={S.cardBody}>
         <div className={S.cardName}>
@@ -186,7 +191,9 @@ export default function ChartStep({ charts, data, profiles, onPick, onTemplate, 
                     <div className={S.cardPurpose}>{info.purpose}</div>
                     <span className={S.badgeMissing}>
                       {failed[chart.metadata.id]
-                        ? t('chart.failed')
+                        ? typeof failed[chart.metadata.id] === 'string'
+                          ? failed[chart.metadata.id]
+                          : t('chart.failed')
                         : t('chart.missing', {
                             dims: auto.missing.map((d) => dimensionName(d, lang)).join(', '),
                           })}

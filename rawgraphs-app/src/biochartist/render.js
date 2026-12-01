@@ -390,15 +390,38 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style, 
   }
 }
 
+// A chart whose data do not suit it can draw only a notice ("needs exactly two groups"): the text of
+// that notice when it is all that was drawn, else null
+export function messageOnly(svg) {
+  if (!svg) return null
+  const notice = svg.querySelector('text[class*="-message"]')
+  if (!notice) return null
+  const W = parseFloat(svg.getAttribute('width')) || 0
+  const drawn = Array.from(svg.querySelectorAll('path, circle, ellipse, polygon, polyline, line, rect, image')).filter((el) => {
+    if (el.closest('defs, clipPath, mask, pattern, symbol, marker')) return false
+    if (el.id === 'background') return false
+    return !(el.tagName.toLowerCase() === 'rect' && W && parseFloat(el.getAttribute('width')) >= W * 0.98)
+  })
+  return drawn.length ? null : notice.textContent.trim()
+}
+
 /** Small, scalable preview for the chart gallery. */
-export function renderThumbnail(node, chart, data, mapping) {
+// The look the previews share with the figure: colours, fill and text (not titles, size or axes)
+const THUMB_STYLE_KEYS = ['palette', 'paletteReverse', 'customColors', 'fillOpacity', 'fontFamily', 'textColor']
+export const thumbStyle = (style) =>
+  Object.fromEntries(THUMB_STYLE_KEYS.filter((k) => style && style[k] !== undefined).map((k) => [k, style[k]]))
+
+export function renderThumbnail(node, chart, data, mapping, style, lang) {
   const result = renderChart(node, {
     chart,
     data,
     mapping,
     visualOptions: { width: 480, height: 340, showLegend: false },
+    style: thumbStyle(style),
+    lang,
   })
   const svg = node.querySelector('svg')
+  result.message = messageOnly(svg)
   if (svg) {
     const w = parseFloat(svg.getAttribute('width')) || 480
     const h = parseFloat(svg.getAttribute('height')) || 340

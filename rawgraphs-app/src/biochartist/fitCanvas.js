@@ -29,11 +29,20 @@ export function fitPlan(box, width, height, { tolerance = 2, margin = 4 } = {}) 
   return { scale, dx: place(left, right, width), dy: place(top, bottom, height) }
 }
 
-const isBackground = (el, W, H, k, svg) => {
+// How the svg's units map to the screen: the browser knows (viewBox, CSS size and zoom all count);
+// without it (no layout engine) the svg is taken to show its width and height as they are
+function screenMap(svg, W, H) {
+  const m = svg.getScreenCTM && svg.getScreenCTM()
+  if (m && m.a && m.d) return { ox: m.e, oy: m.f, kx: m.a, ky: m.d }
+  const sr = svg.getBoundingClientRect()
+  return { ox: sr.left, oy: sr.top, kx: sr.width / W, ky: sr.height / H }
+}
+
+const isBackground = (el, W, H, map, svg) => {
   if (el.id === 'background') return true
   if (el.tagName.toLowerCase() !== 'rect') return false
   const bb = el.getBoundingClientRect()
-  return bb.width / k >= W * 0.98 && bb.height / k >= H * 0.98 && svg === el.parentNode
+  return bb.width / map.kx >= W * 0.98 && bb.height / map.ky >= H * 0.98 && svg === el.parentNode
 }
 
 /** Extent of the drawn content, in the units of the svg's width and height (null if it cannot be measured). */
@@ -43,22 +52,22 @@ export function contentBox(svg) {
   if (!(W > 0) || !(H > 0)) return null
   const sr = svg.getBoundingClientRect()
   if (!sr.width || !sr.height) return null // not laid out (hidden or detached)
-  const k = sr.width / W
+  const map = screenMap(svg, W, H)
   const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
   svg.querySelectorAll(SHAPES).forEach((el) => {
     if (el.closest(SKIP_INSIDE) || el.closest('[clip-path]')) return
     const bb = el.getBoundingClientRect()
     if (!bb.width && !bb.height) return
-    if (isBackground(el, W, H, k, svg)) return
+    if (isBackground(el, W, H, map, svg)) return
     // the stroke is not part of the box the browser reports
     const stroked = el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none'
     const half = stroked ? (parseFloat(el.getAttribute('stroke-width')) || 0) / 2 : 0
-    box.left = Math.min(box.left, (bb.left - sr.left) / k - half)
-    box.top = Math.min(box.top, (bb.top - sr.top) / k - half)
-    box.right = Math.max(box.right, (bb.right - sr.left) / k + half)
-    box.bottom = Math.max(box.bottom, (bb.bottom - sr.top) / k + half)
+    box.left = Math.min(box.left, (bb.left - map.ox) / map.kx - half)
+    box.top = Math.min(box.top, (bb.top - map.oy) / map.ky - half)
+    box.right = Math.max(box.right, (bb.right - map.ox) / map.kx + half)
+    box.bottom = Math.max(box.bottom, (bb.bottom - map.oy) / map.ky + half)
   })
-  return Number.isFinite(box.left) ? { ...box, W, H } : null
+  return Number.isFinite(box.left) ? { ...box, W, H, map } : null
 }
 
 /**
@@ -74,12 +83,10 @@ export function fitToCanvas(svg, options) {
   const wrapper = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g')
   wrapper.setAttribute('class', 'ig-fit')
   wrapper.setAttribute('transform', `translate(${+plan.dx.toFixed(2)} ${+plan.dy.toFixed(2)}) scale(${+plan.scale.toFixed(4)})`)
-  const sr = svg.getBoundingClientRect()
-  const k = sr.width / box.W
   Array.from(svg.childNodes).forEach((n) => {
     if (n.nodeType !== 1) return
     const tag = n.tagName.toLowerCase()
-    if (['defs', 'style', 'title', 'desc'].includes(tag) || isBackground(n, box.W, box.H, k, svg)) return
+    if (['defs', 'style', 'title', 'desc'].includes(tag) || isBackground(n, box.W, box.H, box.map, svg)) return
     wrapper.appendChild(n)
   })
   svg.appendChild(wrapper)
