@@ -3,11 +3,11 @@ export const mapData = function (data, mapping) {
   'group' in mapping ? null : (mapping.group = { value: undefined })
   const scores = [].concat(mapping.score.value || [])
   return scores.flatMap((column) =>
-    data.map((d) => {
+    data.map((d, row) => {
       const group = mapping.group.value ? d[mapping.group.value] : undefined
       let series = column
       if (mapping.group.value) series = scores.length > 1 ? `${column} · ${group}` : String(group)
-      return { outcome: d[mapping.outcome.value], score: d[column], series, color: series }
+      return { outcome: d[mapping.outcome.value], score: d[column], series, color: series, row, group }
     })
   )
 }

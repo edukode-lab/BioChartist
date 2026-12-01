@@ -200,15 +200,26 @@ export function render(
       return [n.data[0], runSignificance(groups, sigTest)]
     })
   )
-  // BioChartist: error bars from the values behind each bar (the bars must show their mean)
-  const errAsked = errorKind === 'sd' || errorKind === 'se' || errorKind === 'ci95'
-  const errOk = errAsked && sizeAgg === 'mean'
+  // BioChartist: error bars from the values behind each bar. SD, SE and CI go with a mean; the
+  // quartiles go with a median
+  const errAsked = ['sd', 'se', 'ci95', 'iqr'].includes(errorKind)
+  const errNeeds = errorKind === 'iqr' ? 'median' : 'mean'
+  const errOk = errAsked && sizeAgg === errNeeds
+  // the two ends of the error bar of a bar, or null when there is nothing to draw
+  const errorEnds = (values, size) => {
+    if (errorKind === 'iqr') {
+      const v = values.filter((x) => typeof x === 'number' && Number.isFinite(x))
+      return v.length > 1 ? [d3.quantile(v, 0.25), d3.quantile(v, 0.75)] : null
+    }
+    const e = errorOf(summarize(values), errorKind)
+    return Number.isFinite(e) ? [size - e, size + e] : null
+  }
   const errOf = new Map(
     nestedData.map((n) => [
       n.data[0],
       new Map(
         n.data[1].map((b) => {
-          if (!errOk) return [b.bars, NaN]
+          if (!errOk) return [b.bars, null]
           const values = (originalData || [])
             .filter(
               (r) =>
@@ -216,22 +227,19 @@ export function render(
                 (!seriesCol || String(r[seriesCol]) === String(n.data[0]))
             )
             .map((r) => r[sizeCol])
-          return [b.bars, errorOf(summarize(values), errorKind)]
+          return [b.bars, errorEnds(values, b.size)]
         })
       ),
     ])
   )
   // the bar and its error bar: where the value ends, on the side the bar points to
   const endOf = (panel, b) => {
-    const e = (errOf.get(panel) || new Map()).get(b.bars)
-    return Number.isFinite(e) ? (b.size < 0 ? b.size - e : b.size + e) : b.size
+    const ends = (errOf.get(panel) || new Map()).get(b.bars)
+    return ends ? (b.size < 0 ? Math.min(b.size, ends[0]) : Math.max(b.size, ends[1])) : b.size
   }
   if (errOk) {
     const ends = nestedData.flatMap((n) =>
-      n.data[1].flatMap((b) => {
-        const e = errOf.get(n.data[0]).get(b.bars)
-        return Number.isFinite(e) ? [b.size - e, b.size + e] : []
-      })
+      n.data[1].flatMap((b) => errOf.get(n.data[0]).get(b.bars) || [])
     )
     sizeDomain = d3.extent([...sizeDomain, ...ends])
   }
@@ -239,7 +247,7 @@ export function render(
   const noteTests = (sigNeedsMean
     ? ['needs-mean']
     : [...new Set([...sigOf.values()].map((q) => q.test).filter((t) => t !== 'none'))]
-  ).concat(errOk ? ['err-' + errorKind] : errAsked ? ['errors-need-mean'] : [])
+  ).concat(errOk ? ['err-' + errorKind] : errAsked ? [`errors-need-${errNeeds}`] : [])
   const noteHasTest = noteTests.some((t) => !t.startsWith('err') && t !== 'needs-mean')
 
   // add grid
@@ -399,11 +407,11 @@ export function render(
       const cap = Math.min(barScale.bandwidth() * 0.35, 8)
       const layer = selection.append('g').attr('class', 'ig-errorbars')
       d.data[1].forEach((b) => {
-        const e = errs.get(b.bars)
-        if (!Number.isFinite(e)) return
+        const ends = errs.get(b.bars)
+        if (!ends) return
         const mid = barScale(b.bars) + barScale.bandwidth() / 2
-        const lo = sizeScale(b.size - e)
-        const hi = sizeScale(b.size + e)
+        const lo = sizeScale(ends[0])
+        const hi = sizeScale(ends[1])
         layer
           .append('path')
           .attr('class', 'ig-errorbar')

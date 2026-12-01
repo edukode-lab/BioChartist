@@ -9,6 +9,7 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
   'label' in mapping ? null : (mapping.label = { value: undefined })
   'color' in mapping ? null : (mapping.color = { value: undefined })
 
+  const arrows = [].concat((mapping.arrows && mapping.arrows.value) || [])
   const results = []
   d3.rollups(
     data,
@@ -23,6 +24,7 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
           group: d[mapping.group.value],
           label: mapping.label.value ? d[mapping.label.value] : undefined,
           color,
+          arrows: arrows.map((c) => d[c]),
         })
       })
     },

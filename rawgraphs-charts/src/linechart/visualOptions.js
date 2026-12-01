@@ -130,6 +130,9 @@ export const visualOptions = {
     options: [
       { label: 'None', value: 'none' },
       { label: 'Straight line (least squares)', value: 'linear' },
+      { label: 'Polynomial of degree 2', value: 'poly2' },
+      { label: 'Polynomial of degree 3', value: 'poly3' },
+      { label: 'LOWESS (local regression)', value: 'lowess' },
       { label: 'Moving average', value: 'movingAverage' },
     ],
     default: 'none',
@@ -139,6 +142,14 @@ export const visualOptions = {
     type: 'number',
     label: 'Points in the moving average',
     default: 5,
+    group: 'chart',
+    disabled: { trendKind: 'none' },
+  },
+
+  trendSpan: {
+    type: 'number',
+    label: 'Share of points in each local fit (LOWESS)',
+    default: 0.66,
     group: 'chart',
     disabled: { trendKind: 'none' },
   },

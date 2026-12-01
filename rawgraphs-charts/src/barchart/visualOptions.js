@@ -164,13 +164,14 @@ export const visualOptions = {
 
   errorKind: {
     type: 'text',
-    label: 'Error bars (the bars must show a mean)',
+    label: 'Error bars (of a mean, or the quartiles of a median)',
     group: 'chart',
     options: [
       { label: 'None', value: 'none' },
       { label: 'Standard deviation', value: 'sd' },
       { label: 'Standard error', value: 'se' },
       { label: '95% confidence interval', value: 'ci95' },
+      { label: 'Interquartile range (of a median)', value: 'iqr' },
     ],
     default: 'none',
   },

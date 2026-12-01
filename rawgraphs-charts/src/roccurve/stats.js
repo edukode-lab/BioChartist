@@ -1,5 +1,6 @@
 // BioChartist: ROC curve, its area with DeLong's interval and the best cut by Youden's index.
 import { toNumber } from '../statchart'
+import { normCdf } from '../significance/significance'
 
 const text = (v) => (v === null || v === undefined ? '' : String(v).trim())
 const POSITIVE = ['1', 'true', 'yes', 'si', 'sí', 'positive', 'positivo', 'pos', '+', 'case', 'caso', 'disease', 'enfermo', 'present', 'presente']
@@ -79,5 +80,39 @@ export function rocCurve(rows, { positive, lowerIsPositive = false } = {}) {
     lower: Math.max(0, auc - 1.959964 * se),
     upper: Math.min(1, auc + 1.959964 * se),
     best,
+    // the share of the other class each positive and each negative beats, for DeLong's test
+    v10,
+    v01,
   }
+}
+
+/**
+ * DeLong's test of two areas under ROC curves.
+ * @param a, b    rows [{outcome, score, row}] of each curve
+ * @param options those of rocCurve, plus paired: both scores belong to the same records (matched
+ *   by row; only the records with both scores count)
+ * @returns {null | {z, p, difference, paired}} null when it cannot be computed (no spread)
+ */
+export function delongTest(a, b, { positive, lowerIsPositive = false, paired = false } = {}) {
+  const usable = (d) => text(d.outcome) !== '' && Number.isFinite(toNumber(d.score))
+  let first = a
+  let second = b
+  if (paired) {
+    const other = new Map(b.filter(usable).map((d) => [d.row, d]))
+    first = a.filter((d) => usable(d) && other.has(d.row))
+    second = first.map((d) => other.get(d.row))
+  }
+  const x = rocCurve(first, { positive, lowerIsPositive })
+  const y = rocCurve(second, { positive, lowerIsPositive })
+  if (!x || !y) return null
+  let spread = x.se ** 2 + y.se ** 2
+  if (paired) {
+    if (x.positives < 2 || x.negatives < 2) return null
+    // the same records in the same order: the two curves are correlated
+    spread =
+      variance(x.v10.map((v, i) => v - y.v10[i])) / x.positives + variance(x.v01.map((v, i) => v - y.v01[i])) / x.negatives
+  }
+  if (!(spread > 1e-15)) return null
+  const z = (x.auc - y.auc) / Math.sqrt(spread)
+  return { z, p: Math.min(1, 2 * normCdf(-Math.abs(z))), difference: x.auc - y.auc, paired }
 }

@@ -21,6 +21,8 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     trendLine,
     trendBand,
     trendStats,
+    trendShape,
+    trendSpan,
     dotsDiameter,
     pointsOpacity,
     showPointLabels,
@@ -167,6 +169,8 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
       styles,
       band: trendBand,
       stats: trendStats,
+      shape: trendShape,
+      span: trendSpan,
     })
   }
 

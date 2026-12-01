@@ -19,6 +19,7 @@ export const visualOptions = {
   strokeWidth: { type: 'number', label: 'Curve width', default: 2, group: 'chart' },
 
   showAuc: { type: 'boolean', label: 'Write the area under each curve', default: true, group: 'labels' },
+  showDelong: { type: 'boolean', label: 'Compare the curves (DeLong test, up to 3)', default: true, group: 'labels' },
   xTitle: { type: 'text', label: 'X axis title', default: '', group: 'labels' },
   yTitle: { type: 'text', label: 'Y axis title', default: '', group: 'labels' },
 

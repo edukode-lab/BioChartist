@@ -1,7 +1,7 @@
 // BioChartist: trend lines over the points of a chart (bubbles, lines): a straight line fitted by
 // least squares with its band, and a moving average. The fit is the one of the regression chart.
 import * as d3 from 'd3'
-import { linearFit } from './regression/stats'
+import { fitCurve, curveXs, polynomialText, SHAPES } from './curves'
 
 /** The options that switch a fitted line on in the scatter plots. */
 export const trendOptions = {
@@ -10,6 +10,21 @@ export const trendOptions = {
     label: 'Show a trend line',
     default: false,
     group: 'chart',
+  },
+  trendShape: {
+    type: 'text',
+    label: 'Shape of the trend',
+    group: 'chart',
+    options: SHAPES,
+    default: 'linear',
+    disabled: { trendLine: false },
+  },
+  trendSpan: {
+    type: 'number',
+    label: 'Share of points in each local fit (LOWESS)',
+    default: 0.66,
+    group: 'chart',
+    disabled: { trendLine: false },
   },
   trendBand: {
     type: 'text',
@@ -45,6 +60,13 @@ export const pValueText = (p) => (p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p <
 /** Half width of the band at a point of the fitted line. */
 export const bandHalf = (e, kind) => (kind === 'prediction' ? e.pi : kind === 'sd' ? e.sd : e.ci)
 
+/** The numbers of a fitted curve, for the line written over the plot. */
+export function fitSummary(fit, yName = 'y', xName = 'x') {
+  if (fit.kind === 'lowess') return [`LOWESS ${+fit.span.toFixed(2)}`, `n = ${fit.n}`]
+  const equation = fit.kind === 'polynomial' ? polynomialText(fit.coefficients, yName, xName) : equationText(fit, yName, xName)
+  return [equation, `R² = ${fit.r2.toFixed(3)}`, pValueText(fit.p), `n = ${fit.n}`]
+}
+
 /**
  * Moving average of y over a centred window of `size` points (shorter at the ends), as
  * pandas rolling(size, center=True, min_periods=1).mean() once the points are sorted by x.
@@ -67,7 +89,8 @@ export function movingAverage(points, size) {
  * @param groups  [{name, color, points: [{x, y}]}] numbers only (dates as milliseconds)
  * @param options {xScale, yScale, styles, band, stats, strokeWidth, xName, yName}
  */
-export function drawTrend(layer, groups, { xScale, yScale, styles, band = 'none', stats = false, strokeWidth = 1.8, xName = 'x', yName = 'y' }) {
+export function drawTrend(layer, groups, options) {
+  const { xScale, yScale, styles, band = 'none', stats = false, strokeWidth = 1.8, xName = 'x', yName = 'y', shape, span } = options
   const g = layer.append('g').attr('class', 'ig-trend')
   const area = d3
     .area()
@@ -80,12 +103,13 @@ export function drawTrend(layer, groups, { xScale, yScale, styles, band = 'none'
     .y((p) => yScale(p.y))
   let row = 0
   groups.forEach((grp) => {
-    const fit = linearFit(grp.points)
+    const fit = fitCurve(grp.points, shape, span)
     if (!fit) return
     const [a, b] = d3.extent(grp.points.filter((p) => Number.isFinite(p.x)), (p) => p.x)
-    const xs = d3.range(41).map((i) => a + ((b - a) * i) / 40)
+    const xs = curveXs(fit, a, b)
     const one = g.append('g').attr('class', 'ig-trend-group')
-    if (band !== 'none') {
+    // a local regression has no single interval to shade
+    if (band !== 'none' && fit.kind !== 'lowess') {
       one
         .append('path')
         .attr('class', 'ig-trend-band')
@@ -96,7 +120,7 @@ export function drawTrend(layer, groups, { xScale, yScale, styles, band = 'none'
     one
       .append('path')
       .attr('class', 'ig-trend-line')
-      .attr('d', line([a, b].map((x) => ({ x, y: fit.at(x).y }))))
+      .attr('d', line((fit.kind ? xs : [a, b]).map((x) => ({ x, y: fit.at(x).y }))))
       .attr('fill', 'none')
       .attr('stroke', grp.color)
       .attr('stroke-width', strokeWidth)
@@ -110,7 +134,7 @@ export function drawTrend(layer, groups, { xScale, yScale, styles, band = 'none'
         .attr('y', 12 + row * 12)
         .text(
           (grp.name !== undefined && grp.name !== null && grp.name !== '' ? `${grp.name}: ` : '') +
-            [equationText(fit, yName, xName), `R² = ${fit.r2.toFixed(3)}`, pValueText(fit.p), `n = ${fit.n}`].join(';  ')
+            fitSummary(fit, yName, xName).join(';  ')
         )
     }
     row++

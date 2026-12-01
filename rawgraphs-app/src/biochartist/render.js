@@ -177,6 +177,16 @@ export function translateNotes(node, lang) {
     if (t.getAttribute('data-inside') === '0') text += translate(lang, 'dose.outside')
     t.textContent = named(t, `${text}; Hill = ${number('hill').toFixed(2)}; R² = ${number('r2').toFixed(3)}`)
   })
+  node.querySelectorAll('text.ig-roc-delong').forEach((t) => {
+    const p = Number(t.getAttribute('data-p'))
+    t.textContent = translate(lang, 'roc.delong', {
+      a: t.getAttribute('data-a'),
+      b: t.getAttribute('data-b'),
+      z: Number(t.getAttribute('data-z')).toFixed(2),
+      p: p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`,
+      kind: translate(lang, t.getAttribute('data-paired') === '1' ? 'roc.paired' : 'roc.independent'),
+    })
+  })
   node.querySelectorAll('text.ig-upset-message').forEach((t) => {
     t.textContent = translate(lang, 'note.upset', { found: t.getAttribute('data-found') })
   })

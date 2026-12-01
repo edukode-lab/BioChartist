@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STYLE } from './globalStyle'
-import { emptyHistory, HISTORY, LOOK_PAUSE, pushUndo, recordNeeded, renameStyle, stepHistory } from './lookHistory'
+import { clockAtInput, emptyHistory, HISTORY, LOOK_PAUSE, pushUndo, recordNeeded, renameStyle, stepHistory } from './lookHistory'
 import { alignKeys, hideKeys, rotateKeys } from './selection'
 import { applyOffsets } from './labelDrag'
 
@@ -31,7 +31,7 @@ function studio(initial = {}) {
       if (!back) return false
       s.history = back.history
       s.style = back.step.style
-      s.last = s.now // an edit that comes right after joins this step; after the pause it is a new one
+      s.last = s.now // what adjusts itself right after joins this step (see clockAtInput for the user's edits)
       return true
     },
     redo() {
@@ -215,5 +215,20 @@ describe('renameStyle', () => {
     const out = renameStyle(style, { orig: 'c', axis: null, text: 'd' })
     expect(style.labels).toEqual({ a: 'b' })
     expect(out.labels).toEqual({ a: 'b', c: 'd' })
+  })
+})
+
+describe('an edit right after an undo', () => {
+  it('is a step of its own once the user touches the page', () => {
+    const now = 50_000
+    // restore() leaves the clock at "now": what adjusts itself joins the step brought back
+    expect(recordNeeded(now, now + 100)).toBe(false)
+    expect(recordNeeded(clockAtInput(now, true), now + 100)).toBe(true)
+    // also while a change of data is still settling
+    expect(recordNeeded(clockAtInput(now + LOOK_PAUSE, true), now + 100)).toBe(true)
+  })
+
+  it('leaves the clock alone when nothing was brought back', () => {
+    expect(clockAtInput(1234, false)).toBe(1234)
   })
 })

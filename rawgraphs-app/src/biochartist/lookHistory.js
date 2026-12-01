@@ -13,6 +13,14 @@ export const recordNeeded = (lastLook, now) => now - lastLook > LOOK_PAUSE
 
 export const emptyHistory = () => ({ undo: [], redo: [] })
 
+/**
+ * The clock when the user touches the page. After bringing a step back the clock stays quiet, so the
+ * figure can settle without recording anything; the first touch of the user ends that quiet time,
+ * and what they edit next is a step of its own however soon it comes.
+ * @param restored true when a step was brought back and the user has done nothing since
+ */
+export const clockAtInput = (lastLook, restored) => (restored ? 0 : lastLook)
+
 /** The history after a new edit: the snapshot is saved and what could be redone is gone. */
 export const pushUndo = (history, snapshot) => ({ undo: [...history.undo, snapshot].slice(-HISTORY), redo: [] })
 

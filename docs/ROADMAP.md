@@ -9,7 +9,7 @@ Lo que falta por hacer, ordenado por prioridad. Se actualiza al terminar cada pu
 |---|---|---|---|
 | 1 | ~~Curva rango-abundancia (Whittaker)~~ (hecho) | Dominancia y equidad de especies, una curva por sitio; ejemplo con los registros de la rarefacción | — |
 | 2 | ~~Dispersión con recta de regresión e intervalo de confianza~~ (hecho) | Recta por mínimos cuadrados con banda al 95 % (de la recta o de predicción) y ecuación, R², p y n bajo la figura; contrastada con SciPy y statsmodels | — |
-| 3 | ~~Ordenación (PCoA, NMDS, PCA) con elipses de confianza~~ (hecho; faltan las flechas de variables) | Comparar comunidades por grupos con las coordenadas ya calculadas; elipse de las muestras o del centroide, contrastadas con SciPy | — |
+| 3 | ~~Ordenación (PCoA, NMDS, PCA) con elipses de confianza~~ (hecho) | Comparar comunidades por grupos con las coordenadas ya calculadas; elipse de las muestras o del centroide, contrastadas con SciPy, y flechas de variables ajustadas a los ejes (como `envfit`), contrastadas con NumPy | — |
 | 4 | ~~UpSet~~ (hecho) | Intersecciones de 2 o más conjuntos, con los mismos datos que el Venn | — |
 | 5 | ~~Ridgeline (densidades apiladas)~~ (hecho) | Comparar la distribución de muchos grupos; densidad gaussiana contrastada con SciPy | — |
 | 6 | ~~Gráfico de bosque (forest plot)~~ (hecho) | Efectos con intervalo de confianza, efecto combinado fijo o aleatorio, Q e I²; contrastado con statsmodels | — |
@@ -22,7 +22,7 @@ Siguiente tanda, por utilidad frente a esfuerzo:
 | 8 | ~~Volcán~~ (hecho) | Efecto frente a −log₁₀ p con umbrales, conteo de los que suben y bajan y nombres de los más destacados; colores propios, que la paleta no cambia | — |
 | 9 | ~~Bland–Altman~~ (hecho) | Sesgo y límites de acuerdo con IC 95 %, en unidades o en porcentaje, y tendencia opcional; contrastado con NumPy/SciPy | — |
 | 10 | ~~Q-Q plot~~ (hecho) | Cuantiles normales por grupo con línea, banda puntual al 95 % y Shapiro–Wilk; contrastado con SciPy | — |
-| 11 | ~~Curva ROC con AUC~~ (hecho; falta comparar dos curvas con la prueba de DeLong) | Una curva por puntaje o grupo, AUC con IC de DeLong y mejor corte (Youden); contrastada con NumPy/SciPy | — |
+| 11 | ~~Curva ROC con AUC~~ (hecho) | Una curva por puntaje o grupo, AUC con IC de DeLong, mejor corte (Youden) y comparación de hasta 3 curvas con la prueba de DeLong (pareada o independiente); contrastada con NumPy/SciPy | — |
 | 12 | ~~Kaplan–Meier~~ (hecho) | IC al 95 %, censurados, mediana, número en riesgo y log-rank; contrastado con `lifelines` | — |
 | 13 | ~~Biplot y scree plot~~ (hecho) | PCA de las columnas numéricas, flechas de las variables, elipses y varianza por componente; contrastado con NumPy | — |
 | 14 | ~~Dosis-respuesta~~ (hecho) | Logística de 4 parámetros por grupo, EC50 con IC, extremos fijables y dosis 0; contrastada con SciPy | — |
@@ -49,8 +49,9 @@ También a valorar según el campo de trabajo: árbol filogenético con longitud
 - **Tendencia y dispersión**: la dispersión con regresión y las burbujas pueden mostrar una recta de mínimos cuadrados
   por grupo con banda (intervalo de confianza, de predicción o ±1 DE de los residuos) y la ecuación, R², p y n. El gráfico
   de líneas tiene recta o media móvil por línea (la media móvil se contrastó con pandas). Las barras tienen barras de error
-  (DE, EE o IC 95 %) a partir de los valores originales, cuando el tamaño es una media. Pendiente: tendencia curva
-  (polinómica, LOESS) y barras de error para la mediana (rango intercuartílico).
+  (DE, EE o IC 95 %) a partir de los valores originales, cuando el tamaño es una media, o rango intercuartílico cuando
+  es una mediana. La tendencia puede ser una recta, un polinomio de grado 2 o 3 o LOWESS (regresión, burbujas, líneas
+  y Bland–Altman); polinomios y LOWESS contrastados con statsmodels. LOWESS no lleva banda.
 - **Orientación** horizontal o vertical con un solo control en barras y barras apiladas.
 - **Leyenda**: número de columnas hecho (leyendas verticales). El orden manual ya existe en Nombres → categorías
   y la leyenda lo sigue. La leyenda a la derecha ensancha la figura si las columnas no caben.
@@ -65,8 +66,7 @@ restablecer respeta las bloqueadas). Deshacer cubre los cambios de nombre, el gi
 movimientos: lo comprueban las pruebas de `lookHistory` y se probó en la aplicación (flechas, giro, bloqueo,
 deshacer y rehacer).
 
-Pendiente:
-- Una edición hecha en los 0,6 s siguientes a un deshacer se suma a ese paso (no abre uno propio).
+Una edición hecha justo después de deshacer abre su propio paso (comprobado en la aplicación).
 
 Descartado: añadir anotaciones (texto, flechas, recuadros) dentro de la aplicación. La idea es
 exportar la figura y añadir esos elementos en PowerPoint.

@@ -17,7 +17,6 @@ export const OPTION_LABELS_ES = {
   'Links blend mode': 'Mezcla de los enlaces',
   'Sort nodes by': 'Ordenar nodos por',
   'Sort the intersections by': 'Ordenar las intersecciones por',
-  'Error bars (the bars must show a mean)': 'Barras de error (las barras deben mostrar una media)',
   'Show a trend line': 'Mostrar una línea de tendencia',
   'Band around the trend line': 'Banda alrededor de la tendencia',
   'Write the equation, R², p and n over the plot': 'Escribir la ecuación, R², p y n sobre el gráfico',
@@ -325,6 +324,10 @@ export const OPTION_LABELS_ES = {
   'Show the lines of the midpoint': 'Mostrar las líneas del punto medio',
   'Write the fitted values under the plot': 'Escribir los valores ajustados bajo el gráfico',
   'Name of the midpoint (empty: EC50)': 'Nombre del punto medio (vacío: EC50)',
+  'Shape of the trend': 'Forma de la tendencia',
+  'Share of points in each local fit (LOWESS)': 'Fracción de puntos en cada ajuste local (LOWESS)',
+  'Error bars (of a mean, or the quartiles of a median)': 'Barras de error (de una media, o cuartiles de una mediana)',
+  'Compare the curves (DeLong test, up to 3)': 'Comparar las curvas (prueba de DeLong, hasta 3)',
 }
 
 export const OPTION_VALUES_ES = {
@@ -464,4 +467,8 @@ export const OPTION_VALUES_ES = {
   'Mean ± standard deviation': 'Media ± desviación estándar',
   'Mean ± standard error': 'Media ± error estándar',
   'Every measurement': 'Cada medida',
+  'Polynomial of degree 2': 'Polinomio de grado 2',
+  'Polynomial of degree 3': 'Polinomio de grado 3',
+  'LOWESS (local regression)': 'LOWESS (regresión local)',
+  'Interquartile range (of a median)': 'Rango intercuartílico (de una mediana)',
 }

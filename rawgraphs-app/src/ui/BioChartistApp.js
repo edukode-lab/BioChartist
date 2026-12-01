@@ -47,7 +47,7 @@ import CategoryDialog from './CategoryDialog'
 import ExportDialog from './ExportDialog'
 import { askFile } from './saveFile'
 import { fillTurnedOnRanges } from '../biochartist/axisRange'
-import { emptyHistory, LOOK_PAUSE, pushUndo, recordNeeded, renameStyle, stepHistory } from '../biochartist/lookHistory'
+import { clockAtInput, emptyHistory, LOOK_PAUSE, pushUndo, recordNeeded, renameStyle, stepHistory } from '../biochartist/lookHistory'
 
 // Test charts shipped with RAWGraphs are not useful to end users.
 const charts = baseCharts.filter((c) => c && c.metadata && !/test|empty/i.test(c.metadata.id || ''))
@@ -197,6 +197,20 @@ export default function BioChartistApp() {
   // mapping, chart options and style go through these: each call that comes
   // after a pause saves the state as it was, so it can be brought back
   const lastLook = useRef(0)
+  const restored = useRef(false) // a step was brought back and the user has not touched anything since
+  useEffect(() => {
+    // in the capture phase: before the handler that edits (or undoes again) runs
+    const touched = () => {
+      lastLook.current = clockAtInput(lastLook.current, restored.current)
+      restored.current = false
+    }
+    window.addEventListener('pointerdown', touched, true)
+    window.addEventListener('keydown', touched, true)
+    return () => {
+      window.removeEventListener('pointerdown', touched, true)
+      window.removeEventListener('keydown', touched, true)
+    }
+  }, [])
   // After a chart pick, a data load, an undo... the colour scales and other
   // options adjust themselves from effects: that is not the user's doing, so
   // for a moment nothing is recorded (it joins the step that caused it).
@@ -282,8 +296,8 @@ export default function BioChartistApp() {
     if (!back) return
     const prev = back.step
     setHistory(back.history)
-    // a step of the look alone leaves the table as it is, so nothing has to settle: an edit that
-    // follows soon after is a step of its own (and drops what could have been redone)
+    // what adjusts itself right after belongs to this step; the next thing the user does does not
+    restored.current = true
     const dataChanges = prev.rows !== userData || prev.types !== latest.current.types
     quiet(dataChanges ? LOOK_PAUSE : 0)
     if (dataChanges) {

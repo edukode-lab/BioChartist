@@ -24,6 +24,8 @@ export function render(
     trendLine,
     trendBand,
     trendStats,
+    trendShape,
+    trendSpan,
     xLog,
     yLog,
     refShow,
@@ -383,7 +385,17 @@ export function render(
         color: byGroup ? colorScale(rows[0].color) : '#1b1f27',
         points: rows.map((e) => ({ x: e.x, y: e.y })),
       }))
-      drawTrend(vizLayer, groups, { xScale, yScale, styles, band: trendBand, stats: trendStats, xName: mapping.x.value, yName: mapping.y.value })
+      drawTrend(vizLayer, groups, {
+        xScale,
+        yScale,
+        styles,
+        band: trendBand,
+        stats: trendStats,
+        shape: trendShape,
+        span: trendSpan,
+        xName: mapping.x.value,
+        yName: mapping.y.value,
+      })
     }
 
     // add dots on the center

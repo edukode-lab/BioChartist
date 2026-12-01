@@ -12,13 +12,15 @@ export const TEST_NAMES = {
   // not a test: the bars do not show what the test compares
   'needs-mean': 'Significance: set the size aggregation to mean or median',
   'errors-need-mean': 'Error bars: set the size aggregation to mean',
+  'err-iqr': 'Interquartile range',
+  'errors-need-median': 'Error bars: the quartiles need bars that show a median',
   'err-sd': 'Error bars: ± standard deviation',
   'err-se': 'Error bars: ± standard error',
   'err-ci95': 'Error bars: 95% confidence interval',
 }
 
 // entries of the note that are not a test: no star key goes with them
-const NOTE_ONLY = new Set(['needs-mean', 'errors-need-mean', 'err-sd', 'err-se', 'err-ci95'])
+const NOTE_ONLY = new Set(['needs-mean', 'errors-need-mean', 'errors-need-median', 'err-sd', 'err-se', 'err-ci95', 'err-iqr'])
 
 export const STARS_KEY = '* p < 0.05, ** p < 0.01, *** p < 0.001'
 

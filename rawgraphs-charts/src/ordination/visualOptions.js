@@ -58,6 +58,21 @@ export const visualOptions = {
 
   showZeroLines: { type: 'boolean', label: 'Draw the axes through zero', default: false, group: 'chart' },
 
+  arrowLength: {
+    type: 'number',
+    label: 'Length of the arrows',
+    default: 1,
+    group: 'chart',
+    requiredDimensions: ['arrows'],
+  },
+  showArrowLabels: {
+    type: 'boolean',
+    label: 'Write the names of the variables',
+    default: true,
+    group: 'labels',
+    requiredDimensions: ['arrows'],
+  },
+
   showLegend: { type: 'boolean', label: 'Show legend', default: false, group: 'artboard' },
   legendWidth: {
     type: 'number',

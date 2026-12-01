@@ -53,7 +53,7 @@ export const SAMPLES = [
     { x: ['Body length (mm)'], y: ['Body mass (mg)'], group: ['Species'], color: ['Species'] }),
   sample('Ordination - Insect communities (synthetic).tsv', 'igraphs.ordination',
     ['Comunidades de insectos en un PCoA (sintético)', 'Insect communities on a PCoA (synthetic)'], 'BioChartist (synthetic)',
-    { x: ['PCoA1'], y: ['PCoA2'], group: ['site'], color: ['site'] }),
+    { x: ['PCoA1'], y: ['PCoA2'], group: ['site'], color: ['site'], arrows: ['canopy_cover', 'soil_moisture', 'litter_depth_cm'] }),
   sample('Violin plot - Weather in New York.tsv', 'igraphs.ridgeline',
     ['Temperatura máxima por tipo de clima', 'Maximum temperature by weather type'], 'NOAA via Vega Datasets',
     { value: ['temp_max'], group: ['weather'], color: ['weather'] }),

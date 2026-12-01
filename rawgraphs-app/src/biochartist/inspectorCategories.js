@@ -26,6 +26,8 @@ const BY_ID = {
   trendLine: 'axes', // the fitted lines go with the axes they are drawn against
   trendKind: 'axes',
   trendWindow: 'axes',
+  trendShape: 'axes',
+  trendSpan: 'axes',
   trendBand: 'axes',
   trendStats: 'axes',
   refShow: 'axes', // a reference line belongs with the axes it is drawn against

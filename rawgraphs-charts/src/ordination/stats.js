@@ -54,6 +54,39 @@ export function confidenceEllipse(points, level = 0.95, kind = 'data') {
 }
 
 /** Points along the ellipse, to draw it as a closed path. */
+/**
+ * The direction in which a variable grows over two axes (vector fitting, as vegan's envfit): the
+ * least squares plane of the variable on the axes gives the direction, and the length is the
+ * correlation between the variable and what the plane predicts.
+ * @param points [{x, y, v}]
+ * @returns {null | {x, y, r2}} x, y: a vector of length sqrt(r2)
+ */
+export function fitArrow(points) {
+  const pts = points.filter((p) => [p.x, p.y, p.v].every((n) => typeof n === 'number' && Number.isFinite(n)))
+  const n = pts.length
+  if (n < 3) return null
+  const mean = (k) => pts.reduce((a, p) => a + p[k], 0) / n
+  const mx = mean('x')
+  const my = mean('y')
+  const mv = mean('v')
+  const sum = (f) => pts.reduce((a, p) => a + f(p.x - mx, p.y - my, p.v - mv), 0)
+  const sxx = sum((x) => x * x)
+  const syy = sum((x, y) => y * y)
+  const sxy = sum((x, y) => x * y)
+  const sxv = sum((x, y, v) => x * v)
+  const syv = sum((x, y, v) => y * v)
+  const svv = sum((x, y, v) => v * v)
+  const det = sxx * syy - sxy * sxy
+  if (!(det > 1e-12 * sxx * syy) || !(svv > 0)) return null
+  const bx = (syy * sxv - sxy * syv) / det
+  const by = (sxx * syv - sxy * sxv) / det
+  const r2 = Math.min(1, Math.max(0, (bx * sxv + by * syv) / svv))
+  const size = Math.hypot(bx, by)
+  if (!(size > 0)) return null
+  const length = Math.sqrt(r2)
+  return { x: (bx / size) * length, y: (by / size) * length, r2 }
+}
+
 export function ellipsePoints(e, steps = 90) {
   const c = Math.cos(e.angle)
   const s = Math.sin(e.angle)

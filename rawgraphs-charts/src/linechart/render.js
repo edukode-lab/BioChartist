@@ -46,6 +46,7 @@ export function render(
     trendWindow,
     trendBand,
     trendStats,
+    trendSpan,
     yLog,
     yMin,
     yMax,
@@ -340,20 +341,22 @@ export function render(
       .attr('fill', 'none')
 
     // BioChartist: the trend of each line, a straight line fitted to it or a moving average
-    if (trendKind === 'linear' || trendKind === 'movingAverage') {
+    if (trendKind && trendKind !== 'none') {
       const asNumber = (v) => +v
       const lines = selection.datum()[1].map((l) => ({
         name: l[0],
         color: colorScale(l[1][0].color),
         points: l[1].map((p) => ({ x: asNumber(p.x), y: p.y })),
       }))
-      if (trendKind === 'linear') {
+      if (trendKind !== 'movingAverage') {
         drawTrend(selection.append('g').attr('id', 'trend'), lines, {
           xScale,
           yScale,
           styles,
           band: trendBand,
           stats: trendStats,
+          shape: trendKind,
+          span: trendSpan,
           strokeWidth: strokeWidth * 0.9,
           xName: mapping.x.value,
           yName: mapping.y.value,

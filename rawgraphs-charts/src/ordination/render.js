@@ -1,7 +1,8 @@
 import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
-import { confidenceEllipse, ellipsePoints } from './stats'
+import { confidenceEllipse, ellipsePoints, fitArrow } from './stats'
+import { drawArrows } from '../arrows'
 
 // BioChartist: ordination plot with a confidence ellipse per group
 
@@ -26,6 +27,8 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     showCentroids,
     showPointLabels,
     showZeroLines,
+    arrowLength,
+    showArrowLabels,
     showLegend,
     legendWidth,
     colorScale,
@@ -194,6 +197,24 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
         .attr('fill', 'none')
     }
   })
+
+  const variables = [].concat((mapping.arrows && mapping.arrows.value) || [])
+  const tips = variables.flatMap((name, j) => {
+    const arrow = fitArrow(valid.map((d) => ({ x: d.x, y: d.y, v: d.arrows[j] === '' ? NaN : d.arrows[j] })))
+    return arrow ? [{ name: String(name), x: arrow.x, y: arrow.y }] : []
+  })
+  if (tips.length) {
+    drawArrows(svg, tips, {
+      xScale,
+      yScale,
+      xDomain,
+      yDomain,
+      length: arrowLength,
+      labels: showArrowLabels,
+      styles,
+      prefix: 'ig-ord',
+    })
+  }
 
   if (showLegend) {
     const legendLayer = d3

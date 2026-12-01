@@ -1379,17 +1379,17 @@ function rankAll(groups) {
     N: all.length
   };
 }
-const finite = values => values.filter(x => typeof x === 'number' && Number.isFinite(x));
+const finite$1 = values => values.filter(x => typeof x === 'number' && Number.isFinite(x));
 const medianOf = values => {
-  const v = finite(values).sort((p, q) => p - q);
+  const v = finite$1(values).sort((p, q) => p - q);
   const m = v.length >> 1;
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 };
 
 /** Mann-Whitney U (Wilcoxon rank sum), two-sided, normal approximation with tie and continuity corrections. */
 function mannWhitney(a, b) {
-  const x = finite(a);
-  const y = finite(b);
+  const x = finite$1(a);
+  const y = finite$1(b);
   const n1 = x.length;
   const n2 = y.length;
   if (n1 < 1 || n2 < 1) return {
@@ -1420,7 +1420,7 @@ function mannWhitney(a, b) {
 
 /** Kruskal-Wallis H test with tie correction. @param groups arrays of numbers */
 function kruskal(groups) {
-  const g = groups.map(finite).filter(v => v.length > 0);
+  const g = groups.map(finite$1).filter(v => v.length > 0);
   const {
     rankSum,
     ties,
@@ -1452,7 +1452,7 @@ function holm(ps) {
 
 /** Dunn's comparisons of every pair after Kruskal-Wallis, p adjusted with Holm. */
 function dunn(groups) {
-  const g = groups.map(finite);
+  const g = groups.map(finite$1);
   const {
     rankSum,
     ties,
@@ -1576,13 +1576,15 @@ const TEST_NAMES = {
   // not a test: the bars do not show what the test compares
   'needs-mean': 'Significance: set the size aggregation to mean or median',
   'errors-need-mean': 'Error bars: set the size aggregation to mean',
+  'err-iqr': 'Interquartile range',
+  'errors-need-median': 'Error bars: the quartiles need bars that show a median',
   'err-sd': 'Error bars: ± standard deviation',
   'err-se': 'Error bars: ± standard error',
   'err-ci95': 'Error bars: 95% confidence interval'
 };
 
 // entries of the note that are not a test: no star key goes with them
-const NOTE_ONLY = new Set(['needs-mean', 'errors-need-mean', 'err-sd', 'err-se', 'err-ci95']);
+const NOTE_ONLY = new Set(['needs-mean', 'errors-need-mean', 'errors-need-median', 'err-sd', 'err-se', 'err-ci95', 'err-iqr']);
 const STARS_KEY = '* p < 0.05, ** p < 0.01, *** p < 0.001';
 
 /** The chart options that choose the test and how it is marked. */
@@ -1982,28 +1984,36 @@ function render$M(svgNode, data, visualOptions, mapping, originalData, styles) {
     }));
     return [n.data[0], runSignificance(groups, sigTest)];
   }));
-  // BioChartist: error bars from the values behind each bar (the bars must show their mean)
-  const errAsked = errorKind === 'sd' || errorKind === 'se' || errorKind === 'ci95';
-  const errOk = errAsked && sizeAgg === 'mean';
+  // BioChartist: error bars from the values behind each bar. SD, SE and CI go with a mean; the
+  // quartiles go with a median
+  const errAsked = ['sd', 'se', 'ci95', 'iqr'].includes(errorKind);
+  const errNeeds = errorKind === 'iqr' ? 'median' : 'mean';
+  const errOk = errAsked && sizeAgg === errNeeds;
+  // the two ends of the error bar of a bar, or null when there is nothing to draw
+  const errorEnds = (values, size) => {
+    if (errorKind === 'iqr') {
+      const v = values.filter(x => typeof x === 'number' && Number.isFinite(x));
+      return v.length > 1 ? [d3.quantile(v, 0.25), d3.quantile(v, 0.75)] : null;
+    }
+    const e = errorOf(summarize(values), errorKind);
+    return Number.isFinite(e) ? [size - e, size + e] : null;
+  };
   const errOf = new Map(nestedData.map(n => [n.data[0], new Map(n.data[1].map(b => {
-    if (!errOk) return [b.bars, NaN];
+    if (!errOk) return [b.bars, null];
     const values = (originalData || []).filter(r => String(r[barCol]) === String(b.bars) && (!seriesCol || String(r[seriesCol]) === String(n.data[0]))).map(r => r[sizeCol]);
-    return [b.bars, errorOf(summarize(values), errorKind)];
+    return [b.bars, errorEnds(values, b.size)];
   }))]));
   // the bar and its error bar: where the value ends, on the side the bar points to
   const endOf = (panel, b) => {
-    const e = (errOf.get(panel) || new Map()).get(b.bars);
-    return Number.isFinite(e) ? b.size < 0 ? b.size - e : b.size + e : b.size;
+    const ends = (errOf.get(panel) || new Map()).get(b.bars);
+    return ends ? b.size < 0 ? Math.min(b.size, ends[0]) : Math.max(b.size, ends[1]) : b.size;
   };
   if (errOk) {
-    const ends = nestedData.flatMap(n => n.data[1].flatMap(b => {
-      const e = errOf.get(n.data[0]).get(b.bars);
-      return Number.isFinite(e) ? [b.size - e, b.size + e] : [];
-    }));
+    const ends = nestedData.flatMap(n => n.data[1].flatMap(b => errOf.get(n.data[0]).get(b.bars) || []));
     sizeDomain = d3.extent([...sizeDomain, ...ends]);
   }
   const sigNeedsMean = sigAsked && !aggOk;
-  const noteTests = (sigNeedsMean ? ['needs-mean'] : [...new Set([...sigOf.values()].map(q => q.test).filter(t => t !== 'none'))]).concat(errOk ? ['err-' + errorKind] : errAsked ? ['errors-need-mean'] : []);
+  const noteTests = (sigNeedsMean ? ['needs-mean'] : [...new Set([...sigOf.values()].map(q => q.test).filter(t => t !== 'none'))]).concat(errOk ? ['err-' + errorKind] : errAsked ? [`errors-need-${errNeeds}`] : []);
   const noteHasTest = noteTests.some(t => !t.startsWith('err') && t !== 'needs-mean');
 
   // add grid
@@ -2095,11 +2105,11 @@ function render$M(svgNode, data, visualOptions, mapping, originalData, styles) {
       const cap = Math.min(barScale.bandwidth() * 0.35, 8);
       const layer = selection.append('g').attr('class', 'ig-errorbars');
       d.data[1].forEach(b => {
-        const e = errs.get(b.bars);
-        if (!Number.isFinite(e)) return;
+        const ends = errs.get(b.bars);
+        if (!ends) return;
         const mid = barScale(b.bars) + barScale.bandwidth() / 2;
-        const lo = sizeScale(b.size - e);
-        const hi = sizeScale(b.size + e);
+        const lo = sizeScale(ends[0]);
+        const hi = sizeScale(ends[1]);
         layer.append('path').attr('class', 'ig-errorbar').attr('d', horizontalBars ? `M${lo},${mid}H${hi}M${lo},${mid - cap}V${mid + cap}M${hi},${mid - cap}V${mid + cap}` : `M${mid},${lo}V${hi}M${mid - cap},${lo}H${mid + cap}M${mid - cap},${hi}H${mid + cap}`).attr('stroke', '#1b1f27').attr('stroke-width', 1.4).attr('fill', 'none');
       });
     }
@@ -2314,7 +2324,7 @@ const visualOptions$M = {
   ...refOptions,
   errorKind: {
     type: 'text',
-    label: 'Error bars (the bars must show a mean)',
+    label: 'Error bars (of a mean, or the quartiles of a median)',
     group: 'chart',
     options: [{
       label: 'None',
@@ -2328,6 +2338,9 @@ const visualOptions$M = {
     }, {
       label: '95% confidence interval',
       value: 'ci95'
+    }, {
+      label: 'Interquartile range (of a median)',
+      value: 'iqr'
     }],
     default: 'none'
   },
@@ -4423,6 +4436,285 @@ function linearFit(points) {
   };
 }
 
+// BioChartist: the little linear algebra the statistical charts need (small dense matrices).
+
+/**
+ * Inverse by Gauss-Jordan elimination with partial pivoting.
+ * @param {number[][]} matrix square
+ * @returns {number[][] | null} null when it is singular
+ */
+function invert(matrix) {
+  const n = matrix.length;
+  const a = matrix.map((row, i) => [...row, ...Array.from({
+    length: n
+  }, (_, j) => i === j ? 1 : 0)]);
+  // singular is judged against the size of each column, so units do not matter
+  const size = matrix.map((_, j) => Math.max(...matrix.map(row => Math.abs(row[j]))));
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < n; r++) if (Math.abs(a[r][col]) > Math.abs(a[pivot][col])) pivot = r;
+    if (!(Math.abs(a[pivot][col]) > 1e-12 * size[col])) return null;
+    [a[col], a[pivot]] = [a[pivot], a[col]];
+    const d = a[col][col];
+    a[col] = a[col].map(v => v / d);
+    for (let r = 0; r < n; r++) {
+      const f = a[r][col];
+      if (r === col || !f) continue;
+      a[r] = a[r].map((v, j) => v - f * a[col][j]);
+    }
+  }
+  return a.map(row => row.slice(n));
+}
+
+/**
+ * Eigenvalues and eigenvectors of a symmetric matrix (cyclic Jacobi rotations).
+ * @returns {{values: number[], vectors: number[][]}} sorted from the largest value; vectors[k]
+ *   belongs to values[k] and its largest component (in size) is positive
+ */
+function jacobiEigen(matrix) {
+  const n = matrix.length;
+  const a = matrix.map(row => [...row]);
+  const v = a.map((_, i) => a.map((__, j) => i === j ? 1 : 0));
+  const scale = Math.max(...a.map((row, i) => Math.abs(row[i])), 1e-300);
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += Math.abs(a[p][q]);
+    if (off <= 1e-14 * scale) break;
+    for (let p = 0; p < n; p++) {
+      for (let q = p + 1; q < n; q++) {
+        if (Math.abs(a[p][q]) <= 1e-300) continue;
+        const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+        const t = (theta >= 0 ? 1 : -1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+        const c = 1 / Math.sqrt(t * t + 1);
+        const s = t * c;
+        for (let k = 0; k < n; k++) {
+          const kp = a[k][p];
+          const kq = a[k][q];
+          a[k][p] = c * kp - s * kq;
+          a[k][q] = s * kp + c * kq;
+        }
+        for (let k = 0; k < n; k++) {
+          const pk = a[p][k];
+          const qk = a[q][k];
+          a[p][k] = c * pk - s * qk;
+          a[q][k] = s * pk + c * qk;
+        }
+        for (let k = 0; k < n; k++) {
+          const kp = v[k][p];
+          const kq = v[k][q];
+          v[k][p] = c * kp - s * kq;
+          v[k][q] = s * kp + c * kq;
+        }
+      }
+    }
+  }
+  const order = a.map((_, i) => i).sort((i, j) => a[j][j] - a[i][i]);
+  return {
+    values: order.map(i => a[i][i]),
+    vectors: order.map(i => {
+      const column = v.map(row => row[i]);
+      const top = column.reduce((m, x) => Math.abs(x) > Math.abs(m) ? x : m, 0);
+      return top < 0 ? column.map(x => -x) : column;
+    })
+  };
+}
+
+// BioChartist: curved trends: polynomials by least squares and LOWESS (Cleveland's local regression).
+const finite = points => points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+const SUP = ['', '', '²', '³'];
+const number = v => {
+  const a = Math.abs(v);
+  return a >= 10000 || a < 0.01 && a > 0 ? v.toPrecision(3) : String(+v.toPrecision(3));
+};
+
+/** "y = 0.5·x² − 2·x + 3" from the coefficients of 1, x, x², … */
+function polynomialText(coefficients, yName = 'y', xName = 'x') {
+  let text = '';
+  for (let k = coefficients.length - 1; k >= 0; k--) {
+    const c = coefficients[k];
+    const size = number(Math.abs(c));
+    const term = k === 0 ? size : `${size}·${xName}${SUP[k]}`;
+    if (!text) text = (c < 0 ? '−' : '') + term;else text += ` ${c < 0 ? '−' : '+'} ${term}`;
+  }
+  return `${yName} = ${text}`;
+}
+
+/**
+ * Least squares polynomial.
+ * @returns {null | {kind, degree, n, r2, p, s, coefficients, at}} coefficients of 1, x, x², …;
+ *   p is the F test of the whole curve; at(x) gives {y, ci, pi, sd} (95% half widths). null
+ *   without more points than coefficients and enough different x values.
+ */
+function polynomialFit(points, degree = 2) {
+  const pts = finite(points);
+  const n = pts.length;
+  const k = degree + 1;
+  if (n <= k || new Set(pts.map(p => p.x)).size < k) return null;
+  // fitted on the standardized x, which keeps the numbers small (years, large counts)
+  const mean = pts.reduce((a, p) => a + p.x, 0) / n;
+  const scale = Math.sqrt(pts.reduce((a, p) => a + (p.x - mean) ** 2, 0) / (n - 1));
+  const powers = x => Array.from({
+    length: k
+  }, (_, j) => ((x - mean) / scale) ** j);
+  const rows = pts.map(p => powers(p.x));
+  const inverse = invert(Array.from({
+    length: k
+  }, (_, i) => Array.from({
+    length: k
+  }, (__, j) => rows.reduce((a, r) => a + r[i] * r[j], 0))));
+  if (!inverse) return null;
+  const xy = Array.from({
+    length: k
+  }, (_, i) => rows.reduce((a, r, m) => a + r[i] * pts[m].y, 0));
+  const beta = inverse.map(row => row.reduce((a, v, j) => a + v * xy[j], 0));
+  const value = row => row.reduce((a, v, j) => a + v * beta[j], 0);
+  const ybar = pts.reduce((a, p) => a + p.y, 0) / n;
+  const total = pts.reduce((a, p) => a + (p.y - ybar) ** 2, 0);
+  const rss = pts.reduce((a, p, m) => a + (p.y - value(rows[m])) ** 2, 0);
+  const df = n - k;
+  const s = Math.sqrt(rss / df);
+  const r2 = total > 0 ? 1 - rss / total : 1;
+  const p = rss > 0 ? fUpper((total - rss) / degree / (rss / df), degree, df) : 0;
+  const t = tCritical95(df);
+  // expand the standardized polynomial back into powers of x
+  const coefficients = new Array(k).fill(0);
+  beta.forEach((b, j) => {
+    let choose = 1;
+    for (let i = 0; i <= j; i++) {
+      coefficients[i] += b / scale ** j * choose * (-mean) ** (j - i);
+      choose = choose * (j - i) / (i + 1);
+    }
+  });
+  return {
+    kind: 'polynomial',
+    degree,
+    n,
+    r2,
+    p,
+    s,
+    coefficients,
+    at: x => {
+      const row = powers(x);
+      const lever = row.reduce((a, v, i) => a + v * inverse[i].reduce((b, w, j) => b + w * row[j], 0), 0);
+      return {
+        y: value(row),
+        ci: t * s * Math.sqrt(lever),
+        pi: t * s * Math.sqrt(1 + lever),
+        sd: s
+      };
+    }
+  };
+}
+const median = values => {
+  const v = [...values].sort((a, b) => a - b);
+  const h = v.length >> 1;
+  return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
+};
+
+/**
+ * LOWESS: a straight line fitted around every point with tricube weights, repeated with smaller
+ * weights for the outliers (as statsmodels.lowess and R's lowess).
+ * @param span share of the points that take part in each local line
+ * @returns {null | {kind, n, span, xs, ys, at}} xs are the sorted values of x, ys the curve there
+ */
+function lowessFit(points, span = 0.66, iterations = 3) {
+  const pts = finite(points).sort((a, b) => a.x - b.x);
+  const n = pts.length;
+  if (n < 3 || pts[0].x === pts[n - 1].x) return null;
+  const share = Math.min(1, Math.max(0.05, Number(span) || 0.66));
+  const k = Math.min(n, Math.max(2, Math.floor(share * n + 1e-10)));
+  const x = pts.map(p => p.x);
+  const y = pts.map(p => p.y);
+  let robust = new Array(n).fill(1);
+  const fitted = new Array(n);
+  for (let it = 0; it <= iterations; it++) {
+    let left = 0;
+    for (let i = 0; i < n; i++) {
+      while (left + k < n && x[i] > (x[left] + x[left + k]) / 2) left++;
+      const radius = Math.max(x[i] - x[left], x[left + k - 1] - x[i]);
+      const near = [];
+      let sum = 0;
+      // the window, and any later point tied at its edge
+      for (let j = left; j < n; j++) {
+        const d = radius > 0 ? Math.abs(x[j] - x[i]) / radius : x[j] === x[i] ? 0 : 2;
+        if (j >= left + k && d >= 1) break;
+        const w = d < 1 ? (1 - d ** 3) ** 3 * robust[j] : 0;
+        if (w > 0) near.push([j, w]);
+        sum += w;
+      }
+      if (near.length < 2) {
+        fitted[i] = y[i];
+        continue;
+      }
+      let mx = 0;
+      near.forEach(([j, w]) => mx += w / sum * x[j]);
+      let sxx = 0;
+      near.forEach(([j, w]) => sxx += w / sum * (x[j] - mx) ** 2);
+      fitted[i] = near.reduce((a, [j, w]) => {
+        const slope = sxx > 1e-12 ? (x[i] - mx) * (x[j] - mx) / sxx : 0;
+        return a + w / sum * (1 + slope) * y[j];
+      }, 0);
+    }
+    if (it === iterations) break;
+    const residuals = y.map((v, i) => Math.abs(v - fitted[i]));
+    const m = median(residuals);
+    robust = residuals.map(r => {
+      const u = m > 0 ? r / (6 * m) : r > 0 ? 1 : 0;
+      return u >= 1 ? 0 : (1 - u * u) ** 2;
+    });
+  }
+  return {
+    kind: 'lowess',
+    n,
+    span: share,
+    xs: x,
+    ys: [...fitted],
+    at: v => {
+      let i = 1;
+      while (i < n - 1 && x[i] < v) i++;
+      const step = x[i] - x[i - 1];
+      const f = step > 0 ? Math.min(1, Math.max(0, (v - x[i - 1]) / step)) : 1;
+      return {
+        y: fitted[i - 1] + f * (fitted[i] - fitted[i - 1]),
+        ci: NaN,
+        pi: NaN,
+        sd: NaN
+      };
+    }
+  };
+}
+
+/** The curve of the chosen shape: 'linear' | 'poly2' | 'poly3' | 'lowess'. */
+function fitCurve(points, shape = 'linear', span) {
+  if (shape === 'poly2' || shape === 'poly3') return polynomialFit(points, shape === 'poly2' ? 2 : 3);
+  if (shape === 'lowess') return lowessFit(points, span);
+  return linearFit(points);
+}
+
+/** The x values a fitted curve is drawn through, between a and b. */
+function curveXs(fit, a, b, steps) {
+  if (fit.kind === 'lowess') return [...new Set(fit.xs)];
+  const n = steps || (fit.kind === 'polynomial' ? 80 : 40);
+  return Array.from({
+    length: n + 1
+  }, (_, i) => a + (b - a) * i / n);
+}
+
+/** The shapes a trend can take, for the option lists. */
+const SHAPES = [{
+  label: 'Straight line (least squares)',
+  value: 'linear'
+}, {
+  label: 'Polynomial of degree 2',
+  value: 'poly2'
+}, {
+  label: 'Polynomial of degree 3',
+  value: 'poly3'
+}, {
+  label: 'LOWESS (local regression)',
+  value: 'lowess'
+}];
+
 // BioChartist: trend lines over the points of a chart (bubbles, lines): a straight line fitted by
 // least squares with its band, and a moving average. The fit is the one of the regression chart.
 
@@ -4433,6 +4725,25 @@ const trendOptions = {
     label: 'Show a trend line',
     default: false,
     group: 'chart'
+  },
+  trendShape: {
+    type: 'text',
+    label: 'Shape of the trend',
+    group: 'chart',
+    options: SHAPES,
+    default: 'linear',
+    disabled: {
+      trendLine: false
+    }
+  },
+  trendSpan: {
+    type: 'number',
+    label: 'Share of points in each local fit (LOWESS)',
+    default: 0.66,
+    group: 'chart',
+    disabled: {
+      trendLine: false
+    }
   },
   trendBand: {
     type: 'text',
@@ -4468,16 +4779,23 @@ const trendOptions = {
 };
 
 /** "y = 1.23·x + 4.5" with the sign of the intercept in the middle. */
-const equationText$1 = (fit, yName = 'y', xName = 'x') => {
+const equationText = (fit, yName = 'y', xName = 'x') => {
   const f = v => Math.abs(v) >= 100 || Math.abs(v) < 0.01 ? v.toPrecision(3) : String(+v.toFixed(2));
   const minus = text => text.replace('-', '−');
   const sign = fit.intercept < 0 ? '−' : '+';
   return `${yName} = ${minus(f(fit.slope))}·${xName} ${sign} ${f(Math.abs(fit.intercept))}`;
 };
-const pValueText$1 = p => p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`;
+const pValueText = p => p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`;
 
 /** Half width of the band at a point of the fitted line. */
 const bandHalf = (e, kind) => kind === 'prediction' ? e.pi : kind === 'sd' ? e.sd : e.ci;
+
+/** The numbers of a fitted curve, for the line written over the plot. */
+function fitSummary(fit, yName = 'y', xName = 'x') {
+  if (fit.kind === 'lowess') return [`LOWESS ${+fit.span.toFixed(2)}`, `n = ${fit.n}`];
+  const equation = fit.kind === 'polynomial' ? polynomialText(fit.coefficients, yName, xName) : equationText(fit, yName, xName);
+  return [equation, `R² = ${fit.r2.toFixed(3)}`, pValueText(fit.p), `n = ${fit.n}`];
+}
 
 /**
  * Moving average of y over a centred window of `size` points (shorter at the ends), as
@@ -4504,27 +4822,31 @@ function movingAverage(points, size) {
  * @param groups  [{name, color, points: [{x, y}]}] numbers only (dates as milliseconds)
  * @param options {xScale, yScale, styles, band, stats, strokeWidth, xName, yName}
  */
-function drawTrend(layer, groups, {
-  xScale,
-  yScale,
-  styles,
-  band = 'none',
-  stats = false,
-  strokeWidth = 1.8,
-  xName = 'x',
-  yName = 'y'
-}) {
+function drawTrend(layer, groups, options) {
+  const {
+    xScale,
+    yScale,
+    styles,
+    band = 'none',
+    stats = false,
+    strokeWidth = 1.8,
+    xName = 'x',
+    yName = 'y',
+    shape,
+    span
+  } = options;
   const g = layer.append('g').attr('class', 'ig-trend');
   const area = d3.area().x(p => xScale(p.x)).y0(p => yScale(p.lo)).y1(p => yScale(p.hi));
   const line = d3.line().x(p => xScale(p.x)).y(p => yScale(p.y));
   let row = 0;
   groups.forEach(grp => {
-    const fit = linearFit(grp.points);
+    const fit = fitCurve(grp.points, shape, span);
     if (!fit) return;
     const [a, b] = d3.extent(grp.points.filter(p => Number.isFinite(p.x)), p => p.x);
-    const xs = d3.range(41).map(i => a + (b - a) * i / 40);
+    const xs = curveXs(fit, a, b);
     const one = g.append('g').attr('class', 'ig-trend-group');
-    if (band !== 'none') {
+    // a local regression has no single interval to shade
+    if (band !== 'none' && fit.kind !== 'lowess') {
       one.append('path').attr('class', 'ig-trend-band').attr('d', area(xs.map(x => {
         const e = fit.at(x);
         const h = bandHalf(e, band);
@@ -4535,12 +4857,12 @@ function drawTrend(layer, groups, {
         };
       }))).attr('fill', grp.color).attr('fill-opacity', 0.18);
     }
-    one.append('path').attr('class', 'ig-trend-line').attr('d', line([a, b].map(x => ({
+    one.append('path').attr('class', 'ig-trend-line').attr('d', line((fit.kind ? xs : [a, b]).map(x => ({
       x,
       y: fit.at(x).y
     })))).attr('fill', 'none').attr('stroke', grp.color).attr('stroke-width', strokeWidth).attr('stroke-dasharray', '6 3');
     if (stats) {
-      one.append('text').attr('class', 'ig-trend-stats').styles(styles.labelSecondary).attr('x', 4).attr('y', 12 + row * 12).text((grp.name !== undefined && grp.name !== null && grp.name !== '' ? `${grp.name}: ` : '') + [equationText$1(fit, yName, xName), `R² = ${fit.r2.toFixed(3)}`, pValueText$1(fit.p), `n = ${fit.n}`].join(';  '));
+      one.append('text').attr('class', 'ig-trend-stats').styles(styles.labelSecondary).attr('x', 4).attr('y', 12 + row * 12).text((grp.name !== undefined && grp.name !== null && grp.name !== '' ? `${grp.name}: ` : '') + fitSummary(fit, yName, xName).join(';  '));
     }
     row++;
   });
@@ -4557,6 +4879,8 @@ function render$H(svgNode, data, visualOptions, mapping, originalData, styles) {
     trendLine,
     trendBand,
     trendStats,
+    trendShape,
+    trendSpan,
     xLog,
     yLog,
     refShow,
@@ -4833,6 +5157,8 @@ function render$H(svgNode, data, visualOptions, mapping, originalData, styles) {
         styles,
         band: trendBand,
         stats: trendStats,
+        shape: trendShape,
+        span: trendSpan,
         xName: mapping.x.value,
         yName: mapping.y.value
       });
@@ -9083,6 +9409,7 @@ function render$w(svgNode, data, visualOptions, mapping, originalData, styles) {
     trendWindow,
     trendBand,
     trendStats,
+    trendSpan,
     yLog,
     yMin,
     yMax,
@@ -9286,7 +9613,7 @@ function render$w(svgNode, data, visualOptions, mapping, originalData, styles) {
     groups.append('path').attr('d', d => line(d[1])).attr('stroke', d => colorScale(d[1][0].color)).attr('stroke-width', strokeWidth).attr('fill', 'none');
 
     // BioChartist: the trend of each line, a straight line fitted to it or a moving average
-    if (trendKind === 'linear' || trendKind === 'movingAverage') {
+    if (trendKind && trendKind !== 'none') {
       const asNumber = v => +v;
       const lines = selection.datum()[1].map(l => ({
         name: l[0],
@@ -9296,13 +9623,15 @@ function render$w(svgNode, data, visualOptions, mapping, originalData, styles) {
           y: p.y
         }))
       }));
-      if (trendKind === 'linear') {
+      if (trendKind !== 'movingAverage') {
         drawTrend(selection.append('g').attr('id', 'trend'), lines, {
           xScale,
           yScale,
           styles,
           band: trendBand,
           stats: trendStats,
+          shape: trendKind,
+          span: trendSpan,
           strokeWidth: strokeWidth * 0.9,
           xName: mapping.x.value,
           yName: mapping.y.value
@@ -9507,6 +9836,15 @@ const visualOptions$w = {
       label: 'Straight line (least squares)',
       value: 'linear'
     }, {
+      label: 'Polynomial of degree 2',
+      value: 'poly2'
+    }, {
+      label: 'Polynomial of degree 3',
+      value: 'poly3'
+    }, {
+      label: 'LOWESS (local regression)',
+      value: 'lowess'
+    }, {
       label: 'Moving average',
       value: 'movingAverage'
     }],
@@ -9516,6 +9854,15 @@ const visualOptions$w = {
     type: 'number',
     label: 'Points in the moving average',
     default: 5,
+    group: 'chart',
+    disabled: {
+      trendKind: 'none'
+    }
+  },
+  trendSpan: {
+    type: 'number',
+    label: 'Share of points in each local fit (LOWESS)',
+    default: 0.66,
     group: 'chart',
     disabled: {
       trendKind: 'none'
@@ -15724,16 +16071,6 @@ const mapData$f = function (data, mapping, dataTypes, dimensions) {
   return results;
 };
 
-// BioChartist: scatter plot with a least squares line per group and its 95% interval
-
-/** "y = 1.23x + 4.5" with the sign of the intercept in the middle. */
-const equationText = (fit, yName = 'y', xName = 'x') => {
-  const f = v => Math.abs(v) >= 100 || Math.abs(v) < 0.01 ? v.toPrecision(3) : String(+v.toFixed(2));
-  const minus = text => text.replace('-', '−');
-  const sign = fit.intercept < 0 ? '−' : '+';
-  return `${yName} = ${minus(f(fit.slope))}·${xName} ${sign} ${f(Math.abs(fit.intercept))}`;
-};
-const pValueText = p => p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 3 : 2)}`;
 function render$g(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
     width,
@@ -15747,6 +16084,8 @@ function render$g(svgNode, data, visualOptions, mapping, originalData, styles) {
     dotsDiameter,
     pointsOpacity,
     showLine,
+    fitKind,
+    fitSpan,
     strokeWidth,
     bandKind,
     bandOpacity,
@@ -15770,7 +16109,7 @@ function render$g(svgNode, data, visualOptions, mapping, originalData, styles) {
     group,
     color: rows[0].color,
     rows,
-    fit: showLine ? linearFit(rows) : null
+    fit: showLine ? fitCurve(rows, fitKind, fitSpan) : null
   }));
   const margin = {
     top: marginTop,
@@ -15785,7 +16124,9 @@ function render$g(svgNode, data, visualOptions, mapping, originalData, styles) {
   const chartHeight = height - margin.top - margin.bottom - extraBottom;
   d3.select(svgNode).append('rect').attr('width', showLegend ? width + legendWidth : width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
   const svg = d3.select(svgNode).append('g').attr('transform', `translate(${margin.left},${margin.top})`).attr('id', 'viz');
-  const showBand = showLine && bandKind !== 'none';
+
+  // a local regression has no single interval to shade
+  const showBand = showLine && bandKind !== 'none' && fitKind !== 'lowess';
   const bandAt = (g, x) => {
     const e = g.fit.at(x);
     const h = bandKind === 'prediction' ? e.pi : bandKind === 'sd' ? e.sd : e.ci;
@@ -15796,9 +16137,9 @@ function render$g(svgNode, data, visualOptions, mapping, originalData, styles) {
       hi: e.y + h
     };
   };
-  const lineXs = (g, k = 40) => {
+  const lineXs = (g, steps) => {
     const [a, b] = d3.extent(g.rows, d => d.x);
-    return d3.range(k + 1).map(i => a + (b - a) * i / k);
+    return curveXs(g.fit, a, b, steps);
   };
   const bands = groups.filter(g => g.fit && showBand).map(g => lineXs(g).map(x => bandAt(g, x)));
   const xRange = manualRange(xManual, xMin, xMax);
@@ -15825,7 +16166,7 @@ function render$g(svgNode, data, visualOptions, mapping, originalData, styles) {
       one.selectAll('circle').data(g.rows).join('circle').attr('class', 'ig-reg-point').attr('cx', d => xScale(d.x)).attr('cy', d => yScale(d.y)).attr('r', Math.max(1, dotsDiameter / 2)).attr('fill', color).attr('fill-opacity', pointsOpacity);
     }
     if (g.fit) {
-      one.append('path').attr('class', 'ig-reg-line').attr('d', line(lineXs(g, 1).map(x => ({
+      one.append('path').attr('class', 'ig-reg-line').attr('d', line(lineXs(g, g.fit.kind ? undefined : 1).map(x => ({
         x,
         y: g.fit.at(x).y
       })))).attr('fill', 'none').attr('stroke', color).attr('stroke-width', strokeWidth);
@@ -15854,7 +16195,7 @@ function render$g(svgNode, data, visualOptions, mapping, originalData, styles) {
     groups.filter(g => g.fit).forEach((g, i) => {
       const f = g.fit;
       const text = svg.append('text').attr('class', 'ig-reg-stats').attr('data-r2', f.r2).attr('data-p', f.p).attr('data-n', f.n).styles(styles.labelSecondary).attr('x', 0).attr('y', chartHeight + margin.bottom + 4 + i * 14);
-      const parts = [equationText(f, mapping.y.value || 'y', mapping.x.value || 'x'), `R² = ${f.r2.toFixed(3)}`, pValueText(f.p), `n = ${f.n}`];
+      const parts = fitSummary(f, mapping.y.value || 'y', mapping.x.value || 'x');
       text.text((multiple ? `${g.group}: ` : '') + parts.join(';  '));
     });
   }
@@ -15927,6 +16268,25 @@ const visualOptions$g = {
     type: 'number',
     label: 'Line width',
     default: 2,
+    group: 'chart',
+    disabled: {
+      showLine: false
+    }
+  },
+  fitKind: {
+    type: 'text',
+    label: 'Shape of the trend',
+    group: 'chart',
+    options: SHAPES,
+    default: 'linear',
+    disabled: {
+      showLine: false
+    }
+  },
+  fitSpan: {
+    type: 'number',
+    label: 'Share of points in each local fit (LOWESS)',
+    default: 0.66,
     group: 'chart',
     disabled: {
       showLine: false
@@ -16098,6 +16458,12 @@ const dimensions$e = [{
   validTypes: ['number', 'date', 'string'],
   required: false
 }, {
+  id: 'arrows',
+  name: 'Variables to draw as arrows',
+  validTypes: ['number'],
+  required: false,
+  multiple: true
+}, {
   id: 'color',
   name: 'Color',
   operation: 'get',
@@ -16123,6 +16489,7 @@ const mapData$e = function (data, mapping, dataTypes, dimensions) {
   'color' in mapping ? null : mapping.color = {
     value: undefined
   };
+  const arrows = [].concat(mapping.arrows && mapping.arrows.value || []);
   const results = [];
   d3.rollups(data, v => {
     const color = mapping.color.value ? colorAggregator(v.map(e => e[mapping.color.value])) : v[0][mapping.group.value];
@@ -16132,7 +16499,8 @@ const mapData$e = function (data, mapping, dataTypes, dimensions) {
         y: d[mapping.y.value],
         group: d[mapping.group.value],
         label: mapping.label.value ? d[mapping.label.value] : undefined,
-        color
+        color,
+        arrows: arrows.map(c => d[c])
       });
     });
   }, d => d[mapping.group.value]);
@@ -16197,6 +16565,42 @@ function confidenceEllipse(points, level = 0.95, kind = 'data') {
 }
 
 /** Points along the ellipse, to draw it as a closed path. */
+/**
+ * The direction in which a variable grows over two axes (vector fitting, as vegan's envfit): the
+ * least squares plane of the variable on the axes gives the direction, and the length is the
+ * correlation between the variable and what the plane predicts.
+ * @param points [{x, y, v}]
+ * @returns {null | {x, y, r2}} x, y: a vector of length sqrt(r2)
+ */
+function fitArrow(points) {
+  const pts = points.filter(p => [p.x, p.y, p.v].every(n => typeof n === 'number' && Number.isFinite(n)));
+  const n = pts.length;
+  if (n < 3) return null;
+  const mean = k => pts.reduce((a, p) => a + p[k], 0) / n;
+  const mx = mean('x');
+  const my = mean('y');
+  const mv = mean('v');
+  const sum = f => pts.reduce((a, p) => a + f(p.x - mx, p.y - my, p.v - mv), 0);
+  const sxx = sum(x => x * x);
+  const syy = sum((x, y) => y * y);
+  const sxy = sum((x, y) => x * y);
+  const sxv = sum((x, y, v) => x * v);
+  const syv = sum((x, y, v) => y * v);
+  const svv = sum((x, y, v) => v * v);
+  const det = sxx * syy - sxy * sxy;
+  if (!(det > 1e-12 * sxx * syy) || !(svv > 0)) return null;
+  const bx = (syy * sxv - sxy * syv) / det;
+  const by = (sxx * syv - sxy * sxv) / det;
+  const r2 = Math.min(1, Math.max(0, (bx * sxv + by * syv) / svv));
+  const size = Math.hypot(bx, by);
+  if (!(size > 0)) return null;
+  const length = Math.sqrt(r2);
+  return {
+    x: bx / size * length,
+    y: by / size * length,
+    r2
+  };
+}
 function ellipsePoints(e, steps = 90) {
   const c = Math.cos(e.angle);
   const s = Math.sin(e.angle);
@@ -16210,6 +16614,211 @@ function ellipsePoints(e, steps = 90) {
       x: e.cx + u * c - v * s,
       y: e.cy + u * s + v * c
     };
+  });
+}
+
+// BioChartist: the frame shared by the statistical charts: background, plot group, titled axes and legend.
+
+/** The color dimension shared by the grouped charts. */
+const colorDimension = {
+  id: 'color',
+  name: 'Color',
+  operation: 'get',
+  validTypes: ['number', 'string', 'date'],
+  required: false,
+  aggregation: true,
+  aggregationDefault: {
+    number: 'sum',
+    string: 'csvDistinct',
+    date: 'csvDistinct'
+  }
+};
+
+/**
+ * The color of one row: the color variable, else its group, else a single shared one.
+ * @returns {(row) => any}
+ */
+function rowColor(mapping, dataTypes, dimensions) {
+  const aggregate = getDimensionAggregator('color', mapping, dataTypes, dimensions);
+  return d => {
+    if (mapping.color && mapping.color.value) return aggregate([d[mapping.color.value]]);
+    return mapping.group && mapping.group.value ? d[mapping.group.value] : 'points';
+  };
+}
+function frame(svgNode, visualOptions) {
+  const {
+    width,
+    height,
+    background,
+    marginTop,
+    marginRight,
+    marginBottom,
+    marginLeft,
+    showLegend,
+    legendWidth
+  } = visualOptions;
+  d3.select(svgNode).append('rect').attr('width', showLegend ? width + legendWidth : width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
+  const svg = d3.select(svgNode).append('g').attr('transform', `translate(${marginLeft},${marginTop})`).attr('id', 'viz');
+  return {
+    svg,
+    chartWidth: width - marginLeft - marginRight,
+    chartHeight: height - marginTop - marginBottom
+  };
+}
+
+/**
+ * Left and bottom axes of a plot spanned by the ranges of the two scales.
+ * @returns the two title texts, so a chart can tag them for translation
+ */
+function axes(svg, {
+  xScale,
+  yScale,
+  xTitle,
+  yTitle,
+  styles
+}) {
+  const [x0, x1] = xScale.range();
+  const [bottom, top] = yScale.range();
+  const y = svg.append('g').attr('id', 'y axis').attr('transform', `translate(${x0},0)`).call(d3.axisLeft(yScale)).append('text').styles(styles.axisLabel).attr('x', 0).attr('y', top - 10).attr('text-anchor', 'start').text(yTitle);
+  const x = svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${bottom})`).call(d3.axisBottom(xScale)).append('text').styles(styles.axisLabel).attr('x', (x0 + x1) / 2).attr('y', 34).attr('text-anchor', 'middle').text(xTitle);
+  return {
+    x,
+    y
+  };
+}
+
+/** The color legend at the right of the artboard. */
+function colorLegend(svgNode, visualOptions, name, colorScale) {
+  const {
+    width,
+    marginTop,
+    showLegend,
+    legendWidth
+  } = visualOptions;
+  if (!showLegend || !name) return;
+  const layer = d3.select(svgNode).append('g').attr('id', 'legend').attr('transform', `translate(${width},${marginTop})`);
+  const chartLegend = legend().legendWidth(legendWidth);
+  chartLegend.addColor(name, colorScale);
+  layer.call(chartLegend);
+}
+
+/** The margins every one of these charts has. */
+const frameOptions = ({
+  top = 30,
+  right = 20,
+  bottom = 50,
+  left = 55
+} = {}) => ({
+  marginTop: {
+    type: 'number',
+    label: 'Margin (top)',
+    default: top,
+    group: 'artboard'
+  },
+  marginRight: {
+    type: 'number',
+    label: 'Margin (right)',
+    default: right,
+    group: 'artboard'
+  },
+  marginBottom: {
+    type: 'number',
+    label: 'Margin (bottom)',
+    default: bottom,
+    group: 'artboard'
+  },
+  marginLeft: {
+    type: 'number',
+    label: 'Margin (left)',
+    default: left,
+    group: 'artboard'
+  }
+});
+const legendOptions = {
+  showLegend: {
+    type: 'boolean',
+    label: 'Show legend',
+    default: false,
+    group: 'artboard'
+  },
+  legendWidth: {
+    type: 'number',
+    label: 'Legend width',
+    default: 200,
+    group: 'artboard',
+    disabled: {
+      showLegend: false
+    },
+    container: 'width',
+    containerCondition: {
+      showLegend: true
+    }
+  }
+};
+const colorScaleOption = {
+  colorScale: {
+    type: 'colorScale',
+    label: 'Color scale',
+    dimension: 'color',
+    default: {
+      scaleType: 'ordinal',
+      interpolator: 'interpolateSpectral'
+    },
+    group: 'colors'
+  }
+};
+
+/** A number the user may have left empty. */
+const sized = (value, fallback) => Number.isFinite(value) ? value : fallback;
+
+/** A cell as a number; empty cells are not zeros. */
+const toNumber = v => v === null || v === undefined || v === '' ? NaN : Number(v);
+
+// BioChartist: arrows for variables drawn over a plot of samples (biplot, ordination).
+
+/**
+ * Arrows from the origin of the data to the tips, all stretched by the same factor so the longest
+ * reaches near the edge of the plot; names that would sit on each other move apart.
+ * @param tips    [{name, x, y}] in any common unit
+ * @param options {xScale, yScale, xDomain, yDomain, length, labels, styles, prefix}
+ */
+function drawArrows(svg, tips, {
+  xScale,
+  yScale,
+  xDomain,
+  yDomain,
+  length,
+  labels = true,
+  styles,
+  prefix
+}) {
+  const room = (v, [a, b]) => v > 0 ? Math.max(0, b) / v : v < 0 ? Math.min(0, a) / v : Infinity;
+  const fit = Math.min(...tips.flatMap(t => [room(t.x, xDomain), room(t.y, yDomain)]));
+  const k = (Number.isFinite(fit) && fit > 0 ? fit : 1) * 0.86 * Math.abs(sized(length, 1));
+  const arrows = svg.append('g').attr('class', `${prefix}-arrows`);
+  const placed = []; // boxes of the names written so far
+  tips.forEach(t => {
+    const x0 = xScale(0);
+    const y0 = yScale(0);
+    const x1 = xScale(t.x * k);
+    const y1 = yScale(t.y * k);
+    const angle = Math.atan2(y1 - y0, x1 - x0);
+    const head = turn => `${x1 - 8 * Math.cos(angle + turn)},${y1 - 8 * Math.sin(angle + turn)}`;
+    arrows.append('path').attr('class', `${prefix}-arrow`).attr('d', `M${x0},${y0}L${x1},${y1}M${head(0.42)}L${x1},${y1}L${head(-0.42)}`).attr('stroke', '#333333').attr('stroke-width', 1.4).attr('fill', 'none');
+    if (!labels) return;
+    const right = Math.cos(angle) >= 0;
+    const down = Math.sin(angle) > 0;
+    const w = String(t.name).length * 6.2;
+    const box = {
+      x: x1 + (right ? 4 : -4 - w),
+      y: y1 + (down ? 10 : -3)
+    };
+    while (placed.some(p => box.x < p.x + p.w && p.x < box.x + w && Math.abs(box.y - p.y) < 11)) box.y += down ? 11 : -11;
+    placed.push({
+      ...box,
+      w
+    });
+    arrows.append('text').attr('class', `${prefix}-variable`).styles(styles.labelPrimary).attr('x', x1 + (right ? 4 : -4)).attr('y', box.y).attr('text-anchor', right ? 'start' : 'end').text(t.name);
   });
 }
 
@@ -16236,6 +16845,8 @@ function render$f(svgNode, data, visualOptions, mapping, originalData, styles) {
     showCentroids,
     showPointLabels,
     showZeroLines,
+    arrowLength,
+    showArrowLabels,
     showLegend,
     legendWidth,
     colorScale
@@ -16322,6 +16933,31 @@ function render$f(svgNode, data, visualOptions, mapping, originalData, styles) {
       one.append('path').attr('class', 'ig-ord-centroid').attr('d', `M${cx - r},${cy}H${cx + r}M${cx},${cy - r}V${cy + r}`).attr('stroke', '#1b1f27').attr('stroke-width', 2).attr('fill', 'none');
     }
   });
+  const variables = [].concat(mapping.arrows && mapping.arrows.value || []);
+  const tips = variables.flatMap((name, j) => {
+    const arrow = fitArrow(valid.map(d => ({
+      x: d.x,
+      y: d.y,
+      v: d.arrows[j] === '' ? NaN : d.arrows[j]
+    })));
+    return arrow ? [{
+      name: String(name),
+      x: arrow.x,
+      y: arrow.y
+    }] : [];
+  });
+  if (tips.length) {
+    drawArrows(svg, tips, {
+      xScale,
+      yScale,
+      xDomain,
+      yDomain,
+      length: arrowLength,
+      labels: showArrowLabels,
+      styles,
+      prefix: 'ig-ord'
+    });
+  }
   if (showLegend) {
     const legendLayer = d3.select(svgNode).append('g').attr('id', 'legend').attr('transform', `translate(${width},${marginTop})`);
     const chartLegend = legend().legendWidth(legendWidth);
@@ -16451,6 +17087,20 @@ const visualOptions$f = {
     label: 'Draw the axes through zero',
     default: false,
     group: 'chart'
+  },
+  arrowLength: {
+    type: 'number',
+    label: 'Length of the arrows',
+    default: 1,
+    group: 'chart',
+    requiredDimensions: ['arrows']
+  },
+  showArrowLabels: {
+    type: 'boolean',
+    label: 'Write the names of the variables',
+    default: true,
+    group: 'labels',
+    requiredDimensions: ['arrows']
   },
   showLegend: {
     type: 'boolean',
@@ -18320,163 +18970,6 @@ const mapData$9 = function (data, mapping) {
   }));
 };
 
-// BioChartist: the frame shared by the statistical charts: background, plot group, titled axes and legend.
-
-/** The color dimension shared by the grouped charts. */
-const colorDimension = {
-  id: 'color',
-  name: 'Color',
-  operation: 'get',
-  validTypes: ['number', 'string', 'date'],
-  required: false,
-  aggregation: true,
-  aggregationDefault: {
-    number: 'sum',
-    string: 'csvDistinct',
-    date: 'csvDistinct'
-  }
-};
-
-/**
- * The color of one row: the color variable, else its group, else a single shared one.
- * @returns {(row) => any}
- */
-function rowColor(mapping, dataTypes, dimensions) {
-  const aggregate = getDimensionAggregator('color', mapping, dataTypes, dimensions);
-  return d => {
-    if (mapping.color && mapping.color.value) return aggregate([d[mapping.color.value]]);
-    return mapping.group && mapping.group.value ? d[mapping.group.value] : 'points';
-  };
-}
-function frame(svgNode, visualOptions) {
-  const {
-    width,
-    height,
-    background,
-    marginTop,
-    marginRight,
-    marginBottom,
-    marginLeft,
-    showLegend,
-    legendWidth
-  } = visualOptions;
-  d3.select(svgNode).append('rect').attr('width', showLegend ? width + legendWidth : width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
-  const svg = d3.select(svgNode).append('g').attr('transform', `translate(${marginLeft},${marginTop})`).attr('id', 'viz');
-  return {
-    svg,
-    chartWidth: width - marginLeft - marginRight,
-    chartHeight: height - marginTop - marginBottom
-  };
-}
-
-/**
- * Left and bottom axes of a plot spanned by the ranges of the two scales.
- * @returns the two title texts, so a chart can tag them for translation
- */
-function axes(svg, {
-  xScale,
-  yScale,
-  xTitle,
-  yTitle,
-  styles
-}) {
-  const [x0, x1] = xScale.range();
-  const [bottom, top] = yScale.range();
-  const y = svg.append('g').attr('id', 'y axis').attr('transform', `translate(${x0},0)`).call(d3.axisLeft(yScale)).append('text').styles(styles.axisLabel).attr('x', 0).attr('y', top - 10).attr('text-anchor', 'start').text(yTitle);
-  const x = svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${bottom})`).call(d3.axisBottom(xScale)).append('text').styles(styles.axisLabel).attr('x', (x0 + x1) / 2).attr('y', 34).attr('text-anchor', 'middle').text(xTitle);
-  return {
-    x,
-    y
-  };
-}
-
-/** The color legend at the right of the artboard. */
-function colorLegend(svgNode, visualOptions, name, colorScale) {
-  const {
-    width,
-    marginTop,
-    showLegend,
-    legendWidth
-  } = visualOptions;
-  if (!showLegend || !name) return;
-  const layer = d3.select(svgNode).append('g').attr('id', 'legend').attr('transform', `translate(${width},${marginTop})`);
-  const chartLegend = legend().legendWidth(legendWidth);
-  chartLegend.addColor(name, colorScale);
-  layer.call(chartLegend);
-}
-
-/** The margins every one of these charts has. */
-const frameOptions = ({
-  top = 30,
-  right = 20,
-  bottom = 50,
-  left = 55
-} = {}) => ({
-  marginTop: {
-    type: 'number',
-    label: 'Margin (top)',
-    default: top,
-    group: 'artboard'
-  },
-  marginRight: {
-    type: 'number',
-    label: 'Margin (right)',
-    default: right,
-    group: 'artboard'
-  },
-  marginBottom: {
-    type: 'number',
-    label: 'Margin (bottom)',
-    default: bottom,
-    group: 'artboard'
-  },
-  marginLeft: {
-    type: 'number',
-    label: 'Margin (left)',
-    default: left,
-    group: 'artboard'
-  }
-});
-const legendOptions = {
-  showLegend: {
-    type: 'boolean',
-    label: 'Show legend',
-    default: false,
-    group: 'artboard'
-  },
-  legendWidth: {
-    type: 'number',
-    label: 'Legend width',
-    default: 200,
-    group: 'artboard',
-    disabled: {
-      showLegend: false
-    },
-    container: 'width',
-    containerCondition: {
-      showLegend: true
-    }
-  }
-};
-const colorScaleOption = {
-  colorScale: {
-    type: 'colorScale',
-    label: 'Color scale',
-    dimension: 'color',
-    default: {
-      scaleType: 'ordinal',
-      interpolator: 'interpolateSpectral'
-    },
-    group: 'colors'
-  }
-};
-
-/** A number the user may have left empty. */
-const sized = (value, fallback) => Number.isFinite(value) ? value : fallback;
-
-/** A cell as a number; empty cells are not zeros. */
-const toNumber = v => v === null || v === undefined || v === '' ? NaN : Number(v);
-
 // BioChartist: the points of a volcano plot and their class.
 
 /**
@@ -18818,6 +19311,8 @@ function render$9(svgNode, data, visualOptions, mapping, originalData, styles) {
     trendLine,
     trendBand,
     trendStats,
+    trendShape,
+    trendSpan,
     dotsDiameter,
     pointsOpacity,
     showPointLabels,
@@ -18920,7 +19415,9 @@ function render$9(svgNode, data, visualOptions, mapping, originalData, styles) {
       yScale,
       styles,
       band: trendBand,
-      stats: trendStats
+      stats: trendStats,
+      shape: trendShape,
+      span: trendSpan
     });
   }
   colorLegend(svgNode, visualOptions, mapping.color.value || mapping.group.value, colorScale);
@@ -19435,7 +19932,7 @@ const mapData$6 = function (data, mapping) {
     value: undefined
   };
   const scores = [].concat(mapping.score.value || []);
-  return scores.flatMap(column => data.map(d => {
+  return scores.flatMap(column => data.map((d, row) => {
     const group = mapping.group.value ? d[mapping.group.value] : undefined;
     let series = column;
     if (mapping.group.value) series = scores.length > 1 ? `${column} · ${group}` : String(group);
@@ -19443,7 +19940,9 @@ const mapData$6 = function (data, mapping) {
       outcome: d[mapping.outcome.value],
       score: d[column],
       series,
-      color: series
+      color: series,
+      row,
+      group
     };
   }));
 };
@@ -19535,7 +20034,55 @@ function rocCurve(rows, {
     se,
     lower: Math.max(0, auc - 1.959964 * se),
     upper: Math.min(1, auc + 1.959964 * se),
-    best
+    best,
+    // the share of the other class each positive and each negative beats, for DeLong's test
+    v10,
+    v01
+  };
+}
+
+/**
+ * DeLong's test of two areas under ROC curves.
+ * @param a, b    rows [{outcome, score, row}] of each curve
+ * @param options those of rocCurve, plus paired: both scores belong to the same records (matched
+ *   by row; only the records with both scores count)
+ * @returns {null | {z, p, difference, paired}} null when it cannot be computed (no spread)
+ */
+function delongTest(a, b, {
+  positive,
+  lowerIsPositive = false,
+  paired = false
+} = {}) {
+  const usable = d => text$1(d.outcome) !== '' && Number.isFinite(toNumber(d.score));
+  let first = a;
+  let second = b;
+  if (paired) {
+    const other = new Map(b.filter(usable).map(d => [d.row, d]));
+    first = a.filter(d => usable(d) && other.has(d.row));
+    second = first.map(d => other.get(d.row));
+  }
+  const x = rocCurve(first, {
+    positive,
+    lowerIsPositive
+  });
+  const y = rocCurve(second, {
+    positive,
+    lowerIsPositive
+  });
+  if (!x || !y) return null;
+  let spread = x.se ** 2 + y.se ** 2;
+  if (paired) {
+    if (x.positives < 2 || x.negatives < 2) return null;
+    // the same records in the same order: the two curves are correlated
+    spread = variance(x.v10.map((v, i) => v - y.v10[i])) / x.positives + variance(x.v01.map((v, i) => v - y.v01[i])) / x.negatives;
+  }
+  if (!(spread > 1e-15)) return null;
+  const z = (x.auc - y.auc) / Math.sqrt(spread);
+  return {
+    z,
+    p: Math.min(1, 2 * normCdf(-Math.abs(z))),
+    difference: x.auc - y.auc,
+    paired
   };
 }
 
@@ -19551,6 +20098,7 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
     areaOpacity,
     showBest,
     showAuc,
+    showDelong,
     strokeWidth,
     xTitle,
     yTitle,
@@ -19560,6 +20108,7 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
   const curves = d3.groups(data, d => d.series).map(([name, rows]) => ({
     name: String(name),
     color: rows[0].color,
+    rows,
     roc: rocCurve(rows, {
       positive,
       lowerIsPositive
@@ -19640,6 +20189,32 @@ function render$7(svgNode, data, visualOptions, mapping, originalData, styles) {
       });
     });
   }
+  // every pair, when there are few enough to read
+  if (showDelong && curves.length > 1 && curves.length <= 3) {
+    curves.forEach((a, i) => {
+      curves.slice(i + 1).forEach(b => {
+        // two scores of the same records are compared as such; two groups are independent
+        const paired = a.rows[0].group === b.rows[0].group;
+        const test = delongTest(a.rows, b.rows, {
+          positive,
+          lowerIsPositive,
+          paired
+        });
+        if (!test) return;
+        notes.push({
+          cls: 'ig-roc-delong',
+          data: {
+            a: a.name,
+            b: b.name,
+            z: test.z,
+            p: test.p,
+            paired: paired ? 1 : 0
+          },
+          text: `${a.name} vs ${b.name}: DeLong z = ${test.z.toFixed(2)}, ${pText$1(test.p)} (${paired ? 'paired' : 'independent'})`
+        });
+      });
+    });
+  }
   const first = side - 8 - (notes.length - 1) * 13;
   notes.forEach((note, i) => {
     const t = svg.append('text').attr('class', note.cls).styles(note.cls === 'ig-roc-auc' ? styles.labelPrimary : styles.labelSecondary).attr('x', left + side - 6).attr('y', first + i * 13).attr('text-anchor', 'end').text(note.text);
@@ -19707,6 +20282,12 @@ const visualOptions$7 = {
   showAuc: {
     type: 'boolean',
     label: 'Write the area under each curve',
+    default: true,
+    group: 'labels'
+  },
+  showDelong: {
+    type: 'boolean',
+    label: 'Compare the curves (DeLong test, up to 3)',
     default: true,
     group: 'labels'
   },
@@ -19783,89 +20364,6 @@ const mapData$5 = function (data, mapping, dataTypes, dimensions) {
     color: color(d)
   }));
 };
-
-// BioChartist: the little linear algebra the statistical charts need (small dense matrices).
-
-/**
- * Inverse by Gauss-Jordan elimination with partial pivoting.
- * @param {number[][]} matrix square
- * @returns {number[][] | null} null when it is singular
- */
-function invert(matrix) {
-  const n = matrix.length;
-  const a = matrix.map((row, i) => [...row, ...Array.from({
-    length: n
-  }, (_, j) => i === j ? 1 : 0)]);
-  // singular is judged against the size of each column, so units do not matter
-  const size = matrix.map((_, j) => Math.max(...matrix.map(row => Math.abs(row[j]))));
-  for (let col = 0; col < n; col++) {
-    let pivot = col;
-    for (let r = col + 1; r < n; r++) if (Math.abs(a[r][col]) > Math.abs(a[pivot][col])) pivot = r;
-    if (!(Math.abs(a[pivot][col]) > 1e-12 * size[col])) return null;
-    [a[col], a[pivot]] = [a[pivot], a[col]];
-    const d = a[col][col];
-    a[col] = a[col].map(v => v / d);
-    for (let r = 0; r < n; r++) {
-      const f = a[r][col];
-      if (r === col || !f) continue;
-      a[r] = a[r].map((v, j) => v - f * a[col][j]);
-    }
-  }
-  return a.map(row => row.slice(n));
-}
-
-/**
- * Eigenvalues and eigenvectors of a symmetric matrix (cyclic Jacobi rotations).
- * @returns {{values: number[], vectors: number[][]}} sorted from the largest value; vectors[k]
- *   belongs to values[k] and its largest component (in size) is positive
- */
-function jacobiEigen(matrix) {
-  const n = matrix.length;
-  const a = matrix.map(row => [...row]);
-  const v = a.map((_, i) => a.map((__, j) => i === j ? 1 : 0));
-  const scale = Math.max(...a.map((row, i) => Math.abs(row[i])), 1e-300);
-  for (let sweep = 0; sweep < 100; sweep++) {
-    let off = 0;
-    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += Math.abs(a[p][q]);
-    if (off <= 1e-14 * scale) break;
-    for (let p = 0; p < n; p++) {
-      for (let q = p + 1; q < n; q++) {
-        if (Math.abs(a[p][q]) <= 1e-300) continue;
-        const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
-        const t = (theta >= 0 ? 1 : -1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
-        const c = 1 / Math.sqrt(t * t + 1);
-        const s = t * c;
-        for (let k = 0; k < n; k++) {
-          const kp = a[k][p];
-          const kq = a[k][q];
-          a[k][p] = c * kp - s * kq;
-          a[k][q] = s * kp + c * kq;
-        }
-        for (let k = 0; k < n; k++) {
-          const pk = a[p][k];
-          const qk = a[q][k];
-          a[p][k] = c * pk - s * qk;
-          a[q][k] = s * pk + c * qk;
-        }
-        for (let k = 0; k < n; k++) {
-          const kp = v[k][p];
-          const kq = v[k][q];
-          v[k][p] = c * kp - s * kq;
-          v[k][q] = s * kp + c * kq;
-        }
-      }
-    }
-  }
-  const order = a.map((_, i) => i).sort((i, j) => a[j][j] - a[i][i]);
-  return {
-    values: order.map(i => a[i][i]),
-    vectors: order.map(i => {
-      const column = v.map(row => row[i]);
-      const top = column.reduce((m, x) => Math.abs(x) > Math.abs(m) ? x : m, 0);
-      return top < 0 ? column.map(x => -x) : column;
-    })
-  };
-}
 
 // BioChartist: Kaplan-Meier estimate with its interval, and the log-rank test.
 const text = v => v === null || v === undefined ? '' : String(v).trim();
@@ -20420,33 +20918,15 @@ function render$5(svgNode, data, visualOptions, mapping, originalData, styles) {
       x: result.loadings[ix][j] * Math.sqrt(result.values[ix]),
       y: result.loadings[iy][j] * Math.sqrt(result.values[iy])
     }));
-    const room = (v, [a, b]) => v > 0 ? b / v : v < 0 ? a / v : Infinity;
-    const fit = Math.min(...tips.flatMap(t => [room(t.x, xDomain), room(t.y, yDomain)]));
-    const k = (Number.isFinite(fit) ? fit : 1) * 0.86 * Math.abs(sized(arrowLength, 1));
-    const arrows = svg.append('g').attr('class', 'ig-biplot-arrows');
-    const placed = []; // boxes of the names written so far
-    tips.forEach(t => {
-      const x0 = xScale(0);
-      const y0 = yScale(0);
-      const x1 = xScale(t.x * k);
-      const y1 = yScale(t.y * k);
-      const angle = Math.atan2(y1 - y0, x1 - x0);
-      const head = turn => `${x1 - 8 * Math.cos(angle + turn)},${y1 - 8 * Math.sin(angle + turn)}`;
-      arrows.append('path').attr('class', 'ig-biplot-arrow').attr('d', `M${x0},${y0}L${x1},${y1}M${head(0.42)}L${x1},${y1}L${head(-0.42)}`).attr('stroke', '#333333').attr('stroke-width', 1.4).attr('fill', 'none');
-      if (!showArrowLabels) return;
-      const right = Math.cos(angle) >= 0;
-      const down = Math.sin(angle) > 0;
-      const w = t.name.length * 6.2;
-      const box = {
-        x: x1 + (right ? 4 : -4 - w),
-        y: y1 + (down ? 10 : -3)
-      };
-      while (placed.some(p => box.x < p.x + p.w && p.x < box.x + w && Math.abs(box.y - p.y) < 11)) box.y += down ? 11 : -11;
-      placed.push({
-        ...box,
-        w
-      });
-      arrows.append('text').attr('class', 'ig-biplot-variable').styles(styles.labelPrimary).attr('x', x1 + (right ? 4 : -4)).attr('y', box.y).attr('text-anchor', right ? 'start' : 'end').text(t.name);
+    drawArrows(svg, tips, {
+      xScale,
+      yScale,
+      xDomain,
+      yDomain,
+      length: arrowLength,
+      labels: showArrowLabels,
+      styles,
+      prefix: 'ig-biplot'
     });
   }
   if (showScree) {

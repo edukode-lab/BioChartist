@@ -1,7 +1,8 @@
 import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
-import { linearFit } from './stats'
+import { fitCurve, curveXs } from '../curves'
+import { fitSummary } from '../trendline'
 import { manualRange } from '../charts-utils'
 import { drawRefLine } from '../refline'
 
@@ -29,6 +30,8 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     dotsDiameter,
     pointsOpacity,
     showLine,
+    fitKind,
+    fitSpan,
     strokeWidth,
     bandKind,
     bandOpacity,
@@ -53,7 +56,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     group,
     color: rows[0].color,
     rows,
-    fit: showLine ? linearFit(rows) : null,
+    fit: showLine ? fitCurve(rows, fitKind, fitSpan) : null,
   }))
 
   const margin = { top: marginTop, right: marginRight, bottom: marginBottom, left: marginLeft }
@@ -78,15 +81,16 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     .attr('transform', `translate(${margin.left},${margin.top})`)
     .attr('id', 'viz')
 
-  const showBand = showLine && bandKind !== 'none'
+  // a local regression has no single interval to shade
+  const showBand = showLine && bandKind !== 'none' && fitKind !== 'lowess'
   const bandAt = (g, x) => {
     const e = g.fit.at(x)
     const h = bandKind === 'prediction' ? e.pi : bandKind === 'sd' ? e.sd : e.ci
     return { x, y: e.y, lo: e.y - h, hi: e.y + h }
   }
-  const lineXs = (g, k = 40) => {
+  const lineXs = (g, steps) => {
     const [a, b] = d3.extent(g.rows, (d) => d.x)
-    return d3.range(k + 1).map((i) => a + ((b - a) * i) / k)
+    return curveXs(g.fit, a, b, steps)
   }
   const bands = groups.filter((g) => g.fit && showBand).map((g) => lineXs(g).map((x) => bandAt(g, x)))
 
@@ -182,7 +186,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
       one
         .append('path')
         .attr('class', 'ig-reg-line')
-        .attr('d', line(lineXs(g, 1).map((x) => ({ x, y: g.fit.at(x).y }))))
+        .attr('d', line(lineXs(g, g.fit.kind ? undefined : 1).map((x) => ({ x, y: g.fit.at(x).y }))))
         .attr('fill', 'none')
         .attr('stroke', color)
         .attr('stroke-width', strokeWidth)
@@ -214,12 +218,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
           .styles(styles.labelSecondary)
           .attr('x', 0)
           .attr('y', chartHeight + margin.bottom + 4 + i * 14)
-        const parts = [
-          equationText(f, mapping.y.value || 'y', mapping.x.value || 'x'),
-          `R² = ${f.r2.toFixed(3)}`,
-          pValueText(f.p),
-          `n = ${f.n}`,
-        ]
+        const parts = fitSummary(f, mapping.y.value || 'y', mapping.x.value || 'x')
         text.text((multiple ? `${g.group}: ` : '') + parts.join(';  '))
       })
   }

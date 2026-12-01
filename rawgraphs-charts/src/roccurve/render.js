@@ -1,6 +1,7 @@
 import * as d3 from 'd3'
 import { frame, axes, colorLegend } from '../statchart'
-import { positiveClass, rocCurve } from './stats'
+import { pText } from '../significance/marks'
+import { positiveClass, rocCurve, delongTest } from './stats'
 
 // BioChartist: receiver operating characteristic curves
 
@@ -17,6 +18,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     areaOpacity,
     showBest,
     showAuc,
+    showDelong,
     strokeWidth,
     xTitle,
     yTitle,
@@ -28,7 +30,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
   )
   const curves = d3
     .groups(data, (d) => d.series)
-    .map(([name, rows]) => ({ name: String(name), color: rows[0].color, roc: rocCurve(rows, { positive, lowerIsPositive }) }))
+    .map(([name, rows]) => ({ name: String(name), color: rows[0].color, rows, roc: rocCurve(rows, { positive, lowerIsPositive }) }))
     .filter((c) => c.roc)
   const { svg, chartWidth, chartHeight } = frame(svgNode, visualOptions)
 
@@ -124,6 +126,22 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
         cls: 'ig-roc-cut',
         data: { cut, sign, sens: tpr, spec: 1 - fpr },
         text: `cut ${sign} ${+cut.toPrecision(4)}: sensitivity ${tpr.toFixed(2)}, specificity ${(1 - fpr).toFixed(2)}`,
+      })
+    })
+  }
+  // every pair, when there are few enough to read
+  if (showDelong && curves.length > 1 && curves.length <= 3) {
+    curves.forEach((a, i) => {
+      curves.slice(i + 1).forEach((b) => {
+        // two scores of the same records are compared as such; two groups are independent
+        const paired = a.rows[0].group === b.rows[0].group
+        const test = delongTest(a.rows, b.rows, { positive, lowerIsPositive, paired })
+        if (!test) return
+        notes.push({
+          cls: 'ig-roc-delong',
+          data: { a: a.name, b: b.name, z: test.z, p: test.p, paired: paired ? 1 : 0 },
+          text: `${a.name} vs ${b.name}: DeLong z = ${test.z.toFixed(2)}, ${pText(test.p)} (${paired ? 'paired' : 'independent'})`,
+        })
       })
     })
   }

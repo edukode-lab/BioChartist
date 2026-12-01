@@ -1,4 +1,5 @@
 import { refOptionsXY } from '../refline'
+import { SHAPES } from '../curves'
 
 // BioChartist: options of the scatter plot with regression
 export const visualOptions = {
@@ -28,6 +29,22 @@ export const visualOptions = {
     type: 'number',
     label: 'Line width',
     default: 2,
+    group: 'chart',
+    disabled: { showLine: false },
+  },
+
+  fitKind: {
+    type: 'text',
+    label: 'Shape of the trend',
+    group: 'chart',
+    options: SHAPES,
+    default: 'linear',
+    disabled: { showLine: false },
+  },
+  fitSpan: {
+    type: 'number',
+    label: 'Share of points in each local fit (LOWESS)',
+    default: 0.66,
     group: 'chart',
     disabled: { showLine: false },
   },

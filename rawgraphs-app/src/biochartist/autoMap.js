@@ -200,7 +200,7 @@ export function assessMapping(chart, mapping, profiles) {
       return 'possible'
     }
     // several numeric axes are expected, but only one column fits
-    if (dim.multiple && !acceptsType(dim, 'string') && used.length < 2) return 'possible'
+    if (dim.required && dim.multiple && !acceptsType(dim, 'string') && used.length < 2) return 'possible'
   }
   return 'good'
 }
