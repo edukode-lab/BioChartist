@@ -316,6 +316,11 @@ const TEMPLATES = {
     rows: survey(),
     map: { sample: [1], species: [2], group: [0], color: [0] },
   },
+  'igraphs.ridgeline': {
+    cols: [['sitio', 'site'], ['longitud_mm', 'length_mm']],
+    rows: bodyLengths(),
+    map: { value: [1], group: [0], color: [0] },
+  },
   'igraphs.meanerror': {
     cols: [['tratamiento', 'treatment'], ['replica', 'replicate'], ['altura_cm', 'height_cm']],
     rows: treatments(),

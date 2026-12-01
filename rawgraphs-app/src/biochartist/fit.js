@@ -14,6 +14,7 @@ import {
 const NEEDS_LONG = new Set([
   'rawgraphs.boxplot',
   'igraphs.meanerror',
+  'igraphs.ridgeline',
   'igraphs.rarefaction',
   'igraphs.rankabundance',
   'igraphs.venn',

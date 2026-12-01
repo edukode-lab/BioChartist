@@ -11,7 +11,7 @@ Lo que falta por hacer, ordenado por prioridad. Se actualiza al terminar cada pu
 | 2 | ~~Dispersión con recta de regresión e intervalo de confianza~~ (hecho) | Recta por mínimos cuadrados con banda al 95 % (de la recta o de predicción) y ecuación, R², p y n bajo la figura; contrastada con SciPy y statsmodels | — |
 | 3 | ~~Ordenación (PCoA, NMDS, PCA) con elipses de confianza~~ (hecho; faltan las flechas de variables) | Comparar comunidades por grupos con las coordenadas ya calculadas; elipse de las muestras o del centroide, contrastadas con SciPy | — |
 | 4 | ~~UpSet~~ (hecho) | Intersecciones de 2 o más conjuntos, con los mismos datos que el Venn | — |
-| 5 | Ridgeline (densidades apiladas) | Comparar la distribución de muchos grupos | Bajo |
+| 5 | ~~Ridgeline (densidades apiladas)~~ (hecho) | Comparar la distribución de muchos grupos; densidad gaussiana contrastada con SciPy | — |
 | 6 | Gráfico de bosque (forest plot) | Efectos con intervalo de confianza, metanálisis | Bajo |
 | 7 | Mapa de calor con dendrogramas (clustermap) | Agrupar especies y sitios por similitud | Alto |
 

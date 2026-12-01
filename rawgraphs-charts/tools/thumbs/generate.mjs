@@ -1150,6 +1150,26 @@ charts.ordination = (S) => {
   return s
 }
 
+// Four rows of density curves, each one overlapping the row above
+charts.ridgeline = (S) => {
+  let s = frame(S, 0)
+  const rows = [
+    { y: 50, m: 110, w: 34, h: 30, g: 0 },
+    { y: 78, m: 150, w: 40, h: 34, g: 1 },
+    { y: 106, m: 190, w: 36, h: 32, g: 2 },
+    { y: 134, m: 220, w: 30, h: 28, g: 3 },
+  ]
+  rows.forEach(({ y, m, w, h, g }) => {
+    const pts = Array.from({ length: 41 }, (_, i) => {
+      const x = L + 8 + ((R - L - 16) * i) / 40
+      return [x, y - h * Math.exp(-0.5 * ((x - m) / w) ** 2)]
+    })
+    const top = pts.map((p) => `${n1(p[0])} ${n1(p[1])}`).join('L')
+    s += pth(`M${n1(pts[0][0])} ${y}L${top}L${n1(pts[40][0])} ${y}Z`, `fill="${S.hue(g)}" fill-opacity="0.75" stroke="${S.line(g)}" stroke-width="2" stroke-linejoin="round"`)
+  })
+  return s
+}
+
 // ---------------------------------------------------------------- output
 const FILES = {
   alluvialdiagram: 'alluvialdiagram/alluvialdiagram_thumb.svg',
@@ -1184,6 +1204,7 @@ const FILES = {
   rankabundance: 'rankabundance/rankabundance_thumb.svg',
   ordination: 'ordination/ordination_thumb.svg',
   rarefaction: 'rarefaction/rarefaction_thumb.svg',
+  ridgeline: 'ridgeline/ridgeline_thumb.svg',
   regression: 'regression/regression_thumb.svg',
   sankeydiagram: 'sankeydiagram/sankeydiagram_thumb.svg',
   slopechart: 'slopechart/slopechart_thumb.svg',
