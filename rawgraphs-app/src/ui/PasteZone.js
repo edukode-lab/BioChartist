@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react'
 import S from './ui.module.scss'
 import { NumberParser } from '@rawgraphs/rawgraphs-core'
 import { useT } from '../biochartist/i18n'
+import { PasteIcon } from './ZoneIcons'
 import { detectNumberFormat } from '../biochartist/numberFormat'
 
 const PREVIEW_ROWS = 50
@@ -56,7 +57,7 @@ export default function PasteZone({ text, setText, onUse }) {
       <div className={S.pasteZone}>
         <div className={S.zoneInner}>
           <div className={S.zoneIcon} aria-hidden="true">
-            ⎘
+            <PasteIcon />
           </div>
           <b>{t('home.pasteHere')}</b>
           <div className={S.small}>

@@ -14,6 +14,7 @@ import { GOALS, chartInfo } from '../biochartist/chartGuide'
 import { hasTemplate } from '../biochartist/templates'
 import { SAMPLES, sampleName, samplesFor } from '../biochartist/samples'
 import PasteZone from './PasteZone'
+import { UploadIcon } from './ZoneIcons'
 import HeroBackdrop from './HeroBackdrop'
 
 const EXCEL_EXT = /\.(xlsx|xlsm|xlsb|xls|ods)$/i
@@ -240,7 +241,7 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSa
                 <input {...getInputProps()} />
                 <div className={S.zoneInner}>
                   <div className={S.zoneIcon} aria-hidden="true">
-                    ⤒
+                    <UploadIcon />
                   </div>
                   <b className={S.zoneTitle}>{isDragActive ? t('home.dropActive') : t('home.drop')}</b>
                   <div className={S.small}>
