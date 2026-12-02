@@ -1,4 +1,5 @@
 import * as d3 from 'd3'
+import { geometryId } from '../charts-utils'
 import { frame, axes, colorLegend, sized } from '../statchart'
 import { pText } from '../significance/marks'
 import { pool } from '../forestplot/meta'
@@ -73,7 +74,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
   const xScale = log ? d3.scaleLog().domain(domain.map(Math.exp)).range([0, chartWidth]) : inner
   const yScale = d3.scaleLinear().domain([deepest, 0]).range([chartHeight, 0])
 
-  const clip = 'ig-funnel-clip-' + Math.random().toString(36).slice(2, 8)
+  const clip = geometryId('ig-funnel-clip', 0, 0, chartWidth, chartHeight)
   svg.append('clipPath').attr('id', clip).append('rect').attr('width', chartWidth).attr('height', chartHeight)
   const behind = svg.append('g').attr('clip-path', `url(#${clip})`)
   const triangle = (middle, z) =>

@@ -1,7 +1,7 @@
 import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
-import { manualRange } from '../charts-utils'
+import { manualRange, geometryId } from '../charts-utils'
 import { drawRefLine } from '../refline'
 import { densityCurve, quantileSorted, silvermanBandwidth } from './density'
 
@@ -105,7 +105,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     .attr('text-anchor', 'middle')
     .text(mapping.value.value)
 
-  const clipId = 'ig-ridge-clip-' + Math.random().toString(36).slice(2, 8)
+  const clipId = geometryId('ig-ridge-clip', 0, -margin.top, chartWidth, chartHeight + margin.top)
   svg
     .append('clipPath')
     .attr('id', clipId)

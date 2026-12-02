@@ -874,6 +874,16 @@ const mapData$12 = function (data, mapping, dataTypes, dimensions) {
 // BioChartist: the range typed by hand for an axis, or null when the chart picks it
 const manualRange = (manual, min, max) => manual && Number.isFinite(min) && Number.isFinite(max) && min !== max ? [Math.min(min, max), Math.max(min, max)] : null;
 
+// BioChartist: an element id that depends only on what it names (e.g. a clip
+// rectangle's geometry), so the same chart gives the same SVG every time it is
+// drawn; two charts sharing one such id also share identical content.
+const geometryId = (prefix, ...parts) => {
+  let h = 5381;
+  const s = parts.map(p => typeof p === 'number' ? +p.toFixed(3) : p).join(',');
+  for (let i = 0; i < s.length; i++) h = (h << 5) + h + s.charCodeAt(i) | 0;
+  return prefix + '-' + (h >>> 0).toString(36);
+};
+
 // Remove duplicate tick values when concatenating scale ticks with domains.
 // Coerces to number to work consistently with time scales.
 const getUniqueTicks = values => {
@@ -4041,7 +4051,7 @@ function render$$(svgNode, data, visualOptions, mapping, originalData, styles) {
   if (yScale.base) yAxis.ticks(6, '~g');
 
   // BioChartist: marks outside a manual range are cut at the plot edges
-  const clipId = 'ig-box-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-box-clip', -margin.left, 0, chartWidth + margin.left + margin.right, chartHeight);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -margin.left).attr('y', 0).attr('width', chartWidth + margin.left + margin.right).attr('height', chartHeight);
   const groupsDomain = [...new Set(data.map(d => d.group))];
   const xScale = d3__namespace.scalePoint().rangeRound([0, chartWidth]).domain(groupsDomain).padding(0.5);
@@ -14160,7 +14170,7 @@ function render$E(svgNode, data, visualOptions, mapping, originalData, styles) {
     if (!mapping['group'].value) return;
     g.append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 29).attr('text-anchor', 'middle').text(mapping['group'].value);
   });
-  const clipId = 'ig-mean-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-mean-clip', -margin.left, 0, chartWidth + margin.left + margin.right, chartHeight);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -margin.left).attr('width', chartWidth + margin.left + margin.right).attr('height', chartHeight);
   const marks = svg.append('g').attr('id', 'means').attr('clip-path', manual ? `url(#${clipId})` : null).selectAll('g').data(groups).join('g');
   const base = yScale(log ? yScale.domain()[0] : Math.max(yScale.domain()[0], Math.min(0, yScale.domain()[1])));
@@ -14729,7 +14739,7 @@ function render$D(svgNode, data, visualOptions, mapping, originalData, styles) {
   if (!manual) yScale.nice();
   svg.append('g').attr('id', 'y axis').call(d3__namespace.axisLeft(yScale)).append('text').styles(styles.axisLabel).attr('x', 0).attr('y', -6).attr('text-anchor', 'start').text(`${mapping.species.value} richness`);
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3__namespace.axisBottom(xScale).ticks(Math.min(10, Math.ceil(xScale.domain()[1]))).tickFormat(d3__namespace.format('d'))).append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 32).attr('text-anchor', 'middle').text(mapping.sample.value);
-  const clipId = 'ig-rare-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-rare-clip', -4, -4, chartWidth + 8, chartHeight + 8);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -4).attr('y', -4).attr('width', chartWidth + 8).attr('height', chartHeight + 8);
   const layer = svg.append('g').attr('id', 'curves').attr('clip-path', `url(#${clipId})`);
   // the curves are computed on a fine grid; a monotone spline keeps them smooth without overshoot
@@ -15880,7 +15890,7 @@ function render$A(svgNode, data, visualOptions, mapping, originalData, styles) {
   if (log) yAxis.ticks(6, '~g');
   svg.append('g').attr('id', 'y axis').call(yAxis).append('text').attr('class', 'ig-rank-ylabel').attr('data-measure', relative ? 'relative' : 'count').styles(styles.axisLabel).attr('x', 0).attr('y', -6).attr('text-anchor', 'start').text(relative ? 'Relative abundance (%)' : 'Abundance');
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3__namespace.axisBottom(xScale).ticks(Math.min(12, maxRank)).tickFormat(d3__namespace.format('d'))).append('text').attr('class', 'ig-rank-xlabel').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 32).attr('text-anchor', 'middle').text('Species rank (most abundant first)');
-  const clipId = 'ig-rank-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-rank-clip', -4, -4, chartWidth + 8, chartHeight + 8);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -4).attr('y', -4).attr('width', chartWidth + 8).attr('height', chartHeight + 8);
   const layer = svg.append('g').attr('id', 'curves').attr('clip-path', manual ? `url(#${clipId})` : null);
   const line = d3__namespace.line().x(p => xScale(p.rank)).y(p => yScale(p.value));
@@ -16184,7 +16194,7 @@ function render$z(svgNode, data, visualOptions, mapping, originalData, styles) {
   if (!yRange) yScale.nice();
   svg.append('g').attr('id', 'y axis').call(d3__namespace.axisLeft(yScale)).append('text').styles(styles.axisLabel).attr('x', 0).attr('y', -6).attr('text-anchor', 'start').text(mapping.y.value);
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3__namespace.axisBottom(xScale)).append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 32).attr('text-anchor', 'middle').text(mapping.x.value);
-  const clipId = 'ig-reg-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-reg-clip', -4, -4, chartWidth + 8, chartHeight + 8);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -4).attr('y', -4).attr('width', chartWidth + 8).attr('height', chartHeight + 8);
   const layer = svg.append('g').attr('id', 'fits').attr('clip-path', xRange || yRange ? `url(#${clipId})` : null);
   const area = d3__namespace.area().x(p => xScale(p.x)).y0(p => yScale(p.lo)).y1(p => yScale(p.hi));
@@ -18486,7 +18496,7 @@ function render$x(svgNode, data, visualOptions, mapping, originalData, styles) {
   const baseline = i => top * step + i * step;
   const heightOf = (i, d) => d / (sameScale ? globalPeak : peak(curves[i])) * top * step;
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3__namespace.axisBottom(xScale)).append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 32).attr('text-anchor', 'middle').text(mapping.value.value);
-  const clipId = 'ig-ridge-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-ridge-clip', 0, -margin.top, chartWidth, chartHeight + margin.top);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', 0).attr('y', -margin.top).attr('width', chartWidth).attr('height', chartHeight + margin.top);
   const layer = svg.append('g').attr('id', 'ridges').attr('clip-path', range ? `url(#${clipId})` : null);
 
@@ -19673,7 +19683,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     });
   }
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3__namespace.axisBottom(xScale).ticks(Math.max(2, Math.min(10, Math.floor(chartWidth / 70))))).append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 36).attr('text-anchor', 'middle').text(mapping.value.value);
-  const clipId = 'ig-hist-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-hist-clip', -1, -1, chartWidth + 2, chartHeight + 2);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -1).attr('y', -1).attr('width', chartWidth + 2).attr('height', chartHeight + 2);
   const layer = svg.append('g').attr('id', 'bars').attr('clip-path', `url(#${clipId})`);
   const pad = Math.max(0, barPadding);
@@ -25763,7 +25773,7 @@ function render$e(svgNode, data, visualOptions, mapping, originalData, styles) {
   const inner = d3__namespace.scaleLinear().domain(domain).range([0, chartWidth]);
   const xScale = log ? d3__namespace.scaleLog().domain(domain.map(Math.exp)).range([0, chartWidth]) : inner;
   const yScale = d3__namespace.scaleLinear().domain([deepest, 0]).range([chartHeight, 0]);
-  const clip = 'ig-funnel-clip-' + Math.random().toString(36).slice(2, 8);
+  const clip = geometryId('ig-funnel-clip', 0, 0, chartWidth, chartHeight);
   svg.append('clipPath').attr('id', clip).append('rect').attr('width', chartWidth).attr('height', chartHeight);
   const behind = svg.append('g').attr('clip-path', `url(#${clip})`);
   const triangle = (middle, z) => `M${inner(middle)},0L${inner(middle + z * deepest)},${chartHeight}L${inner(middle - z * deepest)},${chartHeight}Z`;

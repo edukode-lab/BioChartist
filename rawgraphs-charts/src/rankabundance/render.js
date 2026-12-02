@@ -1,4 +1,5 @@
 import * as d3 from 'd3'
+import { geometryId } from '../charts-utils'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 
@@ -131,7 +132,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     .attr('text-anchor', 'middle')
     .text('Species rank (most abundant first)')
 
-  const clipId = 'ig-rank-clip-' + Math.random().toString(36).slice(2, 8)
+  const clipId = geometryId('ig-rank-clip', -4, -4, chartWidth + 8, chartHeight + 8)
   svg
     .append('clipPath')
     .attr('id', clipId)

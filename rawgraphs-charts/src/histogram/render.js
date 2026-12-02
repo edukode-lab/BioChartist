@@ -1,7 +1,7 @@
 import * as d3 from 'd3'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
-import { manualRange } from '../charts-utils'
+import { manualRange, geometryId } from '../charts-utils'
 import { drawRefLine } from '../refline'
 
 // BioChartist: histogram of one measurement, one set of bars per group
@@ -199,7 +199,7 @@ export function render(
     .attr('text-anchor', 'middle')
     .text(mapping.value.value)
 
-  const clipId = 'ig-hist-clip-' + Math.random().toString(36).slice(2, 8)
+  const clipId = geometryId('ig-hist-clip', -1, -1, chartWidth + 2, chartHeight + 2)
   svg.append('clipPath').attr('id', clipId).append('rect')
     .attr('x', -1).attr('y', -1).attr('width', chartWidth + 2).attr('height', chartHeight + 2)
 

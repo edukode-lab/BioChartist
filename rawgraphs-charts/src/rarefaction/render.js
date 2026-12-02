@@ -1,4 +1,5 @@
 import * as d3 from 'd3'
+import { geometryId } from '../charts-utils'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import { rarefaction } from './stats'
@@ -128,7 +129,7 @@ export function render(
     .attr('text-anchor', 'middle')
     .text(mapping.sample.value)
 
-  const clipId = 'ig-rare-clip-' + Math.random().toString(36).slice(2, 8)
+  const clipId = geometryId('ig-rare-clip', -4, -4, chartWidth + 8, chartHeight + 8)
   svg
     .append('clipPath')
     .attr('id', clipId)

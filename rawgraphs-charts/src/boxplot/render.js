@@ -1,4 +1,5 @@
 import * as d3 from 'd3'
+import { geometryId } from '../charts-utils'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import {
@@ -105,7 +106,7 @@ export function render(
   if (yScale.base) yAxis.ticks(6, '~g')
 
   // BioChartist: marks outside a manual range are cut at the plot edges
-  const clipId = 'ig-box-clip-' + Math.random().toString(36).slice(2, 8)
+  const clipId = geometryId('ig-box-clip', -margin.left, 0, chartWidth + margin.left + margin.right, chartHeight)
   svg
     .append('clipPath')
     .attr('id', clipId)

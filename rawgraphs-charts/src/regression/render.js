@@ -3,7 +3,7 @@ import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import { fitCurve, curveXs } from '../curves'
 import { fitSummary } from '../trendline'
-import { manualRange } from '../charts-utils'
+import { manualRange, geometryId } from '../charts-utils'
 import { drawRefLine } from '../refline'
 
 // BioChartist: scatter plot with a least squares line per group and its 95% interval
@@ -135,7 +135,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     .attr('text-anchor', 'middle')
     .text(mapping.x.value)
 
-  const clipId = 'ig-reg-clip-' + Math.random().toString(36).slice(2, 8)
+  const clipId = geometryId('ig-reg-clip', -4, -4, chartWidth + 8, chartHeight + 8)
   svg
     .append('clipPath')
     .attr('id', clipId)
