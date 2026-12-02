@@ -370,6 +370,64 @@ export function translateNotes(node, lang) {
     const get = (name) => t.getAttribute(`data-${name}`)
     t.textContent = translate(lang, 'conf.note', { acc: get('acc'), bacc: get('bacc'), kappa: get('kappa'), f1: get('f1'), n: get('n') })
   })
+  // ternary, mosaic, regression diagnostics, waterfall and swimmer
+  const pt = (v) => {
+    const p = Number(v)
+    return p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.01 ? 4 : 3)}`
+  }
+  const each = (selector, f) => node.querySelectorAll(selector).forEach((t) => f(t, (name) => t.getAttribute(`data-${name}`)))
+  ;['tern', 'mos', 'rd', 'wf', 'sw'].forEach((k) => each(`text.ig-${k}-message`, (t) => (t.textContent = translate(lang, `${k}.message`))))
+  each('text.ig-tern-note', (t, get) => {
+    const parts = [translate(lang, 'tern.n', { n: get('n') })]
+    if (Number(get('dropped'))) parts.push(translate(lang, 'tern.dropped', { n: get('dropped') }))
+    if (get('centre') !== 'none') parts.push(translate(lang, `tern.centre.${get('centre')}`))
+    t.textContent = parts.join(' · ')
+  })
+  each('text.ig-mos-key-title', (t) => (t.textContent = translate(lang, 'mos.residual')))
+  each('text.ig-mos-key-step', (t, get) => (t.textContent = get('key').replace(' to ', ` ${translate(lang, 'mos.to')} `)))
+  each('text.ig-mos-chi2', (t, get) => {
+    const yates = get('yates') === '1' ? translate(lang, 'mos.yates') : ''
+    t.textContent = translate(lang, 'mos.chi2', { chi2: get('chi2'), df: get('df'), p: pt(get('p')) + yates, v: get('v'), n: get('n') })
+  })
+  each('text.ig-mos-fisher', (t, get) => {
+    t.textContent = translate(lang, 'mos.fisher', { p: pt(get('p')), or: get('or') === 'Infinity' ? '∞' : get('or') })
+  })
+  each('text.ig-mos-warn', (t, get) => (t.textContent = translate(lang, 'mos.warn', { share: get('share') })))
+  each('text.ig-rd-title', (t, get) => (t.textContent = translate(lang, `rd.${get('key')}`)))
+  each('text.ig-rd-axis', (t, get) => (t.textContent = translate(lang, `rd.${get('key')}`)))
+  each('text.ig-rd-note-1', (t, get) => {
+    const key = Number(get('k')) === 1 ? 'rd.note1.one' : 'rd.note1'
+    t.textContent = translate(lang, key, { n: get('n'), k: get('k'), r2: get('r2'), adj: get('adjr2'), se: get('sigma') })
+  })
+  each('text.ig-rd-note-2', (t, get) => {
+    const parts = []
+    if (get('w')) parts.push(translate(lang, 'rd.shapiro', { w: get('w'), p: pt(get('swp')) }))
+    if (get('lm')) parts.push(translate(lang, 'rd.bp', { lm: get('lm'), df: get('df'), p: pt(get('bpp')) }))
+    parts.push(translate(lang, 'rd.cook', { n: get('cook') }))
+    t.textContent = parts.join(' · ')
+  })
+  each('text.ig-wf-key-item', (t, get) => (t.textContent = translate(lang, `wf.${get('key')}`)))
+  each('text.ig-wf-note', (t, get) => {
+    const n = Number(get('n'))
+    const share = (k) => `${Math.round((100 * Number(k)) / n)} %`
+    const signed = (v) => `${Number(v) > 0 ? '+' : ''}${Number(v)} %`
+    t.textContent = translate(lang, 'wf.note', {
+      n,
+      lower: signed(get('lower')),
+      upper: signed(get('upper')),
+      r: get('responded'),
+      rs: share(get('responded')),
+      p: get('progressed'),
+      ps: share(get('progressed')),
+    })
+  })
+  each('text.ig-sw-key-ongoing', (t) => (t.textContent = translate(lang, 'sw.ongoing')))
+  each('text.ig-sw-note', (t, get) => {
+    const parts = [translate(lang, 'sw.n', { n: get('n') }), translate(lang, 'sw.median', { m: get('median') })]
+    parts.push(translate(lang, 'sw.range', { from: get('min'), to: get('max') }))
+    if (get('ongoing') !== null) parts.push(translate(lang, 'sw.ongoingN', { n: get('ongoing') }))
+    t.textContent = parts.join(' · ')
+  })
   node.querySelectorAll('text.ig-ma-xlabel').forEach((t) => {
     const name = t.getAttribute('data-name')
     t.textContent = !name

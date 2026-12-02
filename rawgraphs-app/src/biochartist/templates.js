@@ -680,6 +680,31 @@ const TEMPLATES = {
     rows: [['Especie A', 'Especie A', 40], ['Especie A', 'Especie B', 6], ['Especie A', 'Especie C', 2], ['Especie B', 'Especie A', 5], ['Especie B', 'Especie B', 35], ['Especie B', 'Especie C', 8], ['Especie C', 'Especie A', 1], ['Especie C', 'Especie B', 7], ['Especie C', 'Especie C', 41]],
     map: { actual: [0], predicted: [1], size: [2] },
   },
+  'igraphs.ternary': {
+    cols: [['parcela', 'plot'], ['uso', 'land use'], ['arena (%)', 'sand (%)'], ['limo (%)', 'silt (%)'], ['arcilla (%)', 'clay (%)']],
+    rows: [['P1', 'Bosque', 30, 46, 24], ['P2', 'Bosque', 26, 49, 25], ['P3', 'Bosque', 33, 42, 25], ['P4', 'Potrero', 52, 29, 19], ['P5', 'Potrero', 48, 31, 21], ['P6', 'Potrero', 55, 27, 18], ['P7', 'Cultivo', 21, 34, 45], ['P8', 'Cultivo', 18, 37, 45], ['P9', 'Cultivo', 24, 33, 43]],
+    map: { partA: [4], partB: [2], partC: [3], group: [1], color: [1] },
+  },
+  'igraphs.mosaic': {
+    cols: [['hábitat', 'habitat'], ['sitio del nido', 'nest site'], ['nidos', 'nests']],
+    rows: [['Bosque', 'Dosel', 34], ['Bosque', 'Arbusto', 18], ['Bosque', 'Suelo', 9], ['Humedal', 'Dosel', 6], ['Humedal', 'Arbusto', 29], ['Humedal', 'Suelo', 22], ['Pastizal', 'Dosel', 2], ['Pastizal', 'Arbusto', 12], ['Pastizal', 'Suelo', 38]],
+    map: { colVar: [0], rowVar: [1], size: [2] },
+  },
+  'igraphs.regdiag': {
+    cols: [['árbol', 'tree'], ['diámetro (cm)', 'diameter (cm)'], ['altura (m)', 'height (m)'], ['biomasa (kg)', 'biomass (kg)']],
+    rows: [['A1', 12.1, 9.2, 52], ['A2', 18.4, 12.5, 104], ['A3', 22.0, 13.1, 141], ['A4', 25.7, 15.8, 176], ['A5', 30.2, 17.0, 231], ['A6', 34.9, 19.6, 288], ['A7', 38.3, 20.1, 322], ['A8', 41.0, 22.7, 371], ['A9', 45.6, 23.9, 402], ['A10', 50.2, 26.4, 487]],
+    map: { dependent: [3], predictors: [1, 2], label: [0] },
+  },
+  'igraphs.waterfall': {
+    cols: [['sujeto', 'subject'], ['grupo', 'group'], ['mejor cambio (%)', 'best change (%)']],
+    rows: [['S1', 'A', 35], ['S2', 'B', 22], ['S3', 'A', 8], ['S4', 'B', -4], ['S5', 'A', -15], ['S6', 'B', -28], ['S7', 'A', -34], ['S8', 'B', -52], ['S9', 'A', -71], ['S10', 'B', -100]],
+    map: { subject: [0], change: [2] },
+  },
+  'igraphs.swimmer': {
+    cols: [['sujeto', 'subject'], ['grupo', 'group'], ['meses', 'months'], ['evento', 'event'], ['mes del evento', 'event month'], ['en curso', 'ongoing']],
+    rows: [['S1', 'A', 18, 'Respuesta', 3, 'sí'], ['S2', 'A', 14, 'Respuesta', 2, 'no'], ['S2', 'A', 14, 'Progresión', 14, 'no'], ['S3', 'B', 9, 'Progresión', 9, 'no'], ['S4', 'B', 12, 'Respuesta', 4, 'sí'], ['S5', 'A', 6, '', '', 'no']],
+    map: { subject: [0], end: [2], group: [1], eventTime: [4], eventKind: [3], ongoing: [5] },
+  },
   'igraphs.forestplot': {
     cols: [['estudio', 'study'], ['razon_de_momios', 'odds_ratio'], ['inferior', 'lower'], ['superior', 'upper'], ['tamano_muestra', 'sample_size'], ['region', 'region']],
     rows: studies(),

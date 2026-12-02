@@ -4,6 +4,7 @@
 import { jacobiEigen } from '../linalg'
 import { fUpper, holm } from '../significance/significance'
 import { benjaminiHochberg } from '../correlation/stats'
+import { fitArrow } from './stats'
 
 export const DISTANCES = ['bray', 'jaccard', 'euclidean', 'hellinger']
 // the samples PCoA and NMDS can take in the browser (the eigen problem grows with the cube of them)
@@ -49,15 +50,16 @@ function pairDistance(a, b, kind) {
   return Math.sqrt(s)
 }
 
+/** Square root of each abundance as a share of its sample. */
+const hellinger = (table) =>
+  table.map((r) => {
+    const total = r.reduce((a, b) => a + b, 0)
+    return r.map((v) => (total > 0 ? Math.sqrt(v / total) : 0))
+  })
+
 /** The n x n matrix of distances (bray, jaccard, euclidean or hellinger) between the rows of the table. */
 export function distanceMatrix(table, kind = 'bray') {
-  let x = table
-  if (kind === 'hellinger') {
-    x = table.map((r) => {
-      const total = r.reduce((a, b) => a + b, 0)
-      return r.map((v) => (total > 0 ? Math.sqrt(v / total) : 0))
-    })
-  }
+  const x = kind === 'hellinger' ? hellinger(table) : table
   const metric = kind === 'hellinger' ? 'euclidean' : kind
   const n = x.length
   const d = Array.from({ length: n }, () => new Array(n).fill(0))
@@ -409,13 +411,42 @@ export function permdisp(dist, labels, permutations = 999, seed = 1) {
 }
 
 /**
+ * Species as arrows over the ordination, as vegan's envfit: each species (as transformed for the
+ * distance) is regressed on the two axes; the arrow points where it grows fastest and its length is
+ * the square root of the R². The p-value permutes the rows of the species against the plot.
+ * @param coords  [[x, y]] one per sample
+ * @param table   the abundances, one row per sample
+ * @returns [{index, x, y, r2, p}] in the order of the columns (species without spread are left out)
+ */
+export function speciesVectors(coords, table, permutations = 999, seed = 1) {
+  const rand = seeded(seed)
+  const n = coords.length
+  return table[0].flatMap((_, j) => {
+    const v = table.map((r) => r[j])
+    const fit = fitArrow(coords.map((c, i) => ({ x: c[0], y: c[1], v: v[i] })))
+    if (!fit) return []
+    let over = 0
+    const order = v.slice()
+    for (let k = 0; k < permutations; k++) {
+      for (let i = n - 1; i > 0; i--) {
+        const r = Math.floor(rand() * (i + 1))
+        ;[order[i], order[r]] = [order[r], order[i]]
+      }
+      const f = fitArrow(coords.map((c, i) => ({ x: c[0], y: c[1], v: order[i] })))
+      if (f && f.r2 >= fit.r2 - 1e-12) over++
+    }
+    return [{ index: j, x: fit.x, y: fit.y, r2: fit.r2, p: (over + 1) / (permutations + 1) }]
+  })
+}
+
+/**
  * Everything the chart needs from a table of abundances.
  * @param rows [{abund: [...], group}] one per sample
  * @param options {method: 'pcoa'|'nmds', distance, transform, permutations, axes: [0, 1]}
  * @returns {{coords, titles, proportion, stress, test, problem}} coords[i] = [x, y] of sample i;
  *   problem is a short text when it cannot be done
  */
-export function ordinate(rows, { method = 'pcoa', distance = 'bray', transform = 'none', permutations = 999, axes = [0, 1], groups = true, dispersion = true, pairs = true, adjust = 'holm' } = {}) {
+export function ordinate(rows, { method = 'pcoa', distance = 'bray', transform = 'none', permutations = 999, axes = [0, 1], groups = true, dispersion = true, pairs = true, adjust = 'holm', species = false } = {}) {
   const n = rows.length
   if (n < 4) return { problem: { kind: 'few', text: 'At least 4 samples are needed' } }
   if (n > MAX_SAMPLES) return { problem: { kind: 'many', text: `Too many samples for this (${n}): the limit is ${MAX_SAMPLES}` } }
@@ -444,5 +475,6 @@ export function ordinate(rows, { method = 'pcoa', distance = 'bray', transform =
   const disp = test && dispersion ? permdisp(sub, subLabels, permutations) : null
   // with two groups the pair is the whole test
   const pairTests = test && pairs && test.groups > 2 ? pairwisePermanova(sub, subLabels, permutations, 1, adjust) : null
-  return { coords, proportion, stress, test, disp, pairs: pairTests, adjust, method, distance, axes, problem: null }
+  const vectors = species ? speciesVectors(coords, distance === 'hellinger' ? hellinger(table) : table, permutations) : null
+  return { coords, proportion, stress, test, disp, pairs: pairTests, adjust, vectors, method, distance, axes, problem: null }
 }

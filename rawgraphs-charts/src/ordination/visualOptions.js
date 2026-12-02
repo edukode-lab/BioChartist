@@ -157,6 +157,26 @@ export const visualOptions = {
     group: 'chart',
     requiredDimensions: ['arrows'],
   },
+  speciesArrows: {
+    type: 'text',
+    label: 'Species as arrows',
+    group: 'chart',
+    options: [
+      { label: 'None', value: 'none' },
+      { label: 'The best fitted ones', value: 'top' },
+      { label: 'Those with p < 0.05', value: 'significant' },
+    ],
+    default: 'none',
+    requiredDimensions: ['abundances'],
+  },
+  speciesCount: {
+    type: 'number',
+    label: 'Species arrows (at most)',
+    default: 8,
+    group: 'chart',
+    disabled: { speciesArrows: 'none' },
+    requiredDimensions: ['abundances'],
+  },
   showArrowLabels: {
     type: 'boolean',
     label: 'Write the names of the variables',

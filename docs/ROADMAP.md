@@ -54,6 +54,11 @@ Tercera tanda, con una condición: cada gráfico se calcula dentro de la aplicac
 | 30 | ~~Gráfico MA~~ (hecho) | Cambio contra nivel promedio, desde las medidas de dos grupos (mismas pruebas que el volcano) o desde resultados ya calculados; tendencia LOWESS opcional |
 | 31 | ~~Raincloud~~ (hecho) | Densidad, caja y cada observación de cada grupo |
 | 32 | ~~Paleta y mancuerna~~ (hecho) | Un valor por categoría o dos unidos por una línea, con orden por valor, cambio o nombre |
+| 33 | ~~Diagrama ternario~~ (hecho) | Composiciones de tres partes llevadas a 100 %, cuadrícula, centro de cada grupo (media aritmética o geométrica cerrada) | — |
+| 34 | ~~Mosaico con chi²~~ (hecho) | Tabla de contingencia: chi² (con Yates en 2 x 2), V de Cramér, prueba exacta de Fisher en 2 x 2, celdas por residuo de Pearson; contrastado con SciPy | — |
+| 35 | ~~Diagnóstico de regresión~~ (hecho) | Los cuatro paneles de `plot(lm)` con LOWESS, apalancamiento, distancia de Cook, Shapiro-Wilk y Breusch-Pagan; una o más variables; contrastado con statsmodels | — |
+| 36 | ~~Waterfall~~ (hecho) | Una barra por sujeto con su cambio desde la línea base, líneas en +20 % y -30 % y categorías RECIST | — |
+| 37 | ~~Swimmer plot~~ (hecho) | Una barra por sujeto con sus eventos (forma por tipo) y flecha si sigue en curso | — |
 
 Descartado: árbol filogenético, porque depende de un árbol inferido en otro programa.
 
@@ -161,15 +166,17 @@ producción ocupa 9,6 MB y todo se procesa en el navegador (se compiló para med
 ### 7.2 Gráficos que aún faltan
 
 Hechos en la segunda tanda: ordenación desde una tabla de abundancias, curva precisión-sensibilidad, matriz de
-confusión, gráfico MA, raincloud y paleta/mancuerna (filas 27 a 32). Faltan:
+confusión, gráfico MA, raincloud y paleta/mancuerna (filas 27 a 32). Hechos en la tercera (2026-12-02): diagrama
+ternario, mosaico con chi², diagnóstico de regresión, waterfall y swimmer plot (filas 33 a 37). Falta:
 
 | Gráfico | Para qué se usa | Esfuerzo |
 |---|---|---|
-| Gráfico ternario | Suelos, geoquímica, composiciones de tres partes | Medio |
-| Mosaico y tabla de contingencia con chi² | Variables categóricas | Medio |
-| Diagnóstico de regresión (residuos contra ajustados, distancia de Cook) | Validar modelos | Medio |
-| Swimmer plot y waterfall | Clínica y oncología | Bajo-medio |
 | Mapas (ver fila 16) | Biogeografía | Alto, etapa aparte |
+
+Contraste de la tercera tanda: chi², p, V de Cramér y residuos de Pearson iguales a `scipy.stats.chi2_contingency`
+(con y sin Yates) y p de Fisher a `fisher_exact` (1e-10); coeficientes, R², apalancamiento, residuos estandarizados,
+distancia de Cook y Breusch-Pagan iguales a statsmodels (1e-8); LOWESS igual a statsmodels con `delta = 0` en x y
+cerca en y (0,05: R y statsmodels difieren en los cortes de los pesos).
 
 Fuera de alcance: logos de secuencia, pistas genómicas y espectrogramas (nicho).
 
@@ -187,4 +194,7 @@ y al `permdisp` de scikit-bio con todos los ejes en euclídea y Hellinger (con B
 negativos y da otro F); distancias al centroide iguales a las medidas en el espacio original (euclídea) y a NumPy
 (4e-15); con datos sin diferencias rechaza el 5,8 % de 600 simulaciones al 5 %. No se contrastó con R (no hay R).
 
-Pendiente, si hace falta: vectores de especies sobre la ordenación.
+Hecho (2026-12-02): especies como flechas, como `envfit` de vegan: cada especie (tal como entra en la distancia;
+con Hellinger, transformada) se ajusta a los dos ejes dibujados, la flecha apunta hacia donde crece y mide la raíz de
+su R²; p por 999 permutaciones de las filas. Se dibujan las mejor ajustadas o solo las de p < 0,05, hasta el número
+elegido.

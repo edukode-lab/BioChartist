@@ -42,6 +42,8 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     showPairs,
     pairAdjust,
     showNote,
+    speciesArrows,
+    speciesCount,
   } = visualOptions
 
   // a table of abundances: the distances, the ordination and the test are computed here
@@ -60,6 +62,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
       dispersion: showDispersion !== false,
       pairs: showPairs !== false,
       adjust: pairAdjust || 'holm',
+      species: !!speciesArrows && speciesArrows !== 'none',
     })
     if (!solved.problem) rows = data.map((d, i) => ({ ...d, x: solved.coords[i][0], y: solved.coords[i][1] }))
   }
@@ -330,6 +333,32 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
       styles,
       prefix: 'ig-ord',
     })
+  }
+  // the species that follow the plot best, as envfit
+  if (solved && !solved.problem && solved.vectors) {
+    const names = [].concat(mapping.abundances.value || [])
+    const chosen = solved.vectors
+      .filter((v) => speciesArrows !== 'significant' || v.p < 0.05)
+      .sort((a, b) => b.r2 - a.r2)
+      .slice(0, Math.max(1, Math.round(speciesCount) || 8))
+      .map((v) => ({ name: String(names[v.index]), x: v.x, y: v.y, r2: v.r2, p: v.p }))
+    if (chosen.length) {
+      drawArrows(svg, chosen, {
+        xScale,
+        yScale,
+        xDomain,
+        yDomain,
+        length: arrowLength,
+        labels: showArrowLabels,
+        styles,
+        prefix: 'ig-ord-sp',
+        color: '#a8452c',
+      })
+      svg.selectAll('.ig-ord-sp-arrow').each(function (_, i) {
+        d3.select(this).attr('data-r2', chosen[i].r2.toFixed(3)).attr('data-p', chosen[i].p.toPrecision(3))
+          .append('title').text(`${chosen[i].name}: R² = ${chosen[i].r2.toFixed(3)}, p = ${chosen[i].p.toPrecision(3)}`)
+      })
+    }
   }
 
   if (showLegend) {
