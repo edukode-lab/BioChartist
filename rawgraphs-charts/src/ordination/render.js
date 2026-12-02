@@ -3,6 +3,7 @@ import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import { confidenceEllipse, ellipsePoints, fitArrow } from './stats'
 import { drawArrows } from '../arrows'
+import { ordinate } from './community'
 
 // BioChartist: ordination plot with a confidence ellipse per group
 
@@ -32,9 +33,39 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     showLegend,
     legendWidth,
     colorScale,
+    method,
+    distance,
+    transform,
+    axisPair,
+    permutations,
+    showNote,
   } = visualOptions
 
-  const valid = data.filter((d) => Number.isFinite(d.x) && Number.isFinite(d.y))
+  // a table of abundances: the distances, the ordination and the test are computed here
+  const fromTable = data.some((d) => d.abund)
+  let solved = null
+  let rows = data
+  if (fromTable) {
+    const pair = String(axisPair || '1-2').split('-').map((k) => Number(k) - 1)
+    solved = ordinate(data, {
+      method,
+      distance,
+      transform,
+      permutations: Math.max(99, Math.round(permutations) || 999),
+      axes: pair,
+      groups: !!mapping.group.value,
+    })
+    if (!solved.problem) rows = data.map((d, i) => ({ ...d, x: solved.coords[i][0], y: solved.coords[i][1] }))
+  }
+  const axisName = (k) =>
+    !solved || solved.problem
+      ? ''
+      : solved.method === 'nmds'
+      ? `NMDS ${k + 1}`
+      : `PCoA ${solved.axes[k] + 1} (${(100 * solved.proportion[k]).toFixed(1)} %)`
+  const noteLines = fromTable && showNote && solved && !solved.problem ? (solved.test ? 2 : 1) : 0
+
+  const valid = rows.filter((d) => Number.isFinite(d.x) && Number.isFinite(d.y))
   const withEllipse = ellipseKind === 'data' || ellipseKind === 'mean'
   const groups = d3.groups(valid, (d) => d.group).map(([group, rows]) => {
     const e = withEllipse ? confidenceEllipse(rows, 0.95, ellipseKind) : null
@@ -48,7 +79,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     }
   })
 
-  const margin = { top: marginTop, right: marginRight, bottom: marginBottom, left: marginLeft }
+  const margin = { top: marginTop, right: marginRight, bottom: marginBottom + noteLines * 16, left: marginLeft }
   const chartWidth = width - margin.left - margin.right
   const chartHeight = height - margin.top - margin.bottom
 
@@ -66,6 +97,20 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     .append('g')
     .attr('transform', `translate(${margin.left},${margin.top})`)
     .attr('id', 'viz')
+
+  if (fromTable && solved.problem) {
+    svg
+      .append('text')
+      .attr('class', 'ig-ord-message')
+      .attr('data-kind', solved.problem.kind)
+      .attr('data-n', data.length)
+      .styles(styles.labelPrimary)
+      .attr('x', chartWidth / 2)
+      .attr('y', chartHeight / 2)
+      .attr('text-anchor', 'middle')
+      .text(solved.problem.text)
+    return
+  }
 
   // the extent holds the points and the ellipses, with a little room around
   const xs = [...valid.map((d) => d.x), ...groups.flatMap((g) => (g.outline ? g.outline.map((p) => p.x) : []))]
@@ -101,7 +146,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     .attr('x', 0)
     .attr('y', yRange[1] - 6)
     .attr('text-anchor', 'start')
-    .text(yTitle || mapping.y.value)
+    .text(yTitle || (fromTable ? axisName(1) : mapping.y.value))
 
   svg
     .append('g')
@@ -113,7 +158,45 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     .attr('x', (xRange[0] + xRange[1]) / 2)
     .attr('y', 32)
     .attr('text-anchor', 'middle')
-    .text(xTitle || mapping.x.value)
+    .text(xTitle || (fromTable ? axisName(0) : mapping.x.value))
+
+  if (noteLines) {
+    const num = (v) => String(+Number(v).toPrecision(3))
+    const species = d3.max(data, (d) => (d.abund ? d.abund.length : 0))
+    const test = solved.test
+    const note = (i) =>
+      svg
+        .append('text')
+        .attr('class', `ig-ord-note ig-ord-note-${i + 1}`)
+        .styles(styles.labelSecondary)
+        .attr('x', (xRange[0] + xRange[1]) / 2)
+        .attr('y', bottom + 56 + 16 * i)
+        .attr('text-anchor', 'middle')
+    note(0)
+      .attr('data-method', solved.method)
+      .attr('data-distance', solved.distance)
+      .attr('data-transform', transform)
+      .attr('data-n', data.length)
+      .attr('data-species', species)
+      .attr('data-stress', solved.stress === null ? null : num(solved.stress))
+      .text(
+        [
+          solved.method === 'nmds' ? 'NMDS' : 'PCoA',
+          solved.distance,
+          `${data.length} samples`,
+          `${species} species`,
+          ...(solved.stress === null ? [] : [`stress = ${num(solved.stress)}`]),
+        ].join(' · ')
+      )
+    if (test) {
+      note(1)
+        .attr('data-f', num(test.F))
+        .attr('data-r2', num(test.R2))
+        .attr('data-p', test.p.toPrecision(3))
+        .attr('data-perms', test.permutations)
+        .text(`PERMANOVA: pseudo-F = ${num(test.F)}, R² = ${num(test.R2)}, p = ${test.p.toFixed(test.p < 0.01 ? 4 : 3)} (${test.permutations} permutations)`)
+    }
+  }
 
   if (showZeroLines) {
     const zero = svg.append('g').attr('class', 'ig-ord-zero')

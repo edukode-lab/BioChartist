@@ -8,6 +8,71 @@ export const visualOptions = {
   xTitle: { type: 'text', label: 'First axis title', default: '', group: 'labels' },
   yTitle: { type: 'text', label: 'Second axis title', default: '', group: 'labels' },
 
+  // a table of abundances: the ordination is computed here
+  method: {
+    type: 'text',
+    label: 'Ordination',
+    group: 'chart',
+    options: [
+      { label: 'PCoA (principal coordinates)', value: 'pcoa' },
+      { label: 'NMDS (non-metric)', value: 'nmds' },
+    ],
+    default: 'pcoa',
+    requiredDimensions: ['abundances'],
+  },
+  distance: {
+    type: 'text',
+    label: 'Distance between samples',
+    group: 'chart',
+    options: [
+      { label: 'Bray-Curtis', value: 'bray' },
+      { label: 'Jaccard (presence or absence)', value: 'jaccard' },
+      { label: 'Euclidean', value: 'euclidean' },
+      { label: 'Hellinger', value: 'hellinger' },
+    ],
+    default: 'bray',
+    requiredDimensions: ['abundances'],
+  },
+  transform: {
+    type: 'text',
+    label: 'Transform the abundances',
+    group: 'chart',
+    options: [
+      { label: 'None', value: 'none' },
+      { label: 'Square root', value: 'sqrt' },
+      { label: 'log (x + 1)', value: 'log1p' },
+    ],
+    default: 'none',
+    requiredDimensions: ['abundances'],
+  },
+  axisPair: {
+    type: 'text',
+    label: 'Axes to draw (PCoA)',
+    group: 'chart',
+    options: [
+      { label: '1 and 2', value: '1-2' },
+      { label: '1 and 3', value: '1-3' },
+      { label: '2 and 3', value: '2-3' },
+    ],
+    default: '1-2',
+    disabled: { method: 'nmds' },
+    requiredDimensions: ['abundances'],
+  },
+  permutations: {
+    type: 'number',
+    label: 'Permutations of the PERMANOVA',
+    default: 999,
+    group: 'chart',
+    requiredDimensions: ['abundances', 'group'],
+  },
+  showNote: {
+    type: 'boolean',
+    label: 'Write the method, the stress and the test under the plot',
+    default: true,
+    group: 'labels',
+    requiredDimensions: ['abundances'],
+  },
+
   equalAspect: { type: 'boolean', label: 'Same scale on both axes', default: true, group: 'chart' },
 
   showPoints: { type: 'boolean', label: 'Show the points', default: true, group: 'chart' },

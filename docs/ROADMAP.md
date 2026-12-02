@@ -48,6 +48,12 @@ Tercera tanda, con una condición: cada gráfico se calcula dentro de la aplicac
 | 24 | ~~Polígono de frecuencias~~ (hecho) | Opción del histograma: solo, o sobre las barras |
 | 25 | ~~Embudo de metaanálisis~~ (hecho) | Efecto contra error estándar, combinado fijo o aleatorio, límites pseudo 95 %, contornos de significancia y prueba de Egger; contrastada con SciPy y statsmodels |
 | 26 | ~~Torta con subtortas~~ (hecho) | Una torta de los grupos y, bajo ella, una torta con las partes de cada grupo unida como un organigrama; subgrupos menores sumados como «otros» |
+| 27 | ~~Ordenación desde una tabla de abundancias~~ (hecho) | Distancias (Bray-Curtis, Jaccard, euclídea, Hellinger), PCoA con el porcentaje de cada eje, NMDS con estrés y semilla fija y PERMANOVA con p por permutaciones; contrastados con SciPy y scikit-bio (distancias a 1e-16, coordenadas y proporciones del PCoA a 1e-13, pseudo-F, R² y p de la PERMANOVA, estrés del NMDS igual al de scikit-learn o menor) |
+| 28 | ~~Curva precisión-sensibilidad~~ (hecho) | Opción de la curva ROC: precisión promedio (AP) y corte de mejor F1; contrastada con scikit-learn (AP a 1e-16) |
+| 29 | ~~Matriz de confusión~~ (hecho) | Conteos o proporciones, precisión, sensibilidad y F1 por clase, exactitud, exactitud balanceada, kappa de Cohen y F1 macro; contrastada con scikit-learn (2e-16) |
+| 30 | ~~Gráfico MA~~ (hecho) | Cambio contra nivel promedio, desde las medidas de dos grupos (mismas pruebas que el volcano) o desde resultados ya calculados; tendencia LOWESS opcional |
+| 31 | ~~Raincloud~~ (hecho) | Densidad, caja y cada observación de cada grupo |
+| 32 | ~~Paleta y mancuerna~~ (hecho) | Un valor por categoría o dos unidos por una línea, con orden por valor, cambio o nombre |
 
 Descartado: árbol filogenético, porque depende de un árbol inferido en otro programa.
 
@@ -137,26 +143,20 @@ producción ocupa 9,6 MB y todo se procesa en el navegador (se compiló para med
 
 | Punto | Estado |
 |---|---|
-| README desactualizado | Hecho: describe los gráficos y funciones nuevos (README dice 55+ tipos). Faltan capturas nuevas. |
+| README desactualizado | Hecho: describe los gráficos y funciones nuevos (55+ tipos) y sus capturas se rehicieron con datos inventados. |
 | Release `v1.0.0` sin archivos | **Pendiente**, ver la sección 5 (archivo HTML único y release `v1.1.0`). |
-| Proyectos guardados con versiones anteriores | **Pendiente de verificar** que abren bien tras las claves estables; basta un archivo antiguo con datos inventados. Un proyecto con Manhattan no abrirá mientras esté deshabilitado. |
-| Deshacer tras un deshacer | **Pendiente** (fallo menor): una edición hecha en los 0,6 s siguientes se suma al paso anterior. |
+| Deshacer tras un deshacer | Hecho: tras restaurar un paso, la primera acción del usuario abre un paso propio aunque llegue antes de 0,6 s (`clockAtInput`, con pruebas). |
 | Paleta apta para daltonismo | Hecho: Okabe-Ito está en el grupo de paletas seguras. |
 | Barras de error con mediana (rango intercuartílico) y tendencias curvas | Hecho (sección 2): polinomio de grado 2 o 3 y LOWESS. |
 | Flechas de variables en la ordenación | Hecho: dimensión «Variables para dibujar como flechas». |
 
 ### 7.2 Gráficos que aún faltan
 
-Se comprobó contra la lista real de gráficos: rarefacción, rank-abundance, ridgeline, slope chart, regresión con
-tendencias y ordenación ya existen. Faltan:
+Hechos en la segunda tanda: ordenación desde una tabla de abundancias, curva precisión-sensibilidad, matriz de
+confusión, gráfico MA, raincloud y paleta/mancuerna (filas 27 a 32). Faltan:
 
 | Gráfico | Para qué se usa | Esfuerzo |
 |---|---|---|
-| PCoA y NMDS calculados desde una tabla de abundancias (ver 7.3) | Ecología de comunidades | Alto |
-| Raincloud (violín, caja y puntos juntos) | Distribución y datos individuales a la vez | Bajo |
-| Lollipop y dumbbell | Antes y después, comparación pareada | Bajo |
-| Curva precisión-recuerdo y matriz de confusión | Clasificadores, junto a la ROC | Bajo-medio |
-| Diagrama MA | Genómica, complemento del volcano | Bajo |
 | Gráfico ternario | Suelos, geoquímica, composiciones de tres partes | Medio |
 | Mosaico y tabla de contingencia con chi² | Variables categóricas | Medio |
 | Diagnóstico de regresión (residuos contra ajustados, distancia de Cook) | Validar modelos | Medio |
@@ -167,12 +167,7 @@ Fuera de alcance: logos de secuencia, pistas genómicas y espectrogramas (nicho)
 
 ### 7.3 Ordenación calculada desde los datos
 
-Hoy la ordenación solo dibuja dos ejes ya calculados en otro programa y el biplot solo hace PCA. La propuesta, con la
-misma técnica del volcano (`requiredSets`, dos modos: «ejes ya calculados» y «tabla de abundancias»):
-
-- **Distancias:** Bray-Curtis, Jaccard, euclídea y Hellinger.
-- **PCoA:** descomposición de la matriz centrada (ya existe `jacobiEigen` en `linalg`), con el porcentaje de variación por eje.
-- **NMDS:** iterativo, con semilla fija para que el resultado se repita, y el estrés.
-- **PERMANOVA:** prueba de diferencia entre grupos con p por permutaciones, para reportar junto a la gráfica.
-- Contrastar los números con scikit-bio o SciPy antes de darlo por hecho.
-
+Hecha (fila 27). La ordenación acepta una tabla de abundancias (una fila por muestra, una columna por especie) o dos
+ejes ya calculados, con la misma técnica del volcano (`requiredSets`). Límite: 300 muestras (el problema de valores
+propios crece con el cubo). Pendiente, si hace falta: PERMANOVA por pares de grupos, PERMDISP (dispersión) y vectores
+de especies sobre la ordenación.

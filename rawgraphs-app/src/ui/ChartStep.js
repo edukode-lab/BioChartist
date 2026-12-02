@@ -38,8 +38,10 @@ function ChartThumb({ chart, data, mapping, style, lang, onError }) {
     const node = ref.current
     if (!node) return undefined
     let alive = true
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return
+    let started = false
+    const start = () => {
+      if (started || !alive) return
+      started = true
       observer.disconnect()
       enqueue(() => {
         if (!alive) return
@@ -48,11 +50,20 @@ function ChartThumb({ chart, data, mapping, style, lang, onError }) {
         // a chart that only writes a notice does not suit these data: it moves to the charts that do not fit
         if ((error || message) && errorRef.current) errorRef.current(error, message)
       })
+    }
+    // the ones in view first; the rest when the browser has nothing else to do, so that a chart
+    // that does not suit the data moves to its section without waiting for a scroll
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) start()
     }, { rootMargin: '200px' })
     observer.observe(node)
+    const later = typeof window.requestIdleCallback === 'function'
+    const idle = later ? window.requestIdleCallback(start, { timeout: 6000 }) : window.setTimeout(start, 2500)
     return () => {
       alive = false
       observer.disconnect()
+      if (later) window.cancelIdleCallback(idle)
+      else window.clearTimeout(idle)
     }
   }, [chart, data, mapping, styleKey, lang])
 

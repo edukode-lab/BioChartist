@@ -30,6 +30,13 @@ describe('charts that need enough of what they show', () => {
     expect(assessMapping(chart(id), { x: { value: ['a'] }, y: { value: ['d'] } }, p)).toBe('possible')
   })
 
+  it('the beeswarm wants a few hundred records at most', () => {
+    const id = 'rawgraphs.beeswarm'
+    expect(assessMapping(chart(id), {}, {}, 120)).toBe('good')
+    expect(assessMapping(chart(id), {}, {}, 781)).toBe('possible')
+    expect(assessMapping(chart(id), {}, {})).toBe('good') // the count is not known
+  })
+
   it('leaves the other charts alone', () => {
     expect(CHART_FIT['rawgraphs.barchart']).toBeUndefined()
     expect(assessMapping(chart('rawgraphs.barchart'), {}, {})).toBe('good')

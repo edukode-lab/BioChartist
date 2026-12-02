@@ -62,6 +62,16 @@ describe('fitToCanvas', () => {
     expect(svg.querySelector('#background').parentNode).toBe(svg)
   })
 
+  it('fits the group that holds the chart when it is given as the root', () => {
+    const svg = build([-50, -80, 700, 650])
+    const inner = svg.querySelector('g')
+    inner.getBoundingClientRect = svg.getBoundingClientRect // jsdom does no layout: the group shows the same area
+    const plan = fitToCanvas(svg, { root: inner, width: 800, height: 600 })
+    expect(plan).not.toBeNull()
+    expect(inner.querySelector('g.ig-fit')).not.toBeNull()
+    expect(svg.querySelector(':scope > g.ig-fit')).toBeNull()
+  })
+
   it('does not touch a chart that fits', () => {
     const svg = build([10, 10, 700, 500])
     expect(fitToCanvas(svg)).toBeNull()

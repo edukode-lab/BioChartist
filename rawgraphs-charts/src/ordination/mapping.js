@@ -5,6 +5,10 @@ import { getDimensionAggregator } from '@rawgraphs/rawgraphs-core'
 export const mapData = function (data, mapping, dataTypes, dimensions) {
   const colorAggregator = getDimensionAggregator('color', mapping, dataTypes, dimensions)
 
+  ;['x', 'y', 'abundances'].forEach((id) => {
+    id in mapping ? null : (mapping[id] = { value: undefined })
+  })
+  const species = [].concat(mapping.abundances.value || [])
   'group' in mapping ? null : (mapping.group = { value: undefined })
   'label' in mapping ? null : (mapping.label = { value: undefined })
   'color' in mapping ? null : (mapping.color = { value: undefined })
@@ -19,8 +23,9 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
         : v[0][mapping.group.value]
       v.forEach((d) => {
         results.push({
-          x: d[mapping.x.value],
-          y: d[mapping.y.value],
+          x: mapping.x.value ? d[mapping.x.value] : undefined,
+          y: mapping.y.value ? d[mapping.y.value] : undefined,
+          abund: species.length >= 2 ? species.map((c) => d[c]) : undefined,
           group: d[mapping.group.value],
           label: mapping.label.value ? d[mapping.label.value] : undefined,
           color,

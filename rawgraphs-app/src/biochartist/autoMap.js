@@ -33,6 +33,10 @@ Object.assign(NAME_HINTS, {
   event: /(event|evento|status|estado|dead|death|muert|censor|falla|fail)/i,
   dose: /(dose|dosis|conc|concentra)/i,
   subgroup: /(sub[ _-]?(group|grupo|type|tipo|class|clase|categ)|subcat)/i,
+  actual: /(actual|real|true|observ|verdad|truth|referenc|clase$|class$)/i,
+  average: /(mean|media|average|promedio|basemean|^avg|^a$|nivel|level)/i,
+  value2: /(after|despu[eé]s|final|post|second|segund|end$|fin$|nuevo|new)/i,
+  predicted: /(pred|estim|clasific|classif|model|asign|assigned)/i,
   age: /(^age|[_ ]age|edad|talla|size|length|longitud|cohort|clase)/i,
   sex: /(sex|^g[eé]nero$|gender)/i,
   estimate: /(estim|effect|efecto|odds|ratio|raz[oó]n|^or$|^rr$|^hr$|smd|differen|diferencia)/i,
@@ -52,10 +56,16 @@ Object.assign(NAME_HINTS, {
   position: /(^pos|position|posici|^bp$|^pb$|_bp$|coord)/i,
   response: /(response|respuesta|inhib|viab|mortal|mortality|activ|effect|efecto|germin|growth|crecim)/i,
 })
-const VALUE_LIKE = new Set(['size', 'value', 'y'])
+const VALUE_LIKE = new Set(['size', 'value', 'y', 'value2'])
 const TIME_NAME = /(year|a[ñn]o|anio|fecha|date|time|tiempo|mes\b|month|d[ií]a\b|day|period|hora|hour|semana|week)/i
 
+// names that tell which way a table feeds a chart that takes two (see metadata.requiredSets)
+const AXIS = (k) => new RegExp(`((pc[o]?a?|nmds|mds|axis|eje|dim)[\\s_.-]*${k}\\b|^${k === 1 ? 'x' : 'y'}$)`, 'i')
+const SET_HINTS = { 'igraphs.ordination': { x: AXIS(1), y: AXIS(2) } }
+
 export const CHART_RULES = {
+  'igraphs.ordination': { allMeasures: ['abundances'] },
+  'igraphs.confusion': { sameSet: ['actual', 'predicted'] },
   'rawgraphs.linechart': { time: ['x'] },
   'rawgraphs.streamgraph': { time: ['x'] },
   'rawgraphs.bumpchart': { time: ['x'] },
@@ -88,6 +98,13 @@ export const CHART_FIT = {
   'igraphs.diversity': (m, p) => (levels(m, 'species', p) ?? 99) >= 4,
   // with two variables it is one scatter plot with two histograms
   'igraphs.scattermatrix': (m) => ((m.variables && m.variables.value) || []).length >= 3,
+  // an ordination of abundances needs a few samples and a few species
+  'igraphs.ordination': (m, p, n) => {
+    const cols = (m.abundances && m.abundances.value) || []
+    return !cols.length || (cols.length >= 3 && !(n < 4))
+  },
+  // one dot per record: past a few hundred the swarm no longer fits and the dots pile up
+  'rawgraphs.beeswarm': (m, p, n) => !(n > 400),
   // a grid of categories: neither side can be a continuous number or a single value
   'rawgraphs.matrixplot': (m, p) => ['x', 'y'].every((id) => {
     const n = levels(m, id, p)
@@ -217,7 +234,7 @@ export function retypeMapping(chart, mapping, column, dataTypes) {
  * Does the mapping make sense for this chart, beyond accepted data types?
  * @returns {'good'|'possible'}
  */
-export function assessMapping(chart, mapping, profiles) {
+export function assessMapping(chart, mapping, profiles, nRows) {
   const rules = CHART_RULES[chart.metadata.id] || {}
   const cols = (id) => (mapping[id] && mapping[id].value) || []
   const known = (c) => profiles[c]
@@ -238,8 +255,10 @@ export function assessMapping(chart, mapping, profiles) {
   }
   if (rules.sameUnits && rules.sameUnits.flatMap(cols).length < 2) return 'possible'
   const fits = CHART_FIT[chart.metadata.id]
-  if (fits && !fits(mapping, profiles)) return 'possible'
+  if (fits && !fits(mapping, profiles, nRows)) return 'possible'
   for (const dim of chart.dimensions || []) {
+    // counts of species look like codes to the profile: the columns of an abundance table are not judged that way
+    if (rules.allMeasures && rules.allMeasures.includes(dim.id)) continue
     const used = cols(dim.id).filter(known)
     // numbers that are really identifiers or codes, where a quantity is expected
     if (!acceptsType(dim, 'string') && used.some((c) => profiles[c].idLike || profiles[c].codeLike)) {
@@ -274,7 +293,8 @@ function dimensionsFor(chart, profiles) {
   if (!sets) return dims
   const named = (id) => {
     const dim = dims.find((d) => d.id === id)
-    return Object.values(profiles).some((p) => acceptsType(dim, p.type) && NAME_HINTS[id].test(p.name.trim()))
+    const hint = (SET_HINTS[chart.metadata.id] || {})[id] || NAME_HINTS[id]
+    return !!hint && Object.values(profiles).some((p) => acceptsType(dim, p.type) && hint.test(p.name.trim()))
   }
   const active = sets.find((set) => set.every(named)) || sets[0]
   const others = sets.flat().filter((id) => !active.includes(id))
@@ -345,7 +365,15 @@ export function autoMapChart(chart, data, profiles = profileColumns(data.dataset
       .map((c) => ({ c, s: scoreColumn(dim, profiles[c], nRows, timeDims) }))
       .sort((a, b) => b.s - a.s)
 
-    if (dim.required) {
+    if (dim.required && rules.allMeasures && rules.allMeasures.includes(dim.id)) {
+      // every column of counts: a table of abundances has as many as species
+      // (small whole numbers look like codes to the profile, but here they are counts)
+      const cols = candidatesFor(dim)
+        .filter((c) => profiles[c].type === 'number' && !profiles[c].constant && !(profiles[c].min < 0) && !isTimeLike(profiles[c]))
+        .slice(0, 80)
+      if (cols.length >= (dim.minValues || 1)) assign(dim, cols)
+      else missing.push(dim)
+    } else if (dim.required) {
       const minValues = dim.minValues || 1
       let chosen
       if (dim.multiple && !numericOnly(dim) && ranked.some((r) => profiles[r.c].type === 'string')) {
@@ -398,7 +426,7 @@ export function autoMapChart(chart, data, profiles = profileColumns(data.dataset
     mapping,
     missing,
     ready,
-    quality: ready ? assessMapping(chart, mapping, profiles) : 'possible',
+    quality: ready ? assessMapping(chart, mapping, profiles, nRows) : 'possible',
   }
 }
 

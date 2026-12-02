@@ -1513,7 +1513,64 @@ charts.subpies = (S) => {
   return s
 }
 
+charts.confusion = (S) => {
+  const side = 38
+  const x0 = CX - 1.5 * side - 26
+  const y0 = CY - 1.5 * side
+  const share = [[0.9, 0.06, 0.04], [0.12, 0.78, 0.1], [0.05, 0.15, 0.8]]
+  let s = ''
+  share.forEach((row, i) => row.forEach((v, j) => (s += rect(x0 + j * side, y0 + i * side, side - 3, side - 3, S.tint(0, 0.1 + 0.9 * v), 3))))
+  // the recall of every class, as bars beside the rows
+  share.forEach((row, i) => (s += rect(x0 + 3 * side + 10, y0 + i * side + 8, 18 + row[i] * 56, side - 19, S.solid(3), 2)))
+  return s
+}
+
+charts.maplot = (S) => {
+  const r = rng(12)
+  let s = frame(S, 3)
+  s += line(L, 80, R, 80, S.axis, 1.5) + dash(L, 50, R, 50, S.axis) + dash(L, 110, R, 110, S.axis)
+  for (let i = 0; i < 110; i++) {
+    const x = L + 6 + r() * (R - L - 12)
+    // the spread of the change is larger where the average is low
+    const spread = 34 - ((x - L) / (R - L)) * 18
+    const y = clamp(80 + gauss(r) * spread * 0.55, 18, 142)
+    const g = Math.abs(y - 80) > 30 ? (y < 80 ? 3 : 0) : 2
+    s += circle(x, y, 3.2, S.dot(g))
+  }
+  return s
+}
+
+charts.raincloud = (S) => {
+  const r = rng(21)
+  let s = frame(S, 0)
+  ;[[0, 0, 0.0], [1, 3, 0.5], [2, 2, 1.0]].forEach(([k, g, shift]) => {
+    const base = 52 + k * 44 - 8
+    const mid = 120 + shift * 50 - 20
+    const bump = Array.from({ length: 41 }, (_, i) => {
+      const x = L + 20 + (i / 40) * (R - L - 40)
+      return [x, base - 30 * Math.exp(-(((x - mid) / 44) ** 2) / 2) - 1]
+    })
+    s += pth(poly([[L + 20, base], ...bump, [R - 20, base]]) + 'Z', `fill="${S.hue(g)}" fill-opacity="0.55"`)
+    s += rect(mid - 20, base + 4, 40, 8, `fill="#fff" fill-opacity="0.9" stroke="${S.ink}" stroke-width="1.5"`, 0) + line(mid, base + 4, mid, base + 12, S.ink, 2.5)
+    for (let i = 0; i < 18; i++) s += circle(mid + gauss(r) * 34, base + 17 + r() * 8, 2.1, S.dot(g))
+  })
+  return s
+}
+
+charts.dumbbell = (S) => {
+  let s = frame(S, 3)
+  ;[[40, 150], [88, 214], [30, 112], [120, 236], [66, 178]].forEach(([a, b], i) => {
+    const y = 24 + i * 28
+    s += line(L + a, y, L + b, y, S.axis, 3) + circle(L + a, y, 7, S.dot(0)) + circle(L + b, y, 7, S.dot(3))
+  })
+  return s
+}
+
 const FILES = {
+  raincloud: 'raincloud/raincloud_thumb.svg',
+  dumbbell: 'dumbbell/dumbbell_thumb.svg',
+  maplot: 'maplot/maplot_thumb.svg',
+  confusion: 'confusion/confusion_thumb.svg',
   subpies: 'subpies/subpies_thumb.svg',
   pyramid: 'pyramid/pyramid_thumb.svg',
   funnel: 'funnel/funnel_thumb.svg',

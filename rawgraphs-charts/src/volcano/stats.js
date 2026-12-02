@@ -24,7 +24,7 @@ export function conditionOrder(names, reference = '') {
  * (after adding `pseudocount`), so the effect is the log2 ratio of the geometric means,
  * second condition over the reference, and the test is made on the log2 values.
  * @param rows [{feature, condition, measurement}] one per sample and feature
- * @returns {{groups: any[], points: {label, effect, p, adjusted, n: number[]}[], left: number,
+ * @returns {{groups: any[], points: {label, effect, average, p, adjusted, n: number[]}[], left: number,
  *   unusable: number}} points is empty unless there are exactly two groups; left counts the
  *   features without 2 usable values in each group (or without variation), unusable the
  *   values that have no logarithm
@@ -57,7 +57,8 @@ export function compareConditions(rows, { reference = '', logged = false, pseudo
       left++
       return
     }
-    points.push({ label, effect: mean(b) - mean(a), p, n: [a.length, b.length] })
+    // the average of the two group means (the A of an MA plot), on the log2 scale of the values
+    points.push({ label, effect: mean(b) - mean(a), average: (mean(a) + mean(b)) / 2, p, n: [a.length, b.length] })
   })
   const ps = points.map((d) => d.p)
   const adjusted = adjust === 'holm' ? holm(ps) : adjust === 'bh' ? benjaminiHochberg(ps) : ps

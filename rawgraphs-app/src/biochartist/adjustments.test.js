@@ -185,7 +185,7 @@ describe('arrows of variables on an ordination', () => {
   })
 
   it('shows them in the example', () => {
-    const sample = SAMPLES.find((s) => s.chartId === 'igraphs.ordination')
+    const sample = SAMPLES.find((s) => s.url.includes('Insect communities'))
     const [head, ...lines] = fs
       .readFileSync(path.join(__dirname, '../../public', sample.url), 'utf8')
       .trim()
@@ -200,7 +200,7 @@ describe('arrows of variables on an ordination', () => {
 
 describe('the ordination example', () => {
   it('opens without a warning about its columns', () => {
-    const sample = SAMPLES.find((s) => s.chartId === 'igraphs.ordination')
+    const sample = SAMPLES.find((s) => s.url.includes('Insect communities'))
     const [head, ...lines] = fs
       .readFileSync(path.join(__dirname, '../../public', sample.url), 'utf8')
       .trim()

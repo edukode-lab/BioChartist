@@ -1,0 +1,320 @@
+// BioChartist: ordination of a table of abundances (one row per sample, one column per species):
+// distances between the samples, PCoA, non-metric NMDS and the PERMANOVA test between groups.
+import { jacobiEigen } from '../linalg'
+
+export const DISTANCES = ['bray', 'jaccard', 'euclidean', 'hellinger']
+// the samples PCoA and NMDS can take in the browser (the eigen problem grows with the cube of them)
+export const MAX_SAMPLES = 300
+
+const reading = (v) => {
+  const x = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.'))
+  return Number.isFinite(x) ? x : 0
+}
+
+/**
+ * The abundances as numbers: an empty or unreadable cell counts as 0, a negative one as 0 too.
+ * @param transform none | sqrt | log1p (log of the abundance plus one)
+ */
+export function abundanceTable(rows, transform = 'none') {
+  const f = transform === 'sqrt' ? Math.sqrt : transform === 'log1p' ? Math.log1p : (x) => x
+  return rows.map((r) => r.map((v) => f(Math.max(0, reading(v)))))
+}
+
+/** Distance between two rows of the table. Two empty samples are the same (distance 0). */
+function pairDistance(a, b, kind) {
+  let s = 0
+  if (kind === 'bray') {
+    let sum = 0
+    for (let k = 0; k < a.length; k++) {
+      s += Math.abs(a[k] - b[k])
+      sum += a[k] + b[k]
+    }
+    return sum > 0 ? s / sum : 0
+  }
+  if (kind === 'jaccard') {
+    let both = 0
+    let either = 0
+    for (let k = 0; k < a.length; k++) {
+      const x = a[k] > 0
+      const y = b[k] > 0
+      if (x || y) either++
+      if (x && y) both++
+    }
+    return either ? 1 - both / either : 0
+  }
+  for (let k = 0; k < a.length; k++) s += (a[k] - b[k]) ** 2
+  return Math.sqrt(s)
+}
+
+/** The n x n matrix of distances (bray, jaccard, euclidean or hellinger) between the rows of the table. */
+export function distanceMatrix(table, kind = 'bray') {
+  let x = table
+  if (kind === 'hellinger') {
+    x = table.map((r) => {
+      const total = r.reduce((a, b) => a + b, 0)
+      return r.map((v) => (total > 0 ? Math.sqrt(v / total) : 0))
+    })
+  }
+  const metric = kind === 'hellinger' ? 'euclidean' : kind
+  const n = x.length
+  const d = Array.from({ length: n }, () => new Array(n).fill(0))
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) d[i][j] = d[j][i] = pairDistance(x[i], x[j], metric)
+  }
+  return d
+}
+
+/**
+ * Principal coordinates analysis (classical scaling) of a matrix of distances.
+ * The axes are the positive eigenvalues of the double-centred matrix; negative ones (the distance
+ * is not Euclidean) are left out, and the share of each axis is taken over the positive ones.
+ * @returns {{coords: number[][], proportion: number[], eigenvalues: number[]}|null} coords[i] holds the first
+ *   `axes` coordinates of sample i; null with fewer than 3 samples
+ */
+export function pcoa(dist, axes = 3) {
+  const n = dist.length
+  if (n < 3) return null
+  const a = dist.map((row) => row.map((d) => -0.5 * d * d))
+  const rowMean = a.map((row) => row.reduce((x, y) => x + y, 0) / n)
+  const grand = rowMean.reduce((x, y) => x + y, 0) / n
+  const g = a.map((row, i) => row.map((v, j) => v - rowMean[i] - rowMean[j] + grand))
+  const { values, vectors } = jacobiEigen(g)
+  const positive = values.filter((v) => v > 1e-10 * Math.max(values[0], 1e-300))
+  const total = positive.reduce((x, y) => x + y, 0)
+  const k = Math.min(axes, positive.length)
+  const coords = Array.from({ length: n }, (_, i) => Array.from({ length: axes }, (__, c) => (c < k ? vectors[c][i] * Math.sqrt(values[c]) : 0)))
+  return {
+    coords,
+    proportion: Array.from({ length: axes }, (_, c) => (c < k && total > 0 ? values[c] / total : 0)),
+    eigenvalues: values,
+  }
+}
+
+/** A small seeded generator, so that the same data always give the same figure. */
+export function seeded(seed) {
+  let s = seed >>> 0
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0
+    let t = s
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const gaussian = (rand) => Math.sqrt(-2 * Math.log(rand() || 1e-12)) * Math.cos(2 * Math.PI * rand())
+
+// least-squares fit that never decreases (pool adjacent violators)
+function monotone(values) {
+  const blocks = []
+  values.forEach((v) => {
+    blocks.push({ sum: v, n: 1 })
+    while (blocks.length > 1) {
+      const b = blocks[blocks.length - 1]
+      const a = blocks[blocks.length - 2]
+      if (a.sum / a.n <= b.sum / b.n) break
+      a.sum += b.sum
+      a.n += b.n
+      blocks.pop()
+    }
+  })
+  const out = []
+  blocks.forEach((b) => {
+    for (let i = 0; i < b.n; i++) out.push(b.sum / b.n)
+  })
+  return out
+}
+
+/**
+ * Non-metric multidimensional scaling in two dimensions (Kruskal's stress 1, minimised by iterating
+ * Guttman transforms against the monotone fit of the distances in the plot).
+ * Starts: the PCoA configuration and `starts` seeded random ones; the lowest stress wins.
+ * @returns {{coords: number[][], stress: number}|null}
+ */
+export function nmds(dist, { starts = 10, maxIter = 300, seed = 1 } = {}) {
+  const n = dist.length
+  if (n < 4) return null
+  const pairs = []
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j, dist[i][j]])
+  // the order of the original distances, ties in the order they come
+  const order = pairs.map((_, k) => k).sort((p, q) => pairs[p][2] - pairs[q][2] || p - q)
+
+  const plotted = (x) => pairs.map(([i, j]) => Math.hypot(x[i][0] - x[j][0], x[i][1] - x[j][1]))
+  const stressOf = (d, fit) => {
+    let num = 0
+    let den = 0
+    d.forEach((v, k) => {
+      num += (v - fit[k]) ** 2
+      den += v * v
+    })
+    // a configuration with every point in one place has no stress to speak of: it is not a solution
+    return den > 1e-300 && Number.isFinite(num) ? Math.sqrt(num / den) : Infinity
+  }
+  const fitOf = (d) => {
+    const sorted = monotone(order.map((k) => d[k]))
+    const fit = new Array(d.length)
+    order.forEach((k, r) => (fit[k] = sorted[r]))
+    return fit
+  }
+
+  const run = (start) => {
+    let x = start.map((p) => [p[0], p[1]])
+    let d = plotted(x)
+    let fit = fitOf(d)
+    let stress = stressOf(d, fit)
+    for (let it = 0; it < maxIter; it++) {
+      // Guttman transform: x <- (1/n) B x
+      const next = Array.from({ length: n }, () => [0, 0])
+      const diag = new Array(n).fill(0)
+      pairs.forEach(([i, j], k) => {
+        if (d[k] <= 1e-12) return
+        const b = fit[k] / d[k]
+        diag[i] += b
+        diag[j] += b
+        next[i][0] -= b * x[j][0]
+        next[i][1] -= b * x[j][1]
+        next[j][0] -= b * x[i][0]
+        next[j][1] -= b * x[i][1]
+      })
+      for (let i = 0; i < n; i++) {
+        next[i][0] = (next[i][0] + diag[i] * x[i][0]) / n
+        next[i][1] = (next[i][1] + diag[i] * x[i][1]) / n
+      }
+      // centred and at a fixed size: otherwise the plot can shrink towards a point, which fits any order
+      const cx = next.reduce((acc, p) => acc + p[0], 0) / n
+      const cy = next.reduce((acc, p) => acc + p[1], 0) / n
+      let spread = 0
+      next.forEach((p) => {
+        p[0] -= cx
+        p[1] -= cy
+        spread += p[0] * p[0] + p[1] * p[1]
+      })
+      const unit = spread > 0 ? Math.sqrt(n / spread) : 1
+      next.forEach((p) => {
+        p[0] *= unit
+        p[1] *= unit
+      })
+      x = next
+      d = plotted(x)
+      fit = fitOf(d)
+      const after = stressOf(d, fit)
+      const done = Math.abs(stress - after) < 1e-9
+      stress = after
+      if (done) break
+    }
+    return { x, stress }
+  }
+
+  const rand = seeded(seed)
+  const candidates = []
+  const base = pcoa(dist, 2)
+  if (base) candidates.push(base.coords.map((c) => [c[0], c[1]]))
+  const scale = Math.max(...pairs.map((p) => p[2])) / 2 || 1
+  for (let s = 0; s < starts; s++) candidates.push(Array.from({ length: n }, () => [gaussian(rand) * scale * 0.5, gaussian(rand) * scale * 0.5]))
+  let best = null
+  candidates.forEach((c) => {
+    const r = run(c)
+    if (!best || r.stress < best.stress) best = r
+  })
+  // centred, and turned so that the first axis holds the largest spread
+  const mx = best.x.reduce((a, p) => a + p[0], 0) / n
+  const my = best.x.reduce((a, p) => a + p[1], 0) / n
+  const c = best.x.map((p) => [p[0] - mx, p[1] - my])
+  let sxx = 0
+  let syy = 0
+  let sxy = 0
+  c.forEach(([u, v]) => {
+    sxx += u * u
+    syy += v * v
+    sxy += u * v
+  })
+  const angle = 0.5 * Math.atan2(2 * sxy, sxx - syy)
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  return { coords: c.map(([u, v]) => [u * cos + v * sin, -u * sin + v * cos]), stress: best.stress }
+}
+
+/**
+ * PERMANOVA (Anderson 2001): do the groups differ in the centre of their distances?
+ * The p value is taken over seeded permutations of the group labels, (hits + 1) / (permutations + 1).
+ * @returns {{F, R2, p, dfBetween, dfWithin, groups, permutations}|null} null with fewer than 2 groups,
+ *   or when no group has a second sample to spare
+ */
+export function permanova(dist, labels, permutations = 999, seed = 1) {
+  const n = dist.length
+  const names = [...new Set(labels)]
+  const a = names.length
+  if (a < 2 || n - a < 1) return null
+  const index = new Map(names.map((g, i) => [g, i]))
+  const lab = labels.map((g) => index.get(g))
+  const size = new Array(a).fill(0)
+  lab.forEach((g) => size[g]++)
+  const sq = dist.map((row) => row.map((d) => d * d))
+  let total = 0
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) total += sq[i][j]
+  const ssTotal = total / n
+  const within = (l) => {
+    const sums = new Array(a).fill(0)
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (l[i] === l[j]) sums[l[i]] += sq[i][j]
+    return sums.reduce((acc, s, g) => acc + s / size[g], 0)
+  }
+  const statistic = (ssWithin) => ((ssTotal - ssWithin) / (a - 1)) / (ssWithin / (n - a))
+  const ssWithin = within(lab)
+  const F = statistic(ssWithin)
+  const rand = seeded(seed)
+  const shuffled = [...lab]
+  let hits = 0
+  for (let p = 0; p < permutations; p++) {
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1))
+      ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+    }
+    if (statistic(within(shuffled)) >= F - 1e-12) hits++
+  }
+  return {
+    F,
+    R2: (ssTotal - ssWithin) / ssTotal,
+    p: (hits + 1) / (permutations + 1),
+    dfBetween: a - 1,
+    dfWithin: n - a,
+    groups: a,
+    permutations,
+  }
+}
+
+/**
+ * Everything the chart needs from a table of abundances.
+ * @param rows [{abund: [...], group}] one per sample
+ * @param options {method: 'pcoa'|'nmds', distance, transform, permutations, axes: [0, 1]}
+ * @returns {{coords, titles, proportion, stress, test, problem}} coords[i] = [x, y] of sample i;
+ *   problem is a short text when it cannot be done
+ */
+export function ordinate(rows, { method = 'pcoa', distance = 'bray', transform = 'none', permutations = 999, axes = [0, 1], groups = true } = {}) {
+  const n = rows.length
+  if (n < 4) return { problem: { kind: 'few', text: 'At least 4 samples are needed' } }
+  if (n > MAX_SAMPLES) return { problem: { kind: 'many', text: `Too many samples for this (${n}): the limit is ${MAX_SAMPLES}` } }
+  const width = Math.max(...rows.map((r) => r.abund.length))
+  if (width < 2) return { problem: { kind: 'columns', text: 'Choose two or more abundance columns' } }
+  const table = abundanceTable(rows.map((r) => r.abund), transform)
+  const dist = distanceMatrix(table, distance)
+  let coords
+  let proportion = null
+  let stress = null
+  if (method === 'nmds') {
+    const r = nmds(dist)
+    coords = r.coords
+    stress = r.stress
+  } else {
+    const r = pcoa(dist, 3)
+    proportion = axes.map((a) => r.proportion[a])
+    coords = r.coords.map((c) => axes.map((a) => c[a]))
+  }
+  // the test uses the samples that have a group
+  const labels = rows.map((r) => r.group)
+  const keep = rows.map((_, i) => i).filter((i) => labels[i] !== undefined && labels[i] !== null && labels[i] !== '')
+  const test =
+    groups && keep.length >= 4
+      ? permanova(keep.map((i) => keep.map((j) => dist[i][j])), keep.map((i) => String(labels[i])), permutations)
+      : null
+  return { coords, proportion, stress, test, method, distance, axes, problem: null }
+}

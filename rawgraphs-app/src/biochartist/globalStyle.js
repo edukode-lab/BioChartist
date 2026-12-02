@@ -729,7 +729,8 @@ export function applyGlobalStyle(container, style, options = {}, colorInfo = nul
   const footerH = s.caption ? 30 : 0
 
   // 3. wrap existing content so it can be shifted without touching the chart
-  const inner = el('g', { transform: `translate(${pad}, ${headerH + pad})` })
+  // marked with the size of the chart's own canvas, so that what the style grew can be fitted back (fitCanvas.js)
+  const inner = el('g', { class: 'ig-inner', 'data-w': w, 'data-h': h, transform: `translate(${pad}, ${headerH + pad})` })
   while (svg.firstChild) inner.appendChild(svg.firstChild)
 
   const totalW = w + pad * 2

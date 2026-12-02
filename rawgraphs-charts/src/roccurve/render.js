@@ -1,7 +1,7 @@
 import * as d3 from 'd3'
 import { frame, axes, colorLegend } from '../statchart'
 import { pText } from '../significance/marks'
-import { positiveClass, rocCurve, delongTest } from './stats'
+import { positiveClass, rocCurve, prCurve, delongTest } from './stats'
 
 // BioChartist: receiver operating characteristic curves
 
@@ -11,6 +11,7 @@ export const aucText = (name, curve) =>
 
 export function render(svgNode, data, visualOptions, mapping, originalData, styles) {
   const {
+    curve: kind,
     positiveValue,
     lowerIsPositive,
     showDiagonal,
@@ -28,9 +29,14 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     data.map((d) => d.outcome),
     positiveValue
   )
+  const pr = kind === 'pr'
+  const stat = pr ? prCurve : rocCurve
+  // the two curves read their points differently: recall and precision, or 1 - specificity and sensitivity
+  const px = (p) => (pr ? p.recall : p.fpr)
+  const py = (p) => (pr ? p.precision : p.tpr)
   const curves = d3
     .groups(data, (d) => d.series)
-    .map(([name, rows]) => ({ name: String(name), color: rows[0].color, rows, roc: rocCurve(rows, { positive, lowerIsPositive }) }))
+    .map(([name, rows]) => ({ name: String(name), color: rows[0].color, rows, roc: stat(rows, { positive, lowerIsPositive }) }))
     .filter((c) => c.roc)
   const { svg, chartWidth, chartHeight } = frame(svgNode, visualOptions)
 
@@ -43,11 +49,11 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     xScale,
     yScale,
     styles,
-    xTitle: xTitle || '1 − specificity',
-    yTitle: yTitle || 'Sensitivity',
+    xTitle: xTitle || (pr ? 'Recall (sensitivity)' : '1 − specificity'),
+    yTitle: yTitle || (pr ? 'Precision' : 'Sensitivity'),
   })
-  if (!xTitle) titles.x.attr('class', 'ig-roc-xlabel')
-  if (!yTitle) titles.y.attr('class', 'ig-roc-ylabel')
+  if (!xTitle) titles.x.attr('class', pr ? 'ig-pr-xlabel' : 'ig-roc-xlabel')
+  if (!yTitle) titles.y.attr('class', pr ? 'ig-pr-ylabel' : 'ig-roc-ylabel')
 
   if (!curves.length) {
     svg
@@ -62,21 +68,25 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
   }
 
   if (showDiagonal) {
+    // chance: the diagonal of a ROC curve; in precision-recall, a precision equal to the share of positives
+    const base = pr ? yScale(curves[0].roc.prevalence) : null
     svg
       .append('line')
-      .attr('class', 'ig-roc-diagonal')
+      .attr('class', pr ? 'ig-pr-baseline' : 'ig-roc-diagonal')
       .attr('x1', xScale(0))
-      .attr('y1', yScale(0))
+      .attr('y1', pr ? base : yScale(0))
       .attr('x2', xScale(1))
-      .attr('y2', yScale(1))
+      .attr('y2', pr ? base : yScale(1))
       .attr('stroke', '#888888')
       .attr('stroke-dasharray', '5 4')
   }
 
+  // precision-recall steps: the precision of each cut holds over the recall it adds
   const line = d3
     .line()
-    .x((p) => xScale(p.fpr))
-    .y((p) => yScale(p.tpr))
+    .x((p) => xScale(px(p)))
+    .y((p) => yScale(py(p)))
+  if (pr) line.curve(d3.curveStepBefore)
   const layer = svg.append('g').attr('id', 'groups')
   curves.forEach((c) => {
     const color = colorScale(c.color)
@@ -85,7 +95,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
       one
         .append('path')
         .attr('class', 'ig-roc-area')
-        .attr('d', `${line(c.roc.points)}L${xScale(1)},${yScale(0)}Z`)
+        .attr('d', `${line(c.roc.points)}L${xScale(1)},${yScale(0)}L${xScale(0)},${yScale(0)}Z`)
         .attr('fill', color)
         .attr('fill-opacity', areaOpacity)
     }
@@ -100,8 +110,8 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
       one
         .append('circle')
         .attr('class', 'ig-roc-best')
-        .attr('cx', xScale(c.roc.best.fpr))
-        .attr('cy', yScale(c.roc.best.tpr))
+        .attr('cx', xScale(px(c.roc.best)))
+        .attr('cy', yScale(py(c.roc.best)))
         .attr('r', strokeWidth + 2.5)
         .attr('fill', color)
         .attr('stroke', '#ffffff')
@@ -113,6 +123,23 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
   const notes = []
   if (showAuc) {
     curves.forEach((c) => {
+      if (pr) {
+        notes.push({
+          cls: 'ig-pr-ap',
+          color: c.color,
+          data: { name: c.name, ap: c.roc.ap },
+          text: `${c.name}: AP = ${c.roc.ap.toFixed(3)}`,
+        })
+        if (!showBest) return
+        const { cut, precision, recall } = c.roc.best
+        const sign = lowerIsPositive ? '≤' : '≥'
+        notes.push({
+          cls: 'ig-pr-cut',
+          data: { cut, sign, prec: precision, rec: recall },
+          text: `cut ${sign} ${+cut.toPrecision(4)}: precision ${precision.toFixed(2)}, recall ${recall.toFixed(2)}`,
+        })
+        return
+      }
       notes.push({
         cls: 'ig-roc-auc',
         color: c.color,
@@ -130,7 +157,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     })
   }
   // every pair, when there are few enough to read
-  if (showDelong && curves.length > 1 && curves.length <= 3) {
+  if (!pr && showDelong && curves.length > 1 && curves.length <= 3) {
     curves.forEach((a, i) => {
       curves.slice(i + 1).forEach((b) => {
         // two scores of the same records are compared as such; two groups are independent
@@ -150,7 +177,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     const t = svg
       .append('text')
       .attr('class', note.cls)
-      .styles(note.cls === 'ig-roc-auc' ? styles.labelPrimary : styles.labelSecondary)
+      .styles(note.cls === 'ig-roc-auc' || note.cls === 'ig-pr-ap' ? styles.labelPrimary : styles.labelSecondary)
       .attr('x', left + side - 6)
       .attr('y', first + i * 13)
       .attr('text-anchor', 'end')

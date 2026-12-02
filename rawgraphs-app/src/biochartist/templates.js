@@ -123,18 +123,19 @@ function morphometrics() {
   return rows
 }
 
-// samples of three communities on two ordination axes: each group tilted and with its own spread
-function ordinationScores() {
-  const rand = rng(29)
-  const rows = []
-  ;[['Sitio A', -0.28, 0.1, 0.13, 0.05, -0.6], ['Sitio B', 0.12, -0.14, 0.11, 0.06, 0.5], ['Sitio C', 0.2, 0.22, 0.09, 0.05, 0.1]].forEach(([site, cx, cy, sa, sb, ang]) => {
-    for (let i = 1; i <= 18; i++) {
-      const u = normal(rand, 0, sa)
-      const v = normal(rand, 0, sb)
-      rows.push([site, `${site.slice(-1)}-${String(i).padStart(2, '0')}`, r2(cx + u * Math.cos(ang) - v * Math.sin(ang)), r2(cy + u * Math.sin(ang) + v * Math.cos(ang))])
-    }
-  })
-  return rows
+// seed mass of three invented habitats, a few skewed to the right
+function seedMass() {
+  const rand = rng(83)
+  return [['Bosque', 2.2], ['Pastizal', 1.6], ['Ribera', 2.9]].flatMap(([habitat, mu]) =>
+    Array.from({ length: 12 }, () => [habitat, r2(Math.exp(mu * 0.45 + normal(rand, 0, 0.35)) * 2)]))
+}
+
+// counts of four invented species in twelve samples of three habitats
+function abundanceTable() {
+  const rand = rng(61)
+  const habitats = [['Bosque', 'B', [12, 3, 1, 6]], ['Pastizal', 'P', [2, 10, 5, 1]], ['Ribera', 'R', [3, 2, 11, 8]]]
+  return habitats.flatMap(([habitat, code, means]) =>
+    Array.from({ length: 4 }, (_, i) => [habitat, `${code}-0${i + 1}`, ...means.map((m) => Math.round(m * (0.4 + rand() * 1.2)))]))
 }
 
 // intensities of 40 invented proteins in six control and six treated samples; a few change
@@ -570,9 +571,9 @@ const TEMPLATES = {
     map: { x: [2], y: [3], group: [0], color: [0] },
   },
   'igraphs.ordination': {
-    cols: [['sitio', 'site'], ['muestra', 'sample'], ['PCoA1', 'PCoA1'], ['PCoA2', 'PCoA2']],
-    rows: ordinationScores(),
-    map: { x: [2], y: [3], group: [0], color: [0] },
+    cols: [['hábitat', 'habitat'], ['muestra', 'sample'], ['sp01', 'sp01'], ['sp02', 'sp02'], ['sp03', 'sp03'], ['sp04', 'sp04']],
+    rows: abundanceTable(),
+    map: { group: [0], color: [0], label: [1], abundances: [2, 3, 4, 5] },
   },
   'igraphs.volcano': {
     cols: [['proteina', 'protein'], ['muestra', 'sample'], ['grupo', 'group'], ['intensidad', 'intensity']],
@@ -658,6 +659,26 @@ const TEMPLATES = {
     cols: [['grupo', 'group'], ['subgrupo', 'subgroup'], ['registros', 'records']],
     rows: surveyGroups(),
     map: { group: [0], subgroup: [1], size: [2] },
+  },
+  'igraphs.raincloud': {
+    cols: [['hábitat', 'habitat'], ['masa de la semilla (mg)', 'seed mass (mg)']],
+    rows: seedMass(),
+    map: { value: [1], group: [0] },
+  },
+  'igraphs.dumbbell': {
+    cols: [['sitio', 'site'], ['antes', 'before'], ['después', 'after']],
+    rows: [['Sitio 1', 8, 15], ['Sitio 2', 12, 14], ['Sitio 3', 5, 13], ['Sitio 4', 10, 9], ['Sitio 5', 7, 16], ['Sitio 6', 11, 18]],
+    map: { category: [0], value: [1], value2: [2] },
+  },
+  'igraphs.maplot': {
+    cols: [['proteina', 'protein'], ['muestra', 'sample'], ['grupo', 'group'], ['intensidad', 'intensity']],
+    rows: proteins(),
+    map: { feature: [0], condition: [2], measurement: [3] },
+  },
+  'igraphs.confusion': {
+    cols: [['clase real', 'actual class'], ['clase predicha', 'predicted class'], ['registros', 'records']],
+    rows: [['Especie A', 'Especie A', 40], ['Especie A', 'Especie B', 6], ['Especie A', 'Especie C', 2], ['Especie B', 'Especie A', 5], ['Especie B', 'Especie B', 35], ['Especie B', 'Especie C', 8], ['Especie C', 'Especie A', 1], ['Especie C', 'Especie B', 7], ['Especie C', 'Especie C', 41]],
+    map: { actual: [0], predicted: [1], size: [2] },
   },
   'igraphs.forestplot': {
     cols: [['estudio', 'study'], ['razon_de_momios', 'odds_ratio'], ['inferior', 'lower'], ['superior', 'upper'], ['tamano_muestra', 'sample_size'], ['region', 'region']],

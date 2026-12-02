@@ -87,6 +87,44 @@ export function rocCurve(rows, { positive, lowerIsPositive = false } = {}) {
 }
 
 /**
+ * Precision-recall curve of a score (every cut at once, tied scores together).
+ * @returns {null | {positives, negatives, prevalence, points, ap, best}} points go from (recall 0, precision 1)
+ *   to recall 1 as {recall, precision, cut}; ap is the average precision (the area under the curve
+ *   taken as steps, as scikit-learn's average_precision_score); best is the cut with the largest F1.
+ *   null without both classes.
+ */
+export function prCurve(rows, { positive, lowerIsPositive = false } = {}) {
+  const sign = lowerIsPositive ? -1 : 1
+  const clean = rows
+    .map((d) => ({ pos: text(d.outcome) === positive, known: text(d.outcome) !== '', s: sign * toNumber(d.score) }))
+    .filter((d) => d.known && Number.isFinite(d.s))
+  const m = clean.filter((d) => d.pos).length
+  const n = clean.length - m
+  if (!m || !n) return null
+  const sorted = [...clean].sort((a, b) => b.s - a.s)
+  const points = [{ recall: 0, precision: 1, cut: null }]
+  let tp = 0
+  let fp = 0
+  let ap = 0
+  let before = 0
+  let best = null
+  sorted.forEach((d, i) => {
+    if (d.pos) tp++
+    else fp++
+    if (i + 1 === sorted.length || sorted[i + 1].s !== d.s) {
+      const recall = tp / m
+      const precision = tp / (tp + fp)
+      ap += (recall - before) * precision
+      before = recall
+      const p = { recall, precision, cut: sign * d.s, f1: (2 * precision * recall) / (precision + recall || 1) }
+      points.push(p)
+      if (!best || p.f1 > best.f1) best = p
+    }
+  })
+  return { positives: m, negatives: n, prevalence: m / (m + n), points, ap, best }
+}
+
+/**
  * DeLong's test of two areas under ROC curves.
  * @param a, b    rows [{outcome, score, row}] of each curve
  * @param options those of rocCurve, plus paired: both scores belong to the same records (matched

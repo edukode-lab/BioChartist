@@ -122,6 +122,22 @@ export function translateNotes(node, lang) {
       t.textContent = translate(lang, `roc.${part}`)
     })
   })
+  ;['xlabel', 'ylabel'].forEach((part) => {
+    node.querySelectorAll(`text.ig-pr-${part}`).forEach((t) => {
+      t.textContent = translate(lang, `pr.${part}`)
+    })
+  })
+  node.querySelectorAll('text.ig-pr-ap').forEach((t) => {
+    t.textContent = translate(lang, 'pr.ap', { name: t.getAttribute('data-name'), ap: Number(t.getAttribute('data-ap')).toFixed(3) })
+  })
+  node.querySelectorAll('text.ig-pr-cut').forEach((t) => {
+    t.textContent = translate(lang, 'pr.cut', {
+      sign: t.getAttribute('data-sign'),
+      cut: String(+Number(t.getAttribute('data-cut')).toPrecision(4)),
+      prec: Number(t.getAttribute('data-prec')).toFixed(2),
+      rec: Number(t.getAttribute('data-rec')).toFixed(2),
+    })
+  })
   node.querySelectorAll('text.ig-roc-auc').forEach((t) => {
     const fixed = (name) => Number(t.getAttribute(`data-${name}`)).toFixed(3)
     let text = translate(lang, 'roc.auc', { name: t.getAttribute('data-name'), auc: fixed('auc') })
@@ -306,6 +322,58 @@ export function translateNotes(node, lang) {
   node.querySelectorAll('text.ig-funnel-few').forEach((t) => {
     t.textContent = translate(lang, 'funnel.few')
   })
+  node.querySelectorAll('text.ig-ord-message').forEach((t) => {
+    t.textContent = translate(lang, 'ord.message.' + t.getAttribute('data-kind'), { n: t.getAttribute('data-n') })
+  })
+  node.querySelectorAll('text.ig-ord-note').forEach((t) => {
+    const get = (name) => t.getAttribute(`data-${name}`)
+    if (t.classList.contains('ig-ord-note-2')) {
+      t.textContent = translate(lang, 'ord.note2', { f: get('f'), r2: get('r2'), p: Number(get('p')).toFixed(Number(get('p')) < 0.01 ? 4 : 3), perms: get('perms') })
+      return
+    }
+    const transform = get('transform') && get('transform') !== 'none' ? `, ${translate(lang, 'ord.transform.' + get('transform'))}` : ''
+    const parts = [
+      translate(lang, 'ord.note1', {
+        method: get('method') === 'nmds' ? 'NMDS' : 'PCoA',
+        distance: translate(lang, 'ord.dist.' + get('distance')),
+        transform,
+        n: get('n'),
+        species: get('species'),
+      }),
+    ]
+    if (get('stress')) parts.push(translate(lang, 'ord.stress', { stress: get('stress') }))
+    t.textContent = parts.join(' · ')
+  })
+  node.querySelectorAll('text.ig-conf-message').forEach((t) => {
+    t.textContent = translate(lang, 'conf.message')
+  })
+  ;['xlabel', 'ylabel'].forEach((part) => {
+    node.querySelectorAll(`text.ig-conf-${part}`).forEach((t) => {
+      t.textContent = translate(lang, part === 'xlabel' ? 'conf.predicted' : 'conf.actual', { name: t.getAttribute('data-name') })
+    })
+  })
+  node.querySelectorAll('text.ig-conf-head').forEach((t) => {
+    t.textContent = translate(lang, 'conf.' + t.getAttribute('data-key'))
+  })
+  node.querySelectorAll('text.ig-conf-note').forEach((t) => {
+    const get = (name) => t.getAttribute(`data-${name}`)
+    t.textContent = translate(lang, 'conf.note', { acc: get('acc'), bacc: get('bacc'), kappa: get('kappa'), f1: get('f1'), n: get('n') })
+  })
+  node.querySelectorAll('text.ig-ma-xlabel').forEach((t) => {
+    const name = t.getAttribute('data-name')
+    t.textContent = !name
+      ? translate(lang, 'ma.xlabel.raw')
+      : translate(lang, t.getAttribute('data-logged') === '1' ? 'ma.xlabel.name' : 'ma.xlabel.log10', { name })
+  })
+  node.querySelectorAll('text.ig-ma-ylabel').forEach((t) => {
+    t.textContent = translate(lang, 'ma.ylabel', { to: t.getAttribute('data-to'), from: t.getAttribute('data-from') })
+  })
+  node.querySelectorAll('text.ig-rain-message').forEach((t) => {
+    t.textContent = translate(lang, 'rain.message')
+  })
+  node.querySelectorAll('text.ig-dumbbell-message').forEach((t) => {
+    t.textContent = translate(lang, 'dumbbell.message')
+  })
   node.querySelectorAll('text.ig-subpies-message').forEach((t) => {
     t.textContent = translate(lang, 'subpies.message')
   })
@@ -359,10 +427,16 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style, 
     // stable keys for the parts, before the style or the language change anything
     tagParts(node.querySelector('svg'))
     translateNotes(node, lang)
-    // anything the chart drew beyond its canvas is brought back inside (Style > Size can turn this off)
-    if (!style || style.fitCanvas !== false) fitToCanvas(node.querySelector('svg'))
     const colors = colorCategories(viz, mappedData, mapping)
     const styled = style ? applyGlobalStyle(node, { ...style, shapeStroke: strokeFor(style, chart.metadata.id) || null }, options, colors) : { palette: null }
+    // anything the chart (or a bigger text size) pushed beyond its canvas is brought back inside; the
+    // figure's title and frame stay where they are (Style > Size can turn this off)
+    if (!style || style.fitCanvas !== false) {
+      const drawn = node.querySelector('svg')
+      const inner = drawn && Array.from(drawn.children).find((c) => c.getAttribute('class') === 'ig-inner')
+      if (inner) fitToCanvas(drawn, { root: inner, width: parseFloat(inner.getAttribute('data-w')), height: parseFloat(inner.getAttribute('data-h')) })
+      else fitToCanvas(drawn)
+    }
     const hasAxes = !!node.querySelector('.domain, .tick')
     // rectangles that are data (not the background, the frame or the legend): rounding applies to them
     const svg = node.querySelector('svg')
