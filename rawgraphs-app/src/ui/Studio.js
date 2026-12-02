@@ -41,12 +41,22 @@ export function PaneHead({ title, extra, children, collapsed, onToggle }) {
         {onToggle && (
           <button
             type="button"
-            className={S.iconBtn}
+            className={S.paneToggle}
             onClick={onToggle}
             aria-expanded={!collapsed}
+            aria-label={collapsed ? t('pane.expand') : t('pane.collapse')}
             title={collapsed ? t('pane.expand') : t('pane.collapse')}
           >
-            {collapsed ? '▴' : '▾'}
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <path
+                d={collapsed ? 'M4 11.5L9 6.5L14 11.5' : 'M4 6.5L9 11.5L14 6.5'}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </button>
         )}
       </div>

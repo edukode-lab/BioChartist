@@ -7,12 +7,13 @@
   justify-content: center;
   min-width: 0;
 }
+// chart switcher: icon + "Chart type / name" + a "Change" segment that reads as an action
 .chartPicker {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  max-width: 340px;
-  padding: 6px 12px;
+  gap: 10px;
+  max-width: 400px;
+  padding: 3px 3px 3px 12px;
   border: 1px solid var(--ig-border-strong);
   border-radius: 999px;
   background: var(--ig-surface);
@@ -22,18 +23,53 @@
   cursor: pointer;
 
   img {
+    flex-shrink: 0;
     width: 40px;
     height: 20px;
     object-fit: contain;
   }
-  span:first-of-type {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   &:hover {
     background: var(--ig-surface-2);
+    border-color: var(--ig-accent);
   }
+  &:hover .chartPickerAction {
+    background: var(--ig-accent);
+    color: #fff;
+  }
+}
+.chartPickerText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.15;
+  text-align: left;
+}
+.chartPickerLabel {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ig-text-3);
+}
+.chartPickerName {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chartPickerAction {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 5px;
+  padding: 6px 12px 6px 10px;
+  border-radius: 999px;
+  background: var(--ig-accent-soft);
+  color: var(--ig-accent);
+  font-size: 12px;
+  font-weight: 700;
+  transition: background 0.12s, color 0.12s;
 }
 .chartPickerOn {
   border-color: var(--ig-accent);
@@ -197,6 +233,28 @@
   }
   .btn {
     padding: 3px 10px;
+  }
+}
+// show/hide arrow of a pane header: big enough to hit and to see
+.paneToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: var(--ig-radius-sm);
+  background: var(--ig-surface);
+  color: var(--ig-text-2);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+
+  &:hover {
+    background: var(--ig-accent-soft);
+    border-color: var(--ig-accent);
+    color: var(--ig-text);
   }
 }
 .paneBody {

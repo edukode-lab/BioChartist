@@ -2,6 +2,8 @@
 
 export const es = {
   'top.pickChart': 'Elegir gráfico',
+  'top.chartType': 'Tipo de gráfico',
+  'top.changeChart': 'Cambiar',
   'top.history': 'Historial',
   'top.open': 'Abrir proyecto',
   'top.undo': 'Deshacer',
@@ -254,6 +256,8 @@ export const es = {
 
 export const en = {
   'top.pickChart': 'Choose a chart',
+  'top.chartType': 'Chart type',
+  'top.changeChart': 'Change',
   'top.history': 'History',
   'top.open': 'Open project',
   'top.undo': 'Undo',

@@ -124,8 +124,23 @@ export default function TopBar({
             title={t('edit.changeChart')}
           >
             {chartIcon && <img src={chartIcon} alt="" />}
-            <span>{chartName || t('top.pickChart')}</span>
-            <span aria-hidden="true">▾</span>
+            <span className={S.chartPickerText}>
+              <span className={S.chartPickerLabel}>{t('top.chartType')}</span>
+              <span className={S.chartPickerName}>{chartName || t('top.pickChart')}</span>
+            </span>
+            <span className={S.chartPickerAction}>
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M3 6h9.5M9.5 3L12.5 6L9.5 9M13 10H3.5M6.5 7L3.5 10L6.5 13"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              {t('top.changeChart')}
+            </span>
           </button>
         )}
       </div>
