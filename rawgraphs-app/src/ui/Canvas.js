@@ -8,6 +8,7 @@ import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../bio
 import { ALIGN_MODES, alignKeys, freeKeys, hiddenKeys, hideKeys, keepLocked, layerKeys, lockKeys, looksOf, rectsOf, rotateKeys, showHidden, styleKeys, startGroupDrag, startMarquee, unlockKeys } from '../biochartist/selection'
 import { findAxes } from '../biochartist/axesStyle'
 import { labelText, rowsOfPoints } from '../biochartist/pointRows'
+import { usePointCardEnabled } from '../biochartist/pointCardFlag'
 import PointCard, { PIN_MAX } from './PointCard'
 import { addAnnotation, ANN_TOOLS, annotationHandles, annotationKey, annotationSegments, constrainDrag, isAnnotationKey, nearestAnnotation, newAnnotation, refreshAnnotationNode, removeAnnotations, resizeAnnotation, resizeText, setAnnotationText } from '../biochartist/annotations'
 import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../biochartist/figurePick'
@@ -57,6 +58,7 @@ const ICONS = {
   toolArrow: 'M5 19L19 5 M10 5h9v9',
   toolRect: 'M5 6h14v12H5z',
   help: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 17v.01 M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4',
+  info: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 9h.01 M11 12h1v4h1',
   eyeOff: 'M10.585 10.587a2 2 0 0 0 2.829 2.828 M16.681 16.67a8.717 8.717 0 0 1 -4.681 1.33c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87 M3 3l18 18',
   eye: 'M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6',
   undo: 'M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1',
@@ -163,6 +165,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const [marquee, setMarquee] = useState(null) // screen rectangle while dragging
   const [marks, setMarks] = useState([]) // boxes around the selected parts, relative to the paper
   const [panning, setPanning] = useState(false)
+  const [cardOn, setCardOn] = usePointCardEnabled() // the card of the selected data points: off until turned on
   const [points, setPoints] = useState([]) // the selected parts that are data points, with their rows: [{ key, index, ambiguous }]
   const [hot, setHot] = useState(null) // the point the pointer is over in the card's list
   const [hotBox, setHotBox] = useState(null)
@@ -307,13 +310,13 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const measurePoints = () => {
     const svg = svgNow()
     const rows = data && data.dataset
-    if (!svg || !selected.length || !rows || !onMoveLabels) return setPoints([])
+    if (!cardOn || !svg || !selected.length || !rows || !onMoveLabels) return setPoints([])
     const byKey = new Map(Array.from(itemKeys(svg), ([n, k]) => [k, n]))
     const found = selected.map((k) => ({ key: k, datum: (byKey.get(k) || {}).__data__ })).filter((o) => o.datum && typeof o.datum === 'object' && !Array.isArray(o.datum))
     const match = rowsOfPoints(found.map((o) => o.datum), rows, mapping)
     return setPoints(found.map((o, i) => (match[i] ? { key: o.key, ...match[i] } : null)).filter(Boolean))
   }
-  useEffect(measurePoints, [selected, svgSize, data, mapping]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(measurePoints, [selected, svgSize, data, mapping, cardOn]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const node = hot && nodeOf(hot)
     const o = paper.current && originOf(paper.current)
@@ -807,7 +810,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
 
   return (
     <div ref={area} className={`${S.canvasArea} ${S.canvasFit}`}>
-      {points.length > 0 && data && data.dataset && (
+      {cardOn && points.length > 0 && data && data.dataset && (
         // a card over the top right corner of the canvas: it takes no room and stays in view while the figure scrolls
         <div className={S.infoDock}>
           <PointCard
@@ -1009,7 +1012,37 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                 </div>
                 <span className={S.toolCap}>{t('canvas.sec.hidden')}</span>
               </div>
+              <span className={S.toolSep} />
+              <div className={S.toolGroup}>
+                <div className={S.toolRow}>
+                  <button
+                    type="button"
+                    className={`${S.toolBtn} ${cardOn ? S.toolOn : ''}`}
+                    title={cardOn ? t('canvas.cardOff') : t('canvas.cardOn')}
+                    aria-label={cardOn ? t('canvas.cardOff') : t('canvas.cardOn')}
+                    aria-pressed={cardOn}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => setCardOn(!cardOn)}
+                  >
+                    <Icon name="info" />
+                  </button>
+                </div>
+                <span className={S.toolCap}>{t('canvas.sec.data')}</span>
+              </div>
             </div>
+          )}
+          {onMoveLabels && !rotate && (
+            <button
+              type="button"
+              className={`${S.zoomBtn} ${cardOn ? S.zoomOn : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center' }}
+              title={cardOn ? t('canvas.cardOff') : t('canvas.cardOn')}
+              aria-label={cardOn ? t('canvas.cardOff') : t('canvas.cardOn')}
+              aria-pressed={cardOn}
+              onClick={() => setCardOn(!cardOn)}
+            >
+              <Icon name="info" size={14} />
+            </button>
           )}
           {onOpenEditor && (
             <button type="button" className={`${S.zoomBtn} ${S.editorBtn}`} onClick={onOpenEditor} title={t('editor.openHint')}>
@@ -1112,9 +1145,12 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         )}
         {marks.map((m) => {
           const locked = lockedList.includes(m.key)
-          // centred on the part, a little larger than it, and never smaller than a point can be picked by
-          const w = Math.max(m.width + 6, 18)
-          const h = Math.max(m.height + 6, 18)
+          // a small part, like a data point, gets a square about two and a half times its size, centred on it;
+          // a bigger one gets its own outline a little apart from it
+          const small = Math.max(m.width, m.height) < 20
+          const side = Math.max(m.width, m.height) + 14
+          const w = small ? side : Math.max(m.width + 6, 18)
+          const h = small ? side : Math.max(m.height + 6, 18)
           return (
             <div
               key={m.key}
@@ -1126,8 +1162,6 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                 height: h,
                 border: `1.5px solid ${locked ? '#b45309' : '#2563eb'}`,
                 borderRadius: 2,
-                // a white edge on both sides, so the box shows over dark and light parts alike
-                boxShadow: '0 0 0 1px rgba(255,255,255,0.9), inset 0 0 0 1px rgba(255,255,255,0.45)',
                 boxSizing: 'border-box',
                 pointerEvents: 'none',
               }}
