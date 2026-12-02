@@ -3,6 +3,10 @@
 export const es = {
   'top.pickChart': 'Elegir gráfico',
   'top.chartType': 'Tipo de gráfico',
+  'canvas.sec.turn': 'Girar',
+  'canvas.sec.arrange': 'Organizar',
+  'canvas.sec.style': 'Estilo',
+  'canvas.zoomGroup': 'Zoom',
   'top.changeChart': 'Cambiar',
   'top.history': 'Historial',
   'top.open': 'Abrir proyecto',
@@ -257,6 +261,10 @@ export const es = {
 export const en = {
   'top.pickChart': 'Choose a chart',
   'top.chartType': 'Chart type',
+  'canvas.sec.turn': 'Turn',
+  'canvas.sec.arrange': 'Arrange',
+  'canvas.sec.style': 'Style',
+  'canvas.zoomGroup': 'Zoom',
   'top.changeChart': 'Change',
   'top.history': 'History',
   'top.open': 'Open project',

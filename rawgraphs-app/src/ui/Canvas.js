@@ -38,12 +38,24 @@ const ICONS = {
   lock: 'M3.5 7.5h9v6h-9z M5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2',
   unlock: 'M3.5 7.5h9v6h-9z M5.5 7.5v-2a2.5 2.5 0 0 1 5 0',
   ungroup: 'M2.5 2.5h5v5h-5z M8.5 8.5h5v5h-5z',
+  turnLeft: 'M3 8a5 5 0 1 0 1.8-3.85 M3 2.5v3h3',
+  turnRight: 'M13 8a5 5 0 1 1-1.8-3.85 M13 2.5v3h-3',
+  clear: 'M3.5 3.5l9 9 M12.5 3.5l-9 9',
+  minus: 'M3.5 8h9',
+  plus: 'M3.5 8h9 M8 3.5v9',
 }
-const Icon = ({ name }) => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges" aria-hidden="true">
-    <path d={ICONS[name]} />
-  </svg>
-)
+// curves and diagonals look jagged with crisp edges: they are drawn smooth
+const SMOOTH_ICONS = ['turnLeft', 'turnRight', 'clear', 'minus', 'plus']
+const Icon = ({ name }) =>
+  SMOOTH_ICONS.includes(name) ? (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={ICONS[name]} />
+    </svg>
+  ) : (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges" aria-hidden="true">
+      <path d={ICONS[name]} />
+    </svg>
+  )
 
 // a button that opens a small list of actions under it
 function MenuButton({ icon, label, disabled, open, onOpen, children }) {
@@ -51,7 +63,7 @@ function MenuButton({ icon, label, disabled, open, onOpen, children }) {
     <span style={{ position: 'relative', display: 'inline-block' }}>
       <button
         type="button"
-        className={S.zoomBtn}
+        className={`${S.toolBtn} ${S.toolBtnMenu}`}
         disabled={disabled}
         title={label}
         aria-label={label}
@@ -59,7 +71,6 @@ function MenuButton({ icon, label, disabled, open, onOpen, children }) {
         aria-expanded={open}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={onOpen}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
       >
         <Icon name={icon} />
         <span aria-hidden="true" style={{ fontSize: 9 }}>▾</span>
@@ -192,7 +203,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   let scale = fit ? 1 : zoom
   if (fit && svgSize && box) {
     const pad = 2 * (PAPER_PAD + 20)
-    scale = Math.min(fitUp ? STEPS[STEPS.length - 1] : 1, (box.w - pad) / svgSize.w, (box.h - pad - 30) / svgSize.h)
+    // room kept for the tool bar (taller in the figure editor) and for the zoom pill over the lower corner
+    const reserve = (rotate ? 68 : 30) + 34
+    scale = Math.min(fitUp ? STEPS[STEPS.length - 1] : 1, (box.w - pad) / svgSize.w, (box.h - pad - reserve) / svgSize.h)
     scale = Math.max(0.1, scale)
   }
 
@@ -454,13 +467,13 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   return (
     <div ref={area} className={`${S.canvasArea} ${S.canvasFit}`}>
       {svgSize && !hidden && (
-        <div className={S.zoomBar}>
+        <div className={`${S.zoomBar} ${rotate && onMoveLabels ? S.zoomBarTools : ''}`}>
           {onMoveLabels && (
             // always in its place (hidden until something is moved), so the other buttons never shift under the pointer
             <button
               type="button"
               className={S.zoomBtn}
-              style={{ marginRight: 'auto', visibility: moved ? 'visible' : 'hidden' }}
+              style={{ marginRight: rotate ? 8 : 'auto', visibility: moved ? 'visible' : 'hidden' }}
               tabIndex={moved ? 0 : -1}
               onClick={() => onMoveLabels(keepLocked(offsets, lockedList))}
             >
@@ -468,131 +481,124 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
             </button>
           )}
           {rotate && onMoveLabels && (
-            <span className={S.turnBox}>
-              <button type="button" className={S.zoomBtn} disabled={!selected.length} title={t('canvas.turnLeft')} onClick={() => turn(-90)}>
-                ⟲
-              </button>
-              <button type="button" className={S.zoomBtn} disabled={!selected.length} title={t('canvas.turnRight')} onClick={() => turn(90)}>
-                ⟳
-              </button>
-              <input
-                type="number"
-                className={S.turnInput}
-                disabled={!selected.length}
-                value={draft !== null ? draft : selected.length ? angle : ''}
-                title={t('canvas.turnAngle')}
-                aria-label={t('canvas.turnAngle')}
-                onChange={(e) => {
-                  // the figure follows every keystroke
-                  setDraft(e.target.value)
-                  const v = parseFloat(e.target.value)
-                  if (Number.isFinite(v)) turn(v - angleNow())
-                }}
-                onBlur={() => setDraft(null)}
-                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-              />
-              <span>°</span>
-            </span>
+            <div className={S.toolBar} role="toolbar" aria-label={t('editor.title')}>
+              <div className={S.toolGroup}>
+                <div className={S.toolRow}>
+                  <button type="button" className={S.toolBtn} disabled={!selected.length} title={t('canvas.turnLeft')} aria-label={t('canvas.turnLeft')} onClick={() => turn(-90)}>
+                    <Icon name="turnLeft" />
+                  </button>
+                  <button type="button" className={S.toolBtn} disabled={!selected.length} title={t('canvas.turnRight')} aria-label={t('canvas.turnRight')} onClick={() => turn(90)}>
+                    <Icon name="turnRight" />
+                  </button>
+                  <input
+                    type="number"
+                    className={`${S.turnInput} ${S.toolInput}`}
+                    disabled={!selected.length}
+                    value={draft !== null ? draft : selected.length ? angle : ''}
+                    title={t('canvas.turnAngle')}
+                    aria-label={t('canvas.turnAngle')}
+                    onChange={(e) => {
+                      // the figure follows every keystroke
+                      setDraft(e.target.value)
+                      const v = parseFloat(e.target.value)
+                      if (Number.isFinite(v)) turn(v - angleNow())
+                    }}
+                    onBlur={() => setDraft(null)}
+                    onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                  />
+                  <span className={S.toolUnit}>°</span>
+                </div>
+                <span className={S.toolCap}>{t('canvas.sec.turn')}</span>
+              </div>
+              <span className={S.toolSep} />
+              <div className={S.toolGroup}>
+                <div className={S.toolRow}>
+                  <MenuButton icon="align" label={t('canvas.align')} disabled={selected.length < 2} open={menu === 'align'} onOpen={() => setMenu(menu === 'align' ? null : 'align')}>
+                    {ALIGN_MODES.map((m) => (
+                      <MenuItem key={m} icon={m} label={t('canvas.align.' + m)} disabled={selected.length < (m.startsWith('distribute') ? 3 : 2)} onClick={() => align(m)} />
+                    ))}
+                  </MenuButton>
+                  {onGroups && (
+                    <MenuButton icon="group" label={t('canvas.group')} disabled={selected.length < 2 && !inGroup} open={menu === 'group'} onOpen={() => setMenu(menu === 'group' ? null : 'group')}>
+                      <MenuItem icon="group" label={t('canvas.group.make')} disabled={selected.length < 2 || oneGroup} onClick={group} />
+                      <MenuItem icon="ungroup" label={t('canvas.group.break')} disabled={!inGroup} onClick={ungroup} />
+                    </MenuButton>
+                  )}
+                  {onLock && (
+                    <button
+                      type="button"
+                      className={`${S.toolBtn} ${allLocked ? S.toolOn : ''}`}
+                      disabled={!selected.length}
+                      title={allLocked ? t('canvas.unlock') : t('canvas.lock')}
+                      aria-label={allLocked ? t('canvas.unlock') : t('canvas.lock')}
+                      aria-pressed={allLocked}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={toggleLock}
+                    >
+                      <Icon name={allLocked ? 'unlock' : 'lock'} />
+                    </button>
+                  )}
+                </div>
+                <span className={S.toolCap}>{t('canvas.sec.arrange')}</span>
+              </div>
+              <span className={S.toolSep} />
+              <div className={S.toolGroup}>
+                <div className={S.toolRow}>
+                  <label className={S.toolSwatch} title={t('canvas.look.fill')}>
+                    <input type="color" disabled={!look} value={look ? look.fill : '#888888'} onChange={(e) => restyle({ fill: e.target.value })} />
+                    {t('canvas.look.fillShort')}
+                  </label>
+                  <label className={S.toolSwatch} title={t('canvas.look.stroke')}>
+                    <input type="color" disabled={!look} value={look ? look.stroke : '#ffffff'} onChange={(e) => restyle({ stroke: e.target.value, strokeWidth: look && look.strokeWidth ? look.strokeWidth : 1 })} />
+                    {t('canvas.look.strokeShort')}
+                  </label>
+                  <input
+                    type="number"
+                    className={`${S.turnInput} ${S.toolInput}`}
+                    min={0}
+                    max={20}
+                    step={0.5}
+                    disabled={!look}
+                    value={look ? look.strokeWidth : ''}
+                    title={t('canvas.look.width')}
+                    aria-label={t('canvas.look.width')}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value)
+                      if (Number.isFinite(v)) restyle({ strokeWidth: v, ...(look && !look.strokeWidth ? { stroke: look.stroke } : {}) })
+                    }}
+                  />
+                  <span className={S.toolUnit}>px</span>
+                  <input
+                    type="number"
+                    className={`${S.turnInput} ${S.toolInput}`}
+                    min={0}
+                    max={100}
+                    step={5}
+                    disabled={!look}
+                    value={look ? look.opacity : ''}
+                    title={t('canvas.look.opacity')}
+                    aria-label={t('canvas.look.opacity')}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value)
+                      if (Number.isFinite(v)) restyle({ opacity: Math.max(0, Math.min(100, v)) })
+                    }}
+                  />
+                  <span className={S.toolUnit}>%</span>
+                  <button
+                    type="button"
+                    className={S.toolBtn}
+                    disabled={!look}
+                    title={t('canvas.look.reset')}
+                    aria-label={t('canvas.look.reset')}
+                    onClick={() => restyle({ fill: null, stroke: null, strokeWidth: null, opacity: null })}
+                  >
+                    <Icon name="clear" />
+                  </button>
+                </div>
+                <span className={S.toolCap}>{t('canvas.sec.style')}</span>
+              </div>
+            </div>
           )}
-          {rotate && onMoveLabels && (
-            <span className={S.turnBox}>
-              <MenuButton icon="align" label={t('canvas.align')} disabled={selected.length < 2} open={menu === 'align'} onOpen={() => setMenu(menu === 'align' ? null : 'align')}>
-                {ALIGN_MODES.map((m) => (
-                  <MenuItem key={m} icon={m} label={t('canvas.align.' + m)} disabled={selected.length < (m.startsWith('distribute') ? 3 : 2)} onClick={() => align(m)} />
-                ))}
-              </MenuButton>
-              {onLock && (
-                <button
-                  type="button"
-                  className={S.zoomBtn}
-                  disabled={!selected.length}
-                  title={allLocked ? t('canvas.unlock') : t('canvas.lock')}
-                  aria-label={allLocked ? t('canvas.unlock') : t('canvas.lock')}
-                  aria-pressed={allLocked}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={toggleLock}
-                  style={{ display: 'inline-flex', alignItems: 'center' }}
-                >
-                  <Icon name={allLocked ? 'unlock' : 'lock'} />
-                </button>
-              )}
-              {onGroups && (
-                <MenuButton icon="group" label={t('canvas.group')} disabled={selected.length < 2 && !inGroup} open={menu === 'group'} onOpen={() => setMenu(menu === 'group' ? null : 'group')}>
-                  <MenuItem icon="group" label={t('canvas.group.make')} disabled={selected.length < 2 || oneGroup} onClick={group} />
-                  <MenuItem icon="ungroup" label={t('canvas.group.break')} disabled={!inGroup} onClick={ungroup} />
-                </MenuButton>
-              )}
-            </span>
-          )}
-          {rotate && onMoveLabels && (
-            <span className={S.turnBox}>
-              <label title={t('canvas.look.fill')}>
-                {t('canvas.look.fillShort')}
-                <input type="color" disabled={!look} value={look ? look.fill : '#888888'} onChange={(e) => restyle({ fill: e.target.value })} />
-              </label>
-              <label title={t('canvas.look.stroke')}>
-                {t('canvas.look.strokeShort')}
-                <input type="color" disabled={!look} value={look ? look.stroke : '#ffffff'} onChange={(e) => restyle({ stroke: e.target.value, strokeWidth: look && look.strokeWidth ? look.strokeWidth : 1 })} />
-              </label>
-              <input
-                type="number"
-                className={S.turnInput}
-                min={0}
-                max={20}
-                step={0.5}
-                disabled={!look}
-                value={look ? look.strokeWidth : ''}
-                title={t('canvas.look.width')}
-                aria-label={t('canvas.look.width')}
-                onChange={(e) => {
-                  const v = parseFloat(e.target.value)
-                  if (Number.isFinite(v)) restyle({ strokeWidth: v, ...(look && !look.strokeWidth ? { stroke: look.stroke } : {}) })
-                }}
-              />
-              <input
-                type="number"
-                className={S.turnInput}
-                min={0}
-                max={100}
-                step={5}
-                disabled={!look}
-                value={look ? look.opacity : ''}
-                title={t('canvas.look.opacity')}
-                aria-label={t('canvas.look.opacity')}
-                onChange={(e) => {
-                  const v = parseFloat(e.target.value)
-                  if (Number.isFinite(v)) restyle({ opacity: Math.max(0, Math.min(100, v)) })
-                }}
-              />
-              <span>%</span>
-              <button
-                type="button"
-                className={S.zoomBtn}
-                disabled={!look}
-                title={t('canvas.look.reset')}
-                onClick={() => restyle({ fill: null, stroke: null, strokeWidth: null, opacity: null })}
-              >
-                ⌫
-              </button>
-            </span>
-          )}
-          <button type="button" className={S.zoomBtn} title={t('canvas.zoomOut')} onClick={() => setZoom(nextStep(scale, -1))}>
-            −
-          </button>
-          <button type="button" className={S.zoomBtn} title={t('canvas.zoomIn')} onClick={() => setZoom(nextStep(scale, 1))}>
-            +
-          </button>
-          <button type="button" className={`${S.zoomBtn} ${fit ? S.zoomOn : ''}`} onClick={() => setZoom('fit')}>
-            {t('canvas.fit')}
-          </button>
-          {zoomLevels.map((z) => (
-            <button key={z} type="button" className={`${S.zoomBtn} ${zoom === z ? S.zoomOn : ''}`} onClick={() => setZoom(z)}>
-              {Math.round(z * 100)}%
-            </button>
-          ))}
-          <span className={S.small} title={onMoveLabels ? t('canvas.dragHint') : undefined}>
-            {svgSize.w} × {svgSize.h} px · {Math.round(scale * 100)}%
-          </span>
           {onOpenEditor && (
             <button type="button" className={`${S.zoomBtn} ${S.editorBtn}`} onClick={onOpenEditor} title={t('editor.openHint')}>
               {EDITOR_ICON}
@@ -731,6 +737,33 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
           />
         )}
       </div>
+      {svgSize && !hidden && (
+        // a floating pill over the lower corner: it takes no room, and stays in view while the figure scrolls
+        <div className={S.zoomDock}>
+          <div className={S.zoomPill} role="group" aria-label={t('canvas.zoomGroup')}>
+            <span className={S.pillSize} title={onMoveLabels ? t('canvas.dragHint') : undefined}>
+              {svgSize.w} × {svgSize.h} px
+            </span>
+            <span className={S.pillSep} />
+            <button type="button" className={S.pillIcon} title={t('canvas.zoomOut')} aria-label={t('canvas.zoomOut')} onClick={() => setZoom(nextStep(scale, -1))}>
+              <Icon name="minus" />
+            </button>
+            <span className={S.pillPct}>{Math.round(scale * 100)}%</span>
+            <button type="button" className={S.pillIcon} title={t('canvas.zoomIn')} aria-label={t('canvas.zoomIn')} onClick={() => setZoom(nextStep(scale, 1))}>
+              <Icon name="plus" />
+            </button>
+            <span className={S.pillSep} />
+            <button type="button" className={`${S.pillBtn} ${fit ? S.zoomOn : ''}`} onClick={() => setZoom('fit')}>
+              {t('canvas.fit')}
+            </button>
+            {zoomLevels.map((z) => (
+              <button key={z} type="button" className={`${S.pillBtn} ${zoom === z ? S.zoomOn : ''}`} onClick={() => setZoom(z)}>
+                {Math.round(z * 100)}%
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -1312,6 +1312,216 @@ td.gridActive {
   color: var(--ig-accent);
 }
 
+// ---- figure editor tool bar: sections with a caption, one thin separator between them
+.zoomBarTools {
+  justify-content: center;
+}
+.toolBar {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--ig-surface);
+  border: 1px solid var(--ig-border);
+  border-radius: 12px;
+}
+.toolGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 6px;
+}
+.toolRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+}
+.toolCap {
+  font-size: 11px;
+  line-height: 1;
+  text-align: center;
+  color: var(--ig-text-3);
+}
+.toolSep {
+  width: 1px;
+  margin: 2px 4px;
+  background: var(--ig-border);
+}
+.toolBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ig-text-2);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+  &:hover:not(:disabled) {
+    background: var(--ig-surface-2);
+    color: var(--ig-text);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ig-accent);
+    outline-offset: 1px;
+  }
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+.toolBtnMenu::after {
+  content: '';
+  border: 3.5px solid transparent;
+  border-top-color: currentColor;
+  border-bottom: 0;
+}
+.toolOn {
+  background: var(--ig-accent-soft);
+  color: var(--ig-accent);
+}
+.toolInput {
+  width: 52px;
+  height: 28px;
+  padding: 0 4px;
+  text-align: center;
+}
+.toolUnit {
+  margin: 0 4px 0 1px;
+  font-size: 12px;
+  color: var(--ig-text-3);
+}
+.toolSwatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 8px 0 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--ig-text-2);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+
+  input[type='color'] {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--ig-border-strong);
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type='color']::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  input[type='color']::-webkit-color-swatch {
+    border: 0;
+    border-radius: 5px;
+  }
+  &:hover {
+    background: var(--ig-surface-2);
+    color: var(--ig-text);
+  }
+}
+
+// ---- zoom pill: over the lower right corner of the canvas, out of the layout
+.zoomDock {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  align-self: stretch;
+  flex-shrink: 0;
+  height: 0;
+  margin-top: auto;
+  margin-bottom: calc(-1 * var(--ig-space-3));
+  pointer-events: none;
+}
+.zoomPill {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  background: var(--ig-surface);
+  border: 1px solid var(--ig-border);
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+  font-size: 12px;
+  color: var(--ig-text-2);
+  pointer-events: auto;
+}
+.pillSize {
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ig-text-3);
+  white-space: nowrap;
+}
+.pillPct {
+  min-width: 40px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ig-text);
+}
+.pillSep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--ig-border);
+}
+.pillIcon,
+.pillBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ig-text-2);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+
+  &:hover {
+    background: var(--ig-accent-soft);
+    color: var(--ig-accent);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ig-accent);
+    outline-offset: 1px;
+  }
+}
+.pillIcon {
+  width: 24px;
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+.pillBtn {
+  padding: 0 8px;
+  font-size: 12px;
+  border: 0;
+
+  &.zoomOn {
+    background: var(--ig-accent-soft);
+    color: var(--ig-accent);
+  }
+}
+
 // inputs never overflow narrow panes
 .fieldRow {
   grid-template-columns: minmax(64px, 90px) minmax(0, 1fr);
