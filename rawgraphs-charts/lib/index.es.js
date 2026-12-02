@@ -16440,7 +16440,7 @@ const metadata$t = {
   categories: ['correlations'],
   // two ways to feed it: a table of abundances (the ordination is computed here), or two axes already computed
   requiredSets: [['abundances'], ['x', 'y']],
-  description: 'Samples placed by two axes of an ordination, with one confidence ellipse per group and an optional centroid. Give it a table of abundances (samples by species) and it computes the distances, the PCoA or NMDS and the PERMANOVA between groups, or give it two axes you already have. The two axes keep the same scale, so distances mean the same in both directions.',
+  description: 'Samples placed by two axes of an ordination, with one confidence ellipse per group and an optional centroid. Give it a table of abundances (samples by species) and it computes the distances, the PCoA or NMDS, the PERMANOVA between groups and for each pair of groups, and PERMDISP (whether the groups differ in spread), or give it two axes you already have. The two axes keep the same scale, so distances mean the same in both directions.',
   code: 'https://github.com/rawgraphs/rawgraphs-charts',
   tutorial: ''
 };
@@ -16844,8 +16844,286 @@ function drawArrows(svg, tips, {
   });
 }
 
+// BioChartist: hierarchical clustering of the rows and columns of a matrix, no dependencies.
+// The merges follow the conventions of scipy.cluster.hierarchy.linkage so they can be compared.
+
+const sum = v => v.reduce((a, b) => a + b, 0);
+const mean$2 = v => sum(v) / v.length;
+
+/** Distance between two vectors. metric: euclidean | cityblock | correlation | braycurtis */
+function distance(a, b, metric = 'euclidean') {
+  const n = a.length;
+  switch (metric) {
+    case 'cityblock':
+      return sum(a.map((x, i) => Math.abs(x - b[i])));
+    case 'braycurtis':
+      {
+        const den = sum(a.map((x, i) => Math.abs(x + b[i])));
+        return den === 0 ? 0 : sum(a.map((x, i) => Math.abs(x - b[i]))) / den;
+      }
+    case 'correlation':
+      {
+        const ma = mean$2(a);
+        const mb = mean$2(b);
+        let ab = 0;
+        let aa = 0;
+        let bb = 0;
+        for (let i = 0; i < n; i++) {
+          ab += (a[i] - ma) * (b[i] - mb);
+          aa += (a[i] - ma) ** 2;
+          bb += (b[i] - mb) ** 2;
+        }
+        return aa > 0 && bb > 0 ? 1 - ab / Math.sqrt(aa * bb) : 0;
+      }
+    default:
+      return Math.sqrt(sum(a.map((x, i) => (x - b[i]) ** 2)));
+  }
+}
+
+/** Square matrix of the distances between the vectors. */
+function distanceMatrix$1(vectors, metric = 'euclidean') {
+  const n = vectors.length;
+  const d = Array.from({
+    length: n
+  }, () => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) d[i][j] = d[j][i] = distance(vectors[i], vectors[j], metric);
+  }
+  return d;
+}
+
+/**
+ * Agglomerative clustering from a distance matrix.
+ * method: average (UPGMA) | complete | single | ward (the distances must be euclidean)
+ * @returns {number[][]} n - 1 rows [a, b, distance, size]; the leaves are 0..n-1 and the cluster
+ *   made in row i is n + i, with a < b in every row (the linkage matrix of SciPy)
+ */
+function linkage(dist, method = 'average') {
+  const n = dist.length;
+  if (n < 2) return [];
+  const d = new Map();
+  const key = (i, j) => i < j ? `${i}|${j}` : `${j}|${i}`;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) d.set(key(i, j), dist[i][j]);
+  const size = new Map(Array.from({
+    length: n
+  }, (_, i) => [i, 1]));
+  let active = Array.from({
+    length: n
+  }, (_, i) => i);
+  const rows = [];
+  for (let step = 0; step < n - 1; step++) {
+    let best = Infinity;
+    let bi = -1;
+    let bj = -1;
+    for (let x = 0; x < active.length; x++) {
+      for (let y = x + 1; y < active.length; y++) {
+        const v = d.get(key(active[x], active[y]));
+        if (v < best) {
+          best = v;
+          bi = active[x];
+          bj = active[y];
+        }
+      }
+    }
+    const id = n + step;
+    const ni = size.get(bi);
+    const nj = size.get(bj);
+    active.forEach(k => {
+      if (k === bi || k === bj) return;
+      const dik = d.get(key(bi, k));
+      const djk = d.get(key(bj, k));
+      const nk = size.get(k);
+      let v;
+      if (method === 'single') v = Math.min(dik, djk);else if (method === 'complete') v = Math.max(dik, djk);else if (method === 'ward') v = Math.sqrt(Math.max(0, ((ni + nk) * dik * dik + (nj + nk) * djk * djk - nk * best * best) / (ni + nj + nk)));else v = (ni * dik + nj * djk) / (ni + nj);
+      d.set(key(id, k), v);
+    });
+    size.set(id, ni + nj);
+    active = active.filter(k => k !== bi && k !== bj).concat(id);
+    rows.push([Math.min(bi, bj), Math.max(bi, bj), best, ni + nj]);
+  }
+  return rows;
+}
+
+/** Order of the leaves: the first of the two joined clusters comes first (as leaves_list of SciPy). */
+function leafOrder(Z) {
+  const n = Z.length + 1;
+  if (n === 1) return [0];
+  const walk = id => id < n ? [id] : [...walk(Z[id - n][0]), ...walk(Z[id - n][1])];
+  return walk(2 * n - 2);
+}
+
+/**
+ * The segments of the dendrogram: each merge joins two branches at its distance.
+ * @returns {{a: {pos, h}, b: {pos, h}, h}[]} pos is the place along the leaves (0 = the first leaf)
+ *   and h the height each branch starts from (0 for a leaf)
+ */
+function dendrogramSegments(Z) {
+  const n = Z.length + 1;
+  const order = leafOrder(Z);
+  const place = new Map(order.map((leaf, i) => [leaf, i]));
+  const at = new Map();
+  const node = id => id < n ? {
+    pos: place.get(id),
+    h: 0
+  } : at.get(id);
+  const out = [];
+  Z.forEach(([a, b, h], i) => {
+    const na = node(a);
+    const nb = node(b);
+    out.push({
+      a: na,
+      b: nb,
+      h
+    });
+    at.set(n + i, {
+      pos: (na.pos + nb.pos) / 2,
+      h
+    });
+  });
+  return out;
+}
+
+/** Standardise a matrix by rows or columns as z scores (n - 1); missing values (null) are left alone. */
+function zScore(matrix, by) {
+  if (by !== 'rows' && by !== 'columns') return matrix.map(r => r.slice());
+  const lines = by === 'rows' ? matrix : matrix[0].map((_, j) => matrix.map(r => r[j]));
+  const scaled = lines.map(line => {
+    const v = line.filter(x => Number.isFinite(x));
+    if (v.length < 2) return line.map(x => Number.isFinite(x) ? 0 : x);
+    const m = mean$2(v);
+    const sd = Math.sqrt(sum(v.map(x => (x - m) ** 2)) / (v.length - 1));
+    return line.map(x => Number.isFinite(x) ? sd > 0 ? (x - m) / sd : 0 : x);
+  });
+  return by === 'rows' ? scaled : matrix.map((_, i) => scaled.map(col => col[i]));
+}
+
+// BioChartist: pairwise correlations of numeric variables
+
+/** Ranks starting at 1; tied values share the mean of their ranks. */
+function ranks(values) {
+  const order = values.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
+  const out = new Array(values.length);
+  for (let i = 0; i < order.length;) {
+    let j = i;
+    while (j + 1 < order.length && order[j + 1][0] === order[i][0]) j++;
+    for (let k = i; k <= j; k++) out[order[k][1]] = (i + j) / 2 + 1;
+    i = j + 1;
+  }
+  return out;
+}
+function pearson(x, y) {
+  const n = x.length;
+  let mx = 0;
+  let my = 0;
+  for (let i = 0; i < n; i++) {
+    mx += x[i] / n;
+    my += y[i] / n;
+  }
+  let sxy = 0;
+  let sxx = 0;
+  let syy = 0;
+  for (let i = 0; i < n; i++) {
+    sxy += (x[i] - mx) * (y[i] - my);
+    sxx += (x[i] - mx) * (x[i] - mx);
+    syy += (y[i] - my) * (y[i] - my);
+  }
+  if (!(sxx > 0) || !(syy > 0)) return NaN;
+  return Math.max(-1, Math.min(1, sxy / Math.sqrt(sxx * syy)));
+}
+
+/**
+ * The correlation of two columns over the rows where both have a number.
+ * @returns {{r: number, n: number, p: number}} p is two-sided, from t with n - 2 degrees of freedom
+ */
+function correlate(a, b, method = 'pearson') {
+  let x = [];
+  let y = [];
+  for (let i = 0; i < a.length; i++) {
+    if (Number.isFinite(a[i]) && Number.isFinite(b[i])) {
+      x.push(a[i]);
+      y.push(b[i]);
+    }
+  }
+  const n = x.length;
+  if (n < 3) return {
+    r: NaN,
+    n,
+    p: NaN
+  };
+  if (method === 'spearman') {
+    x = ranks(x);
+    y = ranks(y);
+  }
+  const r = pearson(x, y);
+  if (!Number.isFinite(r)) return {
+    r,
+    n,
+    p: NaN
+  };
+  const left = 1 - r * r;
+  const p = left <= 1e-15 ? 0 : tTwoSided(r * Math.sqrt((n - 2) / left), n - 2);
+  return {
+    r,
+    n,
+    p
+  };
+}
+
+/** Benjamini-Hochberg adjusted p-values (false discovery rate). */
+function benjaminiHochberg(ps) {
+  const order = ps.map((p, i) => [p, i]).filter(([p]) => Number.isFinite(p)).sort((x, y) => y[0] - x[0]);
+  const m = order.length;
+  const out = ps.map(() => NaN);
+  let running = 1;
+  order.forEach(([p, i], r) => {
+    running = Math.min(running, p * m / (m - r));
+    out[i] = running;
+  });
+  return out;
+}
+
+/**
+ * Every pair of columns. The p-values are adjusted over the distinct pairs.
+ * @returns {{r, n, p, adjusted}[][]} the diagonal has r = 1
+ */
+function correlationMatrix(columns, {
+  method = 'pearson',
+  adjust = 'none'
+} = {}) {
+  const k = columns.length;
+  const m = Array.from({
+    length: k
+  }, () => new Array(k));
+  const pairs = [];
+  for (let i = 0; i < k; i++) {
+    m[i][i] = {
+      r: 1,
+      n: columns[i].filter(Number.isFinite).length,
+      p: NaN,
+      adjusted: NaN
+    };
+    for (let j = i + 1; j < k; j++) pairs.push([i, j, correlate(columns[i], columns[j], method)]);
+  }
+  const ps = pairs.map(q => q[2].p);
+  const adjusted = adjust === 'holm' ? holm(ps) : adjust === 'bh' ? benjaminiHochberg(ps) : ps;
+  pairs.forEach(([i, j, c], q) => {
+    m[i][j] = m[j][i] = {
+      ...c,
+      adjusted: adjusted[q]
+    };
+  });
+  return m;
+}
+
+/** Order that puts the variables that vary together side by side (average linkage on 1 - r). */
+function similarOrder(matrix) {
+  const dist = matrix.map(row => row.map(c => Number.isFinite(c.r) ? 1 - c.r : 1));
+  return matrix.length < 3 ? matrix.map((_, i) => i) : leafOrder(linkage(dist, 'average'));
+}
+
 // BioChartist: ordination of a table of abundances (one row per sample, one column per species):
-// distances between the samples, PCoA, non-metric NMDS and the PERMANOVA test between groups.
+// distances between the samples, PCoA, non-metric NMDS, the PERMANOVA test between groups (also pair by pair)
+// and PERMDISP, the test of the spread of each group.
 // the samples PCoA and NMDS can take in the browser (the eigen problem grows with the cube of them)
 const MAX_SAMPLES = 300;
 const reading = v => {
@@ -16889,7 +17167,7 @@ function pairDistance(a, b, kind) {
 }
 
 /** The n x n matrix of distances (bray, jaccard, euclidean or hellinger) between the rows of the table. */
-function distanceMatrix$1(table, kind = 'bray') {
+function distanceMatrix(table, kind = 'bray') {
   let x = table;
   if (kind === 'hellinger') {
     x = table.map(r => {
@@ -17148,6 +17426,151 @@ function permanova(dist, labels, permutations = 999, seed = 1) {
   };
 }
 
+/** The p values adjusted for several tests: holm, bh (false discovery rate) or none. */
+function adjustP(ps, adjust = 'holm') {
+  return adjust === 'holm' ? holm(ps) : adjust === 'bh' ? benjaminiHochberg(ps) : ps.slice();
+}
+
+/**
+ * PERMANOVA for every pair of groups, each on the samples of those two groups only, with the p values
+ * adjusted for the number of pairs.
+ * @returns {Array<{a, b, F, R2, p, pAdj, n}>} in the order the groups first appear
+ */
+function pairwisePermanova(dist, labels, permutations = 999, seed = 1, adjust = 'holm') {
+  const names = [...new Set(labels)];
+  const out = [];
+  for (let i = 0; i < names.length; i++) {
+    for (let j = i + 1; j < names.length; j++) {
+      const keep = labels.map((g, k) => k).filter(k => labels[k] === names[i] || labels[k] === names[j]);
+      const r = permanova(keep.map(x => keep.map(y => dist[x][y])), keep.map(k => labels[k]), permutations, seed);
+      out.push({
+        a: names[i],
+        b: names[j],
+        n: keep.length,
+        F: r ? r.F : NaN,
+        R2: r ? r.R2 : NaN,
+        p: r ? r.p : NaN
+      });
+    }
+  }
+  const adjusted = adjustP(out.map(o => o.p), adjust);
+  out.forEach((o, k) => o.pAdj = adjusted[k]);
+  return out;
+}
+
+/**
+ * The distance of each sample to the centroid of its group, worked out in the space of the PCoA of the
+ * distances with every axis (Anderson 2006, as betadisper in vegan): the axes of negative eigenvalues,
+ * which a non-Euclidean distance such as Bray-Curtis has, take their part away.
+ * @returns {number[]} one per sample
+ */
+function distancesToCentroid(dist, labels) {
+  const n = dist.length;
+  const a = dist.map(row => row.map(d => -0.5 * d * d));
+  const rowMean = a.map(row => row.reduce((x, y) => x + y, 0) / n);
+  const grand = rowMean.reduce((x, y) => x + y, 0) / n;
+  const g = a.map((row, i) => row.map((v, j) => v - rowMean[i] - rowMean[j] + grand));
+  const {
+    values,
+    vectors
+  } = jacobiEigen(g);
+  const top = Math.max(...values.map(Math.abs), 1e-300);
+  const axes = values.map((v, c) => ({
+    v,
+    c
+  })).filter(({
+    v
+  }) => Math.abs(v) > 1e-10 * top);
+  const coords = axes.map(({
+    v,
+    c
+  }) => vectors[c].map(x => x * Math.sqrt(Math.abs(v))));
+  const names = [...new Set(labels)];
+  const centre = new Map(names.map(name => {
+    const members = labels.map((l, i) => i).filter(i => labels[i] === name);
+    return [name, coords.map(axis => members.reduce((acc, i) => acc + axis[i], 0) / members.length)];
+  }));
+  return labels.map((l, i) => {
+    const c = centre.get(l);
+    let sum = 0;
+    axes.forEach(({
+      v
+    }, k) => sum += Math.sign(v) * (coords[k][i] - c[k]) ** 2);
+    return Math.sqrt(Math.abs(sum));
+  });
+}
+
+// one-way ANOVA F of some values by group
+function anovaF(values, lab, a) {
+  const n = values.length;
+  const sum = new Array(a).fill(0);
+  const size = new Array(a).fill(0);
+  values.forEach((v, i) => {
+    sum[lab[i]] += v;
+    size[lab[i]]++;
+  });
+  const mean = values.reduce((x, y) => x + y, 0) / n;
+  let between = 0;
+  for (let g = 0; g < a; g++) if (size[g]) between += size[g] * (sum[g] / size[g] - mean) ** 2;
+  let within = 0;
+  values.forEach((v, i) => within += (v - sum[lab[i]] / size[lab[i]]) ** 2);
+  return within > 0 ? between / (a - 1) / (within / (n - a)) : between > 0 ? Infinity : 0;
+}
+
+/**
+ * PERMDISP (Anderson 2006): do the groups differ in how spread their samples are? An ANOVA of the
+ * distances to the group centroids, with the p value over seeded permutations of its residuals (as
+ * permutest.betadisper in vegan). A significant PERMANOVA can come from a difference in spread alone; this
+ * tells the two apart, and the spread is itself the beta diversity of each group.
+ * @returns {{F, p, pF, dfBetween, dfWithin, permutations, spread: Array<{group, n, mean}>}|null}
+ */
+function permdisp(dist, labels, permutations = 999, seed = 1) {
+  const n = dist.length;
+  const names = [...new Set(labels)];
+  const a = names.length;
+  if (a < 2 || n - a < 1) return null;
+  const z = distancesToCentroid(dist, labels);
+  const index = new Map(names.map((g, i) => [g, i]));
+  const lab = labels.map(g => index.get(g));
+  const F = anovaF(z, lab, a);
+  // under the null the groups do not matter: the residuals from the group means are shuffled among the
+  // samples and the ANOVA is fitted to them alone
+  const sum = new Array(a).fill(0);
+  const size = new Array(a).fill(0);
+  z.forEach((v, i) => {
+    sum[lab[i]] += v;
+    size[lab[i]]++;
+  });
+  const fitted = lab.map(g => sum[g] / size[g]);
+  const resid = z.map((v, i) => v - fitted[i]);
+  const rand = seeded(seed);
+  const order = z.map((_, i) => i);
+  let hits = 0;
+  for (let p = 0; p < permutations; p++) {
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    if (anovaF(order.map(k => resid[k]), lab, a) >= F - 1e-12) hits++;
+  }
+  return {
+    F,
+    p: (hits + 1) / (permutations + 1),
+    pF: Number.isFinite(F) ? fUpper(F, a - 1, n - a) : 0,
+    dfBetween: a - 1,
+    dfWithin: n - a,
+    permutations,
+    spread: names.map(g => {
+      const own = z.filter((_, i) => labels[i] === g);
+      return {
+        group: g,
+        n: own.length,
+        mean: own.reduce((x, y) => x + y, 0) / own.length
+      };
+    })
+  };
+}
+
 /**
  * Everything the chart needs from a table of abundances.
  * @param rows [{abund: [...], group}] one per sample
@@ -17161,7 +17584,10 @@ function ordinate(rows, {
   transform = 'none',
   permutations = 999,
   axes = [0, 1],
-  groups = true
+  groups = true,
+  dispersion = true,
+  pairs = true,
+  adjust = 'holm'
 } = {}) {
   const n = rows.length;
   if (n < 4) return {
@@ -17184,7 +17610,7 @@ function ordinate(rows, {
     }
   };
   const table = abundanceTable(rows.map(r => r.abund), transform);
-  const dist = distanceMatrix$1(table, distance);
+  const dist = distanceMatrix(table, distance);
   let coords;
   let proportion = null;
   let stress = null;
@@ -17200,12 +17626,20 @@ function ordinate(rows, {
   // the test uses the samples that have a group
   const labels = rows.map(r => r.group);
   const keep = rows.map((_, i) => i).filter(i => labels[i] !== undefined && labels[i] !== null && labels[i] !== '');
-  const test = groups && keep.length >= 4 ? permanova(keep.map(i => keep.map(j => dist[i][j])), keep.map(i => String(labels[i])), permutations) : null;
+  const sub = keep.map(i => keep.map(j => dist[i][j]));
+  const subLabels = keep.map(i => String(labels[i]));
+  const test = groups && keep.length >= 4 ? permanova(sub, subLabels, permutations) : null;
+  const disp = test && dispersion ? permdisp(sub, subLabels, permutations) : null;
+  // with two groups the pair is the whole test
+  const pairTests = test && pairs && test.groups > 2 ? pairwisePermanova(sub, subLabels, permutations, 1, adjust) : null;
   return {
     coords,
     proportion,
     stress,
     test,
+    disp,
+    pairs: pairTests,
+    adjust,
     method,
     distance,
     axes,
@@ -17246,6 +17680,9 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     transform,
     axisPair,
     permutations,
+    showDispersion,
+    showPairs,
+    pairAdjust,
     showNote
   } = visualOptions;
 
@@ -17261,7 +17698,10 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
       transform,
       permutations: Math.max(99, Math.round(permutations) || 999),
       axes: pair,
-      groups: !!mapping.group.value
+      groups: !!mapping.group.value,
+      dispersion: showDispersion !== false,
+      pairs: showPairs !== false,
+      adjust: pairAdjust || 'holm'
     });
     if (!solved.problem) rows = data.map((d, i) => ({
       ...d,
@@ -17270,7 +17710,7 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     }));
   }
   const axisName = k => !solved || solved.problem ? '' : solved.method === 'nmds' ? `NMDS ${k + 1}` : `PCoA ${solved.axes[k] + 1} (${(100 * solved.proportion[k]).toFixed(1)} %)`;
-  const noteLines = fromTable && showNote && solved && !solved.problem ? solved.test ? 2 : 1 : 0;
+  const noteLines = fromTable && showNote && solved && !solved.problem ? 1 + (solved.test ? 1 : 0) + (solved.disp ? 1 : 0) + (solved.pairs ? solved.pairs.length : 0) : 0;
   const valid = rows.filter(d => Number.isFinite(d.x) && Number.isFinite(d.y));
   const withEllipse = ellipseKind === 'data' || ellipseKind === 'mean';
   const groups = d3.groups(valid, d => d.group).map(([group, rows]) => {
@@ -17336,6 +17776,21 @@ function render$t(svgNode, data, visualOptions, mapping, originalData, styles) {
     if (test) {
       note(1).attr('data-f', num(test.F)).attr('data-r2', num(test.R2)).attr('data-p', test.p.toPrecision(3)).attr('data-perms', test.permutations).text(`PERMANOVA: pseudo-F = ${num(test.F)}, R² = ${num(test.R2)}, p = ${test.p.toFixed(test.p < 0.01 ? 4 : 3)} (${test.permutations} permutations)`);
     }
+    const pText = p => p.toFixed(p < 0.01 ? 4 : 3);
+    let line = test ? 2 : 1;
+    const disp = solved.disp;
+    if (disp) {
+      const spread = disp.spread.map(s => `${s.group} ${num(s.mean)}`).join(', ');
+      note(line++).attr('class', 'ig-ord-note ig-ord-note-3').attr('data-f', num(disp.F)).attr('data-p', disp.p.toPrecision(3)).attr('data-spread', JSON.stringify(disp.spread.map(s => [s.group, num(s.mean)]))).text(`PERMDISP: F = ${num(disp.F)}, p = ${pText(disp.p)} · distance to centroid: ${spread}`);
+    }
+    const adjustName = {
+      holm: 'Holm',
+      bh: 'FDR',
+      none: 'unadjusted'
+    }[solved.adjust] || 'Holm';
+    (solved.pairs || []).forEach(o => {
+      note(line++).attr('class', 'ig-ord-note ig-ord-pair').attr('data-a', o.a).attr('data-b', o.b).attr('data-f', num(o.F)).attr('data-r2', num(o.R2)).attr('data-p', o.pAdj.toPrecision(3)).attr('data-adjust', solved.adjust).text(`${o.a} vs ${o.b}: pseudo-F = ${num(o.F)}, R² = ${num(o.R2)}, p (${adjustName}) = ${pText(o.pAdj)}`);
+    });
   }
   if (showZeroLines) {
     const zero = svg.append('g').attr('class', 'ig-ord-zero');
@@ -17516,6 +17971,40 @@ const visualOptions$t = {
     label: 'Permutations of the PERMANOVA',
     default: 999,
     group: 'chart',
+    requiredDimensions: ['abundances', 'group']
+  },
+  showDispersion: {
+    type: 'boolean',
+    label: 'PERMDISP: test whether the groups differ in spread',
+    default: true,
+    group: 'chart',
+    requiredDimensions: ['abundances', 'group']
+  },
+  showPairs: {
+    type: 'boolean',
+    label: 'PERMANOVA for each pair of groups (3 or more groups)',
+    default: true,
+    group: 'chart',
+    requiredDimensions: ['abundances', 'group']
+  },
+  pairAdjust: {
+    type: 'text',
+    label: 'Correction of the pairs',
+    group: 'chart',
+    options: [{
+      label: 'Holm',
+      value: 'holm'
+    }, {
+      label: 'Benjamini-Hochberg (FDR)',
+      value: 'bh'
+    }, {
+      label: 'None',
+      value: 'none'
+    }],
+    default: 'holm',
+    disabled: {
+      showPairs: false
+    },
     requiredDimensions: ['abundances', 'group']
   },
   showNote: {
@@ -17737,7 +18226,7 @@ const mapData$r = function (data, mapping, dataTypes, dimensions) {
 
 // BioChartist: Gaussian kernel density estimate of a list of numbers, no dependencies.
 
-const mean$2 = v => v.reduce((a, b) => a + b, 0) / v.length;
+const mean$1 = v => v.reduce((a, b) => a + b, 0) / v.length;
 
 /** Linear-interpolated quantile of a sorted list (the same rule as numpy percentile). */
 function quantileSorted(sorted, p) {
@@ -17755,7 +18244,7 @@ function silvermanBandwidth(values, smoothing = 100) {
   const v = values.filter(Number.isFinite).sort((a, b) => a - b);
   const n = v.length;
   if (n < 2) return NaN;
-  const m = mean$2(v);
+  const m = mean$1(v);
   const sd = Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (n - 1));
   const iqr = quantileSorted(v, 0.75) - quantileSorted(v, 0.25);
   const spread = Math.min(sd, iqr / 1.34) || sd;
@@ -18503,159 +18992,6 @@ const mapData$p = function (data, mapping, dataTypes, dimensions) {
   }), d => d[mapping.rows.value] + '\u0001' + d[mapping.columns.value]).map(d => d[1]);
 };
 
-// BioChartist: hierarchical clustering of the rows and columns of a matrix, no dependencies.
-// The merges follow the conventions of scipy.cluster.hierarchy.linkage so they can be compared.
-
-const sum = v => v.reduce((a, b) => a + b, 0);
-const mean$1 = v => sum(v) / v.length;
-
-/** Distance between two vectors. metric: euclidean | cityblock | correlation | braycurtis */
-function distance(a, b, metric = 'euclidean') {
-  const n = a.length;
-  switch (metric) {
-    case 'cityblock':
-      return sum(a.map((x, i) => Math.abs(x - b[i])));
-    case 'braycurtis':
-      {
-        const den = sum(a.map((x, i) => Math.abs(x + b[i])));
-        return den === 0 ? 0 : sum(a.map((x, i) => Math.abs(x - b[i]))) / den;
-      }
-    case 'correlation':
-      {
-        const ma = mean$1(a);
-        const mb = mean$1(b);
-        let ab = 0;
-        let aa = 0;
-        let bb = 0;
-        for (let i = 0; i < n; i++) {
-          ab += (a[i] - ma) * (b[i] - mb);
-          aa += (a[i] - ma) ** 2;
-          bb += (b[i] - mb) ** 2;
-        }
-        return aa > 0 && bb > 0 ? 1 - ab / Math.sqrt(aa * bb) : 0;
-      }
-    default:
-      return Math.sqrt(sum(a.map((x, i) => (x - b[i]) ** 2)));
-  }
-}
-
-/** Square matrix of the distances between the vectors. */
-function distanceMatrix(vectors, metric = 'euclidean') {
-  const n = vectors.length;
-  const d = Array.from({
-    length: n
-  }, () => new Array(n).fill(0));
-  for (let i = 0; i < n; i++) {
-    for (let j = i + 1; j < n; j++) d[i][j] = d[j][i] = distance(vectors[i], vectors[j], metric);
-  }
-  return d;
-}
-
-/**
- * Agglomerative clustering from a distance matrix.
- * method: average (UPGMA) | complete | single | ward (the distances must be euclidean)
- * @returns {number[][]} n - 1 rows [a, b, distance, size]; the leaves are 0..n-1 and the cluster
- *   made in row i is n + i, with a < b in every row (the linkage matrix of SciPy)
- */
-function linkage(dist, method = 'average') {
-  const n = dist.length;
-  if (n < 2) return [];
-  const d = new Map();
-  const key = (i, j) => i < j ? `${i}|${j}` : `${j}|${i}`;
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) d.set(key(i, j), dist[i][j]);
-  const size = new Map(Array.from({
-    length: n
-  }, (_, i) => [i, 1]));
-  let active = Array.from({
-    length: n
-  }, (_, i) => i);
-  const rows = [];
-  for (let step = 0; step < n - 1; step++) {
-    let best = Infinity;
-    let bi = -1;
-    let bj = -1;
-    for (let x = 0; x < active.length; x++) {
-      for (let y = x + 1; y < active.length; y++) {
-        const v = d.get(key(active[x], active[y]));
-        if (v < best) {
-          best = v;
-          bi = active[x];
-          bj = active[y];
-        }
-      }
-    }
-    const id = n + step;
-    const ni = size.get(bi);
-    const nj = size.get(bj);
-    active.forEach(k => {
-      if (k === bi || k === bj) return;
-      const dik = d.get(key(bi, k));
-      const djk = d.get(key(bj, k));
-      const nk = size.get(k);
-      let v;
-      if (method === 'single') v = Math.min(dik, djk);else if (method === 'complete') v = Math.max(dik, djk);else if (method === 'ward') v = Math.sqrt(Math.max(0, ((ni + nk) * dik * dik + (nj + nk) * djk * djk - nk * best * best) / (ni + nj + nk)));else v = (ni * dik + nj * djk) / (ni + nj);
-      d.set(key(id, k), v);
-    });
-    size.set(id, ni + nj);
-    active = active.filter(k => k !== bi && k !== bj).concat(id);
-    rows.push([Math.min(bi, bj), Math.max(bi, bj), best, ni + nj]);
-  }
-  return rows;
-}
-
-/** Order of the leaves: the first of the two joined clusters comes first (as leaves_list of SciPy). */
-function leafOrder(Z) {
-  const n = Z.length + 1;
-  if (n === 1) return [0];
-  const walk = id => id < n ? [id] : [...walk(Z[id - n][0]), ...walk(Z[id - n][1])];
-  return walk(2 * n - 2);
-}
-
-/**
- * The segments of the dendrogram: each merge joins two branches at its distance.
- * @returns {{a: {pos, h}, b: {pos, h}, h}[]} pos is the place along the leaves (0 = the first leaf)
- *   and h the height each branch starts from (0 for a leaf)
- */
-function dendrogramSegments(Z) {
-  const n = Z.length + 1;
-  const order = leafOrder(Z);
-  const place = new Map(order.map((leaf, i) => [leaf, i]));
-  const at = new Map();
-  const node = id => id < n ? {
-    pos: place.get(id),
-    h: 0
-  } : at.get(id);
-  const out = [];
-  Z.forEach(([a, b, h], i) => {
-    const na = node(a);
-    const nb = node(b);
-    out.push({
-      a: na,
-      b: nb,
-      h
-    });
-    at.set(n + i, {
-      pos: (na.pos + nb.pos) / 2,
-      h
-    });
-  });
-  return out;
-}
-
-/** Standardise a matrix by rows or columns as z scores (n - 1); missing values (null) are left alone. */
-function zScore(matrix, by) {
-  if (by !== 'rows' && by !== 'columns') return matrix.map(r => r.slice());
-  const lines = by === 'rows' ? matrix : matrix[0].map((_, j) => matrix.map(r => r[j]));
-  const scaled = lines.map(line => {
-    const v = line.filter(x => Number.isFinite(x));
-    if (v.length < 2) return line.map(x => Number.isFinite(x) ? 0 : x);
-    const m = mean$1(v);
-    const sd = Math.sqrt(sum(v.map(x => (x - m) ** 2)) / (v.length - 1));
-    return line.map(x => Number.isFinite(x) ? sd > 0 ? (x - m) / sd : 0 : x);
-  });
-  return by === 'rows' ? scaled : matrix.map((_, i) => scaled.map(col => col[i]));
-}
-
 // BioChartist: heat map whose rows and columns are grouped by similarity, with their dendrograms
 
 const textWidth$1 = text => String(text).length * 6.2;
@@ -18674,7 +19010,7 @@ function clusterLines(lines, metric, method) {
   };
   const vectors = lines.map(l => l.map(v => Number.isFinite(v) ? v : 0));
   // Ward needs Euclidean distances
-  const Z = linkage(distanceMatrix(vectors, metric), method === 'ward' && metric !== 'euclidean' ? 'average' : method);
+  const Z = linkage(distanceMatrix$1(vectors, metric), method === 'ward' && metric !== 'euclidean' ? 'average' : method);
   return {
     order: leafOrder(Z),
     Z
@@ -19582,130 +19918,6 @@ const mapData$n = function (data, mapping) {
     label: read(d, 'label')
   }));
 };
-
-// BioChartist: pairwise correlations of numeric variables
-
-/** Ranks starting at 1; tied values share the mean of their ranks. */
-function ranks(values) {
-  const order = values.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
-  const out = new Array(values.length);
-  for (let i = 0; i < order.length;) {
-    let j = i;
-    while (j + 1 < order.length && order[j + 1][0] === order[i][0]) j++;
-    for (let k = i; k <= j; k++) out[order[k][1]] = (i + j) / 2 + 1;
-    i = j + 1;
-  }
-  return out;
-}
-function pearson(x, y) {
-  const n = x.length;
-  let mx = 0;
-  let my = 0;
-  for (let i = 0; i < n; i++) {
-    mx += x[i] / n;
-    my += y[i] / n;
-  }
-  let sxy = 0;
-  let sxx = 0;
-  let syy = 0;
-  for (let i = 0; i < n; i++) {
-    sxy += (x[i] - mx) * (y[i] - my);
-    sxx += (x[i] - mx) * (x[i] - mx);
-    syy += (y[i] - my) * (y[i] - my);
-  }
-  if (!(sxx > 0) || !(syy > 0)) return NaN;
-  return Math.max(-1, Math.min(1, sxy / Math.sqrt(sxx * syy)));
-}
-
-/**
- * The correlation of two columns over the rows where both have a number.
- * @returns {{r: number, n: number, p: number}} p is two-sided, from t with n - 2 degrees of freedom
- */
-function correlate(a, b, method = 'pearson') {
-  let x = [];
-  let y = [];
-  for (let i = 0; i < a.length; i++) {
-    if (Number.isFinite(a[i]) && Number.isFinite(b[i])) {
-      x.push(a[i]);
-      y.push(b[i]);
-    }
-  }
-  const n = x.length;
-  if (n < 3) return {
-    r: NaN,
-    n,
-    p: NaN
-  };
-  if (method === 'spearman') {
-    x = ranks(x);
-    y = ranks(y);
-  }
-  const r = pearson(x, y);
-  if (!Number.isFinite(r)) return {
-    r,
-    n,
-    p: NaN
-  };
-  const left = 1 - r * r;
-  const p = left <= 1e-15 ? 0 : tTwoSided(r * Math.sqrt((n - 2) / left), n - 2);
-  return {
-    r,
-    n,
-    p
-  };
-}
-
-/** Benjamini-Hochberg adjusted p-values (false discovery rate). */
-function benjaminiHochberg(ps) {
-  const order = ps.map((p, i) => [p, i]).filter(([p]) => Number.isFinite(p)).sort((x, y) => y[0] - x[0]);
-  const m = order.length;
-  const out = ps.map(() => NaN);
-  let running = 1;
-  order.forEach(([p, i], r) => {
-    running = Math.min(running, p * m / (m - r));
-    out[i] = running;
-  });
-  return out;
-}
-
-/**
- * Every pair of columns. The p-values are adjusted over the distinct pairs.
- * @returns {{r, n, p, adjusted}[][]} the diagonal has r = 1
- */
-function correlationMatrix(columns, {
-  method = 'pearson',
-  adjust = 'none'
-} = {}) {
-  const k = columns.length;
-  const m = Array.from({
-    length: k
-  }, () => new Array(k));
-  const pairs = [];
-  for (let i = 0; i < k; i++) {
-    m[i][i] = {
-      r: 1,
-      n: columns[i].filter(Number.isFinite).length,
-      p: NaN,
-      adjusted: NaN
-    };
-    for (let j = i + 1; j < k; j++) pairs.push([i, j, correlate(columns[i], columns[j], method)]);
-  }
-  const ps = pairs.map(q => q[2].p);
-  const adjusted = adjust === 'holm' ? holm(ps) : adjust === 'bh' ? benjaminiHochberg(ps) : ps;
-  pairs.forEach(([i, j, c], q) => {
-    m[i][j] = m[j][i] = {
-      ...c,
-      adjusted: adjusted[q]
-    };
-  });
-  return m;
-}
-
-/** Order that puts the variables that vary together side by side (average linkage on 1 - r). */
-function similarOrder(matrix) {
-  const dist = matrix.map(row => row.map(c => Number.isFinite(c.r) ? 1 - c.r : 1));
-  return matrix.length < 3 ? matrix.map((_, i) => i) : leafOrder(linkage(dist, 'average'));
-}
 
 // BioChartist: the points of a volcano plot and their class.
 const REFERENCE = /^(control|ctrl|ctl|contr[oó]l|referen|ref$|basal|base|wt$|wild|mock|veh|untreated|sin[ _-]|no[ _-]?trat)/i;

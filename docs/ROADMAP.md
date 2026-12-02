@@ -1,7 +1,7 @@
 # Hoja de ruta de BioChartist
 
 Lo que falta por hacer, ordenado por prioridad. Se actualiza al terminar cada punto.
-Última revisión: 2026-12-01.
+Última revisión: 2026-12-02.
 
 ## 1. Gráficos nuevos
 
@@ -90,8 +90,15 @@ deshacer y rehacer).
 
 Una edición hecha justo después de deshacer abre su propio paso (comprobado en la aplicación).
 
-Descartado: añadir anotaciones (texto, flechas, recuadros) dentro de la aplicación. La idea es
-exportar la figura y añadir esos elementos en PowerPoint.
+Hecho después (2026-12-01/02): anotaciones (textos, líneas, flechas y rectángulos) con tiradores para cambiar su
+tamaño, orden de capas, botón Ocultar y grupo de partes ocultas, deshacer y rehacer en el editor, un recuadro por
+cada parte seleccionada, panel de atajos y la tarjeta de punto (la fila de la tabla de un punto seleccionado, un
+resumen para varios y «fijar como etiqueta»; apagada por defecto).
+
+2026-12-02: la barra del editor queda centrada sobre la figura («Restablecer etiquetas» pasó a ser un botón de
+Organizar); el botón Datos se desactiva en los gráficos cuyas partes no son filas de la tabla (Sankey, aluvial...);
+el rectángulo de selección toma lo que queda entero dentro (Alt al soltar: todo lo que toca), Ctrl + arrastrar lo dibuja
+aunque empiece sobre el gráfico y Ctrl + A selecciona todo.
 
 ## 4. Verificaciones
 
@@ -118,11 +125,12 @@ servidor de desarrollo. Es pesado para quien solo quiere usar la aplicación (so
 aplicación ocupan 179 MB), requiere internet y puede pedir permisos de administrador. La compilación de
 producción ocupa 9,6 MB y todo se procesa en el navegador (se compiló para medirla; no se probó en ejecución).
 
-- **Para usuarios:** generar un único archivo HTML que se abra con doble clic, sin instalar nada. Hay que
-  incrustar los ejemplos y las fuentes, que hoy se cargan con `fetch` y no funcionan desde un archivo local.
-  Probarlo antes de publicarlo.
-- **Release `v1.1.0`:** adjuntar ese archivo. La `v1.0.0` quedó sin archivos adjuntos y sus notas nombran
-  `iGraphs.bat`, que ya no existe. El repositorio es privado: solo descarga quien tenga acceso.
+- ~~**Para usuarios:** un único archivo HTML que se abra con doble clic~~ (hecho): `npm run build:single` en
+  `rawgraphs-app` genera `build-single/index.html` (unos 13 MB) con los scripts, estilos, fuentes, el worker de
+  lectura y los ejemplos dentro. Probado desde `file://` en Chrome: arranca, abre un ejemplo y dibuja el gráfico
+  sin errores en la consola.
+- **Release `v1.1.0`:** adjuntar ese archivo como `BioChartist.html`. La `v1.0.0` quedó sin archivos adjuntos y sus
+  notas nombran `iGraphs.bat`, que ya no existe. El repositorio es privado: solo descarga quien tenga acceso.
 - **Opcional:** publicar la misma compilación como página web (GitHub Pages con repositorio privado exige plan
   de pago y la página sería pública).
 - **Lanzador:** `BioChartist.bat` cierra por la fuerza lo que escuche en el puerto 3000 si no le responde;
@@ -144,7 +152,7 @@ producción ocupa 9,6 MB y todo se procesa en el navegador (se compiló para med
 | Punto | Estado |
 |---|---|
 | README desactualizado | Hecho: describe los gráficos y funciones nuevos (55+ tipos) y sus capturas se rehicieron con datos inventados. |
-| Release `v1.0.0` sin archivos | **Pendiente**, ver la sección 5 (archivo HTML único y release `v1.1.0`). |
+| Release `v1.0.0` sin archivos | El archivo HTML único ya existe; falta publicar la release `v1.1.0` (sección 5). |
 | Deshacer tras un deshacer | Hecho: tras restaurar un paso, la primera acción del usuario abre un paso propio aunque llegue antes de 0,6 s (`clockAtInput`, con pruebas). |
 | Paleta apta para daltonismo | Hecho: Okabe-Ito está en el grupo de paletas seguras. |
 | Barras de error con mediana (rango intercuartílico) y tendencias curvas | Hecho (sección 2): polinomio de grado 2 o 3 y LOWESS. |
@@ -169,5 +177,14 @@ Fuera de alcance: logos de secuencia, pistas genómicas y espectrogramas (nicho)
 
 Hecha (fila 27). La ordenación acepta una tabla de abundancias (una fila por muestra, una columna por especie) o dos
 ejes ya calculados, con la misma técnica del volcano (`requiredSets`). Límite: 300 muestras (el problema de valores
-propios crece con el cubo). Pendiente, si hace falta: PERMANOVA por pares de grupos, PERMDISP (dispersión) y vectores
-de especies sobre la ordenación.
+propios crece con el cubo).
+
+Hecho (2026-12-02): PERMANOVA por pares de grupos (con 3 o más), con p corregida por Holm, FDR o sin corregir, y
+PERMDISP (distancia de cada muestra al centroide de su grupo en el PCoA con todos los ejes, restando los de valor
+propio negativo como `betadisper` de vegan; p por permutación de los residuos como `permutest.betadisper`). Contrastado:
+pseudo-F de cada par igual al de scikit-bio 0.7 (1e-10); F de PERMDISP igual a `scipy.stats.f_oneway` de las distancias
+y al `permdisp` de scikit-bio con todos los ejes en euclídea y Hellinger (con Bray-Curtis scikit-bio descarta los ejes
+negativos y da otro F); distancias al centroide iguales a las medidas en el espacio original (euclídea) y a NumPy
+(4e-15); con datos sin diferencias rechaza el 5,8 % de 600 simulaciones al 5 %. No se contrastó con R (no hay R).
+
+Pendiente, si hace falta: vectores de especies sobre la ordenación.

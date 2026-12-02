@@ -328,6 +328,16 @@ export function translateNotes(node, lang) {
   })
   node.querySelectorAll('text.ig-ord-note').forEach((t) => {
     const get = (name) => t.getAttribute(`data-${name}`)
+    const pText = (p) => Number(p).toFixed(Number(p) < 0.01 ? 4 : 3)
+    if (t.classList.contains('ig-ord-note-3')) {
+      const spread = JSON.parse(get('spread') || '[]').map(([g, m]) => `${g} ${m}`).join(', ')
+      t.textContent = translate(lang, 'ord.note3', { f: get('f'), p: pText(get('p')), spread })
+      return
+    }
+    if (t.classList.contains('ig-ord-pair')) {
+      t.textContent = translate(lang, 'ord.pair', { a: get('a'), b: get('b'), f: get('f'), r2: get('r2'), p: pText(get('p')), adjust: translate(lang, 'ord.adjust.' + get('adjust')) })
+      return
+    }
     if (t.classList.contains('ig-ord-note-2')) {
       t.textContent = translate(lang, 'ord.note2', { f: get('f'), r2: get('r2'), p: Number(get('p')).toFixed(Number(get('p')) < 0.01 ? 4 : 3), perms: get('perms') })
       return

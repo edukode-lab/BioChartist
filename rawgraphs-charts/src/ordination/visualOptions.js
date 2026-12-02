@@ -65,6 +65,33 @@ export const visualOptions = {
     group: 'chart',
     requiredDimensions: ['abundances', 'group'],
   },
+  showDispersion: {
+    type: 'boolean',
+    label: 'PERMDISP: test whether the groups differ in spread',
+    default: true,
+    group: 'chart',
+    requiredDimensions: ['abundances', 'group'],
+  },
+  showPairs: {
+    type: 'boolean',
+    label: 'PERMANOVA for each pair of groups (3 or more groups)',
+    default: true,
+    group: 'chart',
+    requiredDimensions: ['abundances', 'group'],
+  },
+  pairAdjust: {
+    type: 'text',
+    label: 'Correction of the pairs',
+    group: 'chart',
+    options: [
+      { label: 'Holm', value: 'holm' },
+      { label: 'Benjamini-Hochberg (FDR)', value: 'bh' },
+      { label: 'None', value: 'none' },
+    ],
+    default: 'holm',
+    disabled: { showPairs: false },
+    requiredDimensions: ['abundances', 'group'],
+  },
   showNote: {
     type: 'boolean',
     label: 'Write the method, the stress and the test under the plot',

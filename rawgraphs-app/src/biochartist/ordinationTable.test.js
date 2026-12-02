@@ -6,7 +6,7 @@ import { renderChart } from './render'
 import { SAMPLES } from './samples'
 import { autoMapChart, dimensionsOf } from './autoMap'
 import { profileColumns } from './columnProfile'
-import { abundanceTable, distanceMatrix, nmds, ordinate, pcoa, permanova } from '../../../rawgraphs-charts/src/ordination/community'
+import { abundanceTable, adjustP, distanceMatrix, distancesToCentroid, nmds, ordinate, pairwisePermanova, pcoa, permanova, permdisp } from '../../../rawgraphs-charts/src/ordination/community'
 
 const typesOf = (rows) => Object.fromEntries(Object.keys(rows[0]).map((k) => [k, typeof rows[0][k] === 'number' ? 'number' : 'string']))
 
@@ -144,5 +144,56 @@ describe('the ordination chart from a table of abundances', () => {
   it('asks for two columns at least', () => {
     const { r } = draw({ abundances: species.slice(0, 1), group: ['habitat'] })
     expect(r.error).toMatch(/at least 2/)
+  })
+})
+
+describe('PERMDISP and PERMANOVA by pairs', () => {
+  const rows = load()
+  const labels = rows.map((r) => r.habitat)
+  const species = Object.keys(rows[0]).filter((k) => /^sp\d+$/.test(k))
+  const table = abundanceTable(rows.map((r) => species.map((k) => r[k])))
+
+  it('PERMANOVA of each pair gives the pseudo-F of scikit-bio 0.7 and Holm over the pairs', () => {
+    const pairs = pairwisePermanova(distanceMatrix(table, 'bray'), labels, 999)
+    // skbio.stats.distance.permanova on the samples of each pair
+    expect(pairs.map((o) => `${o.a}|${o.b}`)).toEqual(['Forest|Meadow', 'Forest|Stream bank', 'Meadow|Stream bank'])
+    expect(pairs[0].F).toBeCloseTo(23.7672345075, 8)
+    expect(pairs[1].F).toBeCloseTo(23.5211517296, 8)
+    expect(pairs[2].F).toBeCloseTo(6.2061156687, 8)
+    pairs.forEach((o) => expect(o.pAdj).toBeCloseTo(Math.min(1, 3 * o.p), 12))
+    expect(adjustP([0.01, 0.04, 0.03], 'bh')).toEqual([0.03, 0.04, 0.04])
+    expect(adjustP([0.01, 0.04], 'none')).toEqual([0.01, 0.04])
+  })
+
+  it('PERMDISP: the distances to the centroid and the F of betadisper (checked with NumPy, SciPy and scikit-bio)', () => {
+    // Euclidean: the distance to the centroid is the plain one in the space of the abundances
+    const z = distancesToCentroid(distanceMatrix(table, 'euclidean'), labels)
+    rows.forEach((r, i) => {
+      const own = table.filter((_, j) => labels[j] === labels[i])
+      const centre = species.map((_, c) => own.reduce((acc, x) => acc + x[c], 0) / own.length)
+      expect(z[i]).toBeCloseTo(Math.hypot(...table[i].map((v, c) => v - centre[c])), 9)
+    })
+    // F equal to scipy.stats.f_oneway of the distances, and to skbio permdisp with every axis (Euclidean,
+    // Hellinger); with Bray-Curtis the negative axes are taken away, as vegan does
+    expect(permdisp(distanceMatrix(table, 'euclidean'), labels, 99).F).toBeCloseTo(0.9878671452, 8)
+    expect(permdisp(distanceMatrix(table, 'hellinger'), labels, 99).F).toBeCloseTo(4.6543556274, 8)
+    const bray = permdisp(distanceMatrix(table, 'bray'), labels, 999)
+    expect(bray.F).toBeCloseTo(3.3415320893, 8)
+    expect(bray.pF).toBeCloseTo(0.0476973, 6)
+    expect(bray.spread.map((s) => s.group)).toEqual(['Forest', 'Meadow', 'Stream bank'])
+    expect(bray.p).toBe(permdisp(distanceMatrix(table, 'bray'), labels, 999).p)
+  })
+
+  it('writes PERMDISP and the pairs under the plot, in English and in Spanish', () => {
+    const map = { abundances: species, group: ['habitat'], color: ['habitat'] }
+    const en = draw(map)
+    expect(en.texts('.ig-ord-note-3')[0]).toMatch(/^PERMDISP: F = 3\.34, p = 0\.0\d+ · distance to centroid: Forest [\d.]+, Meadow [\d.]+, Stream bank [\d.]+$/)
+    expect(en.texts('.ig-ord-pair')).toHaveLength(3)
+    expect(en.texts('.ig-ord-pair')[0]).toMatch(/^Forest vs Meadow: pseudo-F = 23\.8, R² = [\d.]+, p \(Holm\) = 0\.003\d*$/)
+    const es = draw(map, { pairAdjust: 'none' }, 'es')
+    expect(es.texts('.ig-ord-note-3')[0]).toMatch(/distancia al centroide/)
+    expect(es.texts('.ig-ord-pair')[0]).toMatch(/p \(sin corregir\) = 0\.00\d+$/)
+    const off = draw(map, { showDispersion: false, showPairs: false })
+    expect(off.node.querySelectorAll('.ig-ord-note-3, .ig-ord-pair')).toHaveLength(0)
   })
 })

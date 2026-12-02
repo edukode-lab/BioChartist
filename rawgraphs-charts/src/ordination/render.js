@@ -38,6 +38,9 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     transform,
     axisPair,
     permutations,
+    showDispersion,
+    showPairs,
+    pairAdjust,
     showNote,
   } = visualOptions
 
@@ -54,6 +57,9 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
       permutations: Math.max(99, Math.round(permutations) || 999),
       axes: pair,
       groups: !!mapping.group.value,
+      dispersion: showDispersion !== false,
+      pairs: showPairs !== false,
+      adjust: pairAdjust || 'holm',
     })
     if (!solved.problem) rows = data.map((d, i) => ({ ...d, x: solved.coords[i][0], y: solved.coords[i][1] }))
   }
@@ -63,7 +69,10 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
       : solved.method === 'nmds'
       ? `NMDS ${k + 1}`
       : `PCoA ${solved.axes[k] + 1} (${(100 * solved.proportion[k]).toFixed(1)} %)`
-  const noteLines = fromTable && showNote && solved && !solved.problem ? (solved.test ? 2 : 1) : 0
+  const noteLines =
+    fromTable && showNote && solved && !solved.problem
+      ? 1 + (solved.test ? 1 : 0) + (solved.disp ? 1 : 0) + (solved.pairs ? solved.pairs.length : 0)
+      : 0
 
   const valid = rows.filter((d) => Number.isFinite(d.x) && Number.isFinite(d.y))
   const withEllipse = ellipseKind === 'data' || ellipseKind === 'mean'
@@ -196,6 +205,30 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
         .attr('data-perms', test.permutations)
         .text(`PERMANOVA: pseudo-F = ${num(test.F)}, R² = ${num(test.R2)}, p = ${test.p.toFixed(test.p < 0.01 ? 4 : 3)} (${test.permutations} permutations)`)
     }
+    const pText = (p) => p.toFixed(p < 0.01 ? 4 : 3)
+    let line = test ? 2 : 1
+    const disp = solved.disp
+    if (disp) {
+      const spread = disp.spread.map((s) => `${s.group} ${num(s.mean)}`).join(', ')
+      note(line++)
+        .attr('class', 'ig-ord-note ig-ord-note-3')
+        .attr('data-f', num(disp.F))
+        .attr('data-p', disp.p.toPrecision(3))
+        .attr('data-spread', JSON.stringify(disp.spread.map((s) => [s.group, num(s.mean)])))
+        .text(`PERMDISP: F = ${num(disp.F)}, p = ${pText(disp.p)} · distance to centroid: ${spread}`)
+    }
+    const adjustName = { holm: 'Holm', bh: 'FDR', none: 'unadjusted' }[solved.adjust] || 'Holm'
+    ;(solved.pairs || []).forEach((o) => {
+      note(line++)
+        .attr('class', 'ig-ord-note ig-ord-pair')
+        .attr('data-a', o.a)
+        .attr('data-b', o.b)
+        .attr('data-f', num(o.F))
+        .attr('data-r2', num(o.R2))
+        .attr('data-p', o.pAdj.toPrecision(3))
+        .attr('data-adjust', solved.adjust)
+        .text(`${o.a} vs ${o.b}: pseudo-F = ${num(o.F)}, R² = ${num(o.R2)}, p (${adjustName}) = ${pText(o.pAdj)}`)
+    })
   }
 
   if (showZeroLines) {

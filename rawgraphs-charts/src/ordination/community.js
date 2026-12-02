@@ -1,6 +1,9 @@
 // BioChartist: ordination of a table of abundances (one row per sample, one column per species):
-// distances between the samples, PCoA, non-metric NMDS and the PERMANOVA test between groups.
+// distances between the samples, PCoA, non-metric NMDS, the PERMANOVA test between groups (also pair by pair)
+// and PERMDISP, the test of the spread of each group.
 import { jacobiEigen } from '../linalg'
+import { fUpper, holm } from '../significance/significance'
+import { benjaminiHochberg } from '../correlation/stats'
 
 export const DISTANCES = ['bray', 'jaccard', 'euclidean', 'hellinger']
 // the samples PCoA and NMDS can take in the browser (the eigen problem grows with the cube of them)
@@ -282,6 +285,129 @@ export function permanova(dist, labels, permutations = 999, seed = 1) {
   }
 }
 
+/** The p values adjusted for several tests: holm, bh (false discovery rate) or none. */
+export function adjustP(ps, adjust = 'holm') {
+  return adjust === 'holm' ? holm(ps) : adjust === 'bh' ? benjaminiHochberg(ps) : ps.slice()
+}
+
+/**
+ * PERMANOVA for every pair of groups, each on the samples of those two groups only, with the p values
+ * adjusted for the number of pairs.
+ * @returns {Array<{a, b, F, R2, p, pAdj, n}>} in the order the groups first appear
+ */
+export function pairwisePermanova(dist, labels, permutations = 999, seed = 1, adjust = 'holm') {
+  const names = [...new Set(labels)]
+  const out = []
+  for (let i = 0; i < names.length; i++) {
+    for (let j = i + 1; j < names.length; j++) {
+      const keep = labels.map((g, k) => k).filter((k) => labels[k] === names[i] || labels[k] === names[j])
+      const r = permanova(keep.map((x) => keep.map((y) => dist[x][y])), keep.map((k) => labels[k]), permutations, seed)
+      out.push({ a: names[i], b: names[j], n: keep.length, F: r ? r.F : NaN, R2: r ? r.R2 : NaN, p: r ? r.p : NaN })
+    }
+  }
+  const adjusted = adjustP(out.map((o) => o.p), adjust)
+  out.forEach((o, k) => (o.pAdj = adjusted[k]))
+  return out
+}
+
+/**
+ * The distance of each sample to the centroid of its group, worked out in the space of the PCoA of the
+ * distances with every axis (Anderson 2006, as betadisper in vegan): the axes of negative eigenvalues,
+ * which a non-Euclidean distance such as Bray-Curtis has, take their part away.
+ * @returns {number[]} one per sample
+ */
+export function distancesToCentroid(dist, labels) {
+  const n = dist.length
+  const a = dist.map((row) => row.map((d) => -0.5 * d * d))
+  const rowMean = a.map((row) => row.reduce((x, y) => x + y, 0) / n)
+  const grand = rowMean.reduce((x, y) => x + y, 0) / n
+  const g = a.map((row, i) => row.map((v, j) => v - rowMean[i] - rowMean[j] + grand))
+  const { values, vectors } = jacobiEigen(g)
+  const top = Math.max(...values.map(Math.abs), 1e-300)
+  const axes = values.map((v, c) => ({ v, c })).filter(({ v }) => Math.abs(v) > 1e-10 * top)
+  const coords = axes.map(({ v, c }) => vectors[c].map((x) => x * Math.sqrt(Math.abs(v))))
+  const names = [...new Set(labels)]
+  const centre = new Map(
+    names.map((name) => {
+      const members = labels.map((l, i) => i).filter((i) => labels[i] === name)
+      return [name, coords.map((axis) => members.reduce((acc, i) => acc + axis[i], 0) / members.length)]
+    })
+  )
+  return labels.map((l, i) => {
+    const c = centre.get(l)
+    let sum = 0
+    axes.forEach(({ v }, k) => (sum += Math.sign(v) * (coords[k][i] - c[k]) ** 2))
+    return Math.sqrt(Math.abs(sum))
+  })
+}
+
+// one-way ANOVA F of some values by group
+function anovaF(values, lab, a) {
+  const n = values.length
+  const sum = new Array(a).fill(0)
+  const size = new Array(a).fill(0)
+  values.forEach((v, i) => {
+    sum[lab[i]] += v
+    size[lab[i]]++
+  })
+  const mean = values.reduce((x, y) => x + y, 0) / n
+  let between = 0
+  for (let g = 0; g < a; g++) if (size[g]) between += size[g] * (sum[g] / size[g] - mean) ** 2
+  let within = 0
+  values.forEach((v, i) => (within += (v - sum[lab[i]] / size[lab[i]]) ** 2))
+  return within > 0 ? between / (a - 1) / (within / (n - a)) : between > 0 ? Infinity : 0
+}
+
+/**
+ * PERMDISP (Anderson 2006): do the groups differ in how spread their samples are? An ANOVA of the
+ * distances to the group centroids, with the p value over seeded permutations of its residuals (as
+ * permutest.betadisper in vegan). A significant PERMANOVA can come from a difference in spread alone; this
+ * tells the two apart, and the spread is itself the beta diversity of each group.
+ * @returns {{F, p, pF, dfBetween, dfWithin, permutations, spread: Array<{group, n, mean}>}|null}
+ */
+export function permdisp(dist, labels, permutations = 999, seed = 1) {
+  const n = dist.length
+  const names = [...new Set(labels)]
+  const a = names.length
+  if (a < 2 || n - a < 1) return null
+  const z = distancesToCentroid(dist, labels)
+  const index = new Map(names.map((g, i) => [g, i]))
+  const lab = labels.map((g) => index.get(g))
+  const F = anovaF(z, lab, a)
+  // under the null the groups do not matter: the residuals from the group means are shuffled among the
+  // samples and the ANOVA is fitted to them alone
+  const sum = new Array(a).fill(0)
+  const size = new Array(a).fill(0)
+  z.forEach((v, i) => {
+    sum[lab[i]] += v
+    size[lab[i]]++
+  })
+  const fitted = lab.map((g) => sum[g] / size[g])
+  const resid = z.map((v, i) => v - fitted[i])
+  const rand = seeded(seed)
+  const order = z.map((_, i) => i)
+  let hits = 0
+  for (let p = 0; p < permutations; p++) {
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1))
+      ;[order[i], order[j]] = [order[j], order[i]]
+    }
+    if (anovaF(order.map((k) => resid[k]), lab, a) >= F - 1e-12) hits++
+  }
+  return {
+    F,
+    p: (hits + 1) / (permutations + 1),
+    pF: Number.isFinite(F) ? fUpper(F, a - 1, n - a) : 0,
+    dfBetween: a - 1,
+    dfWithin: n - a,
+    permutations,
+    spread: names.map((g) => {
+      const own = z.filter((_, i) => labels[i] === g)
+      return { group: g, n: own.length, mean: own.reduce((x, y) => x + y, 0) / own.length }
+    }),
+  }
+}
+
 /**
  * Everything the chart needs from a table of abundances.
  * @param rows [{abund: [...], group}] one per sample
@@ -289,7 +415,7 @@ export function permanova(dist, labels, permutations = 999, seed = 1) {
  * @returns {{coords, titles, proportion, stress, test, problem}} coords[i] = [x, y] of sample i;
  *   problem is a short text when it cannot be done
  */
-export function ordinate(rows, { method = 'pcoa', distance = 'bray', transform = 'none', permutations = 999, axes = [0, 1], groups = true } = {}) {
+export function ordinate(rows, { method = 'pcoa', distance = 'bray', transform = 'none', permutations = 999, axes = [0, 1], groups = true, dispersion = true, pairs = true, adjust = 'holm' } = {}) {
   const n = rows.length
   if (n < 4) return { problem: { kind: 'few', text: 'At least 4 samples are needed' } }
   if (n > MAX_SAMPLES) return { problem: { kind: 'many', text: `Too many samples for this (${n}): the limit is ${MAX_SAMPLES}` } }
@@ -312,9 +438,11 @@ export function ordinate(rows, { method = 'pcoa', distance = 'bray', transform =
   // the test uses the samples that have a group
   const labels = rows.map((r) => r.group)
   const keep = rows.map((_, i) => i).filter((i) => labels[i] !== undefined && labels[i] !== null && labels[i] !== '')
-  const test =
-    groups && keep.length >= 4
-      ? permanova(keep.map((i) => keep.map((j) => dist[i][j])), keep.map((i) => String(labels[i])), permutations)
-      : null
-  return { coords, proportion, stress, test, method, distance, axes, problem: null }
+  const sub = keep.map((i) => keep.map((j) => dist[i][j]))
+  const subLabels = keep.map((i) => String(labels[i]))
+  const test = groups && keep.length >= 4 ? permanova(sub, subLabels, permutations) : null
+  const disp = test && dispersion ? permdisp(sub, subLabels, permutations) : null
+  // with two groups the pair is the whole test
+  const pairTests = test && pairs && test.groups > 2 ? pairwisePermanova(sub, subLabels, permutations, 1, adjust) : null
+  return { coords, proportion, stress, test, disp, pairs: pairTests, adjust, method, distance, axes, problem: null }
 }
