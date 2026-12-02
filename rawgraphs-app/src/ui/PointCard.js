@@ -17,8 +17,10 @@ const num = (v) => (Math.round(v * 100) / 100).toLocaleString()
  * @param {object} mapping  the chart's variables
  * @param {function} onPin  (items, columns) pins one label per point; absent where it is not possible
  * @param {function} onHot  (key | null) while the pointer is over a line of the list
+ * @param {function} onGrab  pointer down on the header: the card is dragged by it
+ * @param {function} onResetPos  double-click on the header: the card places itself again
  */
-export default function PointCard({ items, rows, types, mapping, onPin, onHot, onClose, style }) {
+export default function PointCard({ items, rows, types, mapping, onPin, onHot, onClose, onGrab, onResetPos }) {
   const t = useT()
   const [pinning, setPinning] = useState(false)
   const [cols, setCols] = useState([])
@@ -56,8 +58,8 @@ export default function PointCard({ items, rows, types, mapping, onPin, onHot, o
   // ---- pinning: which columns the label holds
   if (pinning) {
     return (
-      <div className={S.infoCard} style={style} onPointerDown={(e) => e.stopPropagation()}>
-        <p className={S.infoHead}>
+      <div className={S.infoCard} onPointerDown={(e) => e.stopPropagation()}>
+        <p className={S.infoHead} onPointerDown={onGrab} onDoubleClick={onResetPos} title={t('point.drag')}>
           <span>{t('point.pinTitle')}</span>
         </p>
         <div className={S.infoChips}>
@@ -92,10 +94,10 @@ export default function PointCard({ items, rows, types, mapping, onPin, onHot, o
   if (single) {
     const it = items[0]
     return (
-      <div className={S.infoCard} style={style} onPointerDown={(e) => e.stopPropagation()}>
-        <p className={S.infoHead}>
+      <div className={S.infoCard} onPointerDown={(e) => e.stopPropagation()}>
+        <p className={S.infoHead} onPointerDown={onGrab} onDoubleClick={onResetPos} title={t('point.drag')}>
           <span>{t('point.row', { n: it.index + 1 })}</span>
-          <button type="button" className={S.infoClose} onClick={onClose} aria-label={t('point.close')} title={t('point.close')}>
+          <button type="button" className={S.infoClose} onPointerDown={(e) => e.stopPropagation()} onClick={onClose} aria-label={t('point.close')} title={t('point.close')}>
             ×
           </button>
         </p>
@@ -132,10 +134,10 @@ export default function PointCard({ items, rows, types, mapping, onPin, onHot, o
   const listColumns = Array.from(new Set([idColumn, group, ...numeric].filter(Boolean))).slice(0, 3)
   const listed = items.length <= LIST_MAX ? items : []
   return (
-    <div className={S.infoCard} style={style} onPointerDown={(e) => e.stopPropagation()}>
-      <p className={S.infoHead}>
+    <div className={S.infoCard} onPointerDown={(e) => e.stopPropagation()}>
+      <p className={S.infoHead} onPointerDown={onGrab} onDoubleClick={onResetPos} title={t('point.drag')}>
         <span>{t('point.rows', { n: items.length })}</span>
-        <button type="button" className={S.infoClose} onClick={onClose} aria-label={t('point.close')} title={t('point.close')}>
+        <button type="button" className={S.infoClose} onPointerDown={(e) => e.stopPropagation()} onClick={onClose} aria-label={t('point.close')} title={t('point.close')}>
           ×
         </button>
       </p>
@@ -150,23 +152,22 @@ export default function PointCard({ items, rows, types, mapping, onPin, onHot, o
       )}
       {stats.length > 0 && (
         <div className={S.infoStats}>
-          {stats.map((s) => (
-            <React.Fragment key={s.column}>
-              <div className={S.infoStat}>
-                <b>{num(s.mean)}</b>
-                <span>
-                  {s.column} · {t('point.mean')}
-                </span>
+          {stats.map((st) => (
+            <div key={st.column} className={S.infoStat}>
+              <p className={S.infoStatName}>{st.column}</p>
+              <div className={S.infoStatVals}>
+                <div>
+                  <span>{t('point.mean')}</span>
+                  <b>{num(st.mean)}</b>
+                </div>
+                <div>
+                  <span>{t('point.range')}</span>
+                  <b>
+                    {num(st.min)} – {num(st.max)}
+                  </b>
+                </div>
               </div>
-              <div className={S.infoStat}>
-                <b>
-                  {num(s.min)} – {num(s.max)}
-                </b>
-                <span>
-                  {s.column} · {t('point.range')}
-                </span>
-              </div>
-            </React.Fragment>
+            </div>
           ))}
         </div>
       )}

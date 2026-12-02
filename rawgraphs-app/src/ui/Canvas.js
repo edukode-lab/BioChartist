@@ -167,6 +167,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const [panning, setPanning] = useState(false)
   const [cardOn, setCardOn] = usePointCardEnabled() // the card of the selected data points: off until turned on
   const [points, setPoints] = useState([]) // the selected parts that are data points, with their rows: [{ key, index, ambiguous }]
+  const [cardPos, setCardPos] = useState(null) // where the user dragged the card (screen pixels); null = it places itself
+  const [autoPos, setAutoPos] = useState(null) // where it placed itself
+  const cardRef = useRef(null)
   const [hot, setHot] = useState(null) // the point the pointer is over in the card's list
   const [hotBox, setHotBox] = useState(null)
   const [dots, setDots] = useState([]) // the ends of the selected lines and arrows, relative to the paper
@@ -324,6 +327,63 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     const r = node.getBoundingClientRect()
     return setHotBox({ x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2, size: Math.max(r.width, r.height) + 12 })
   }, [hot, svgSize, scale]) // eslint-disable-line react-hooks/exhaustive-deps
+  // ---- the card floats over the canvas: it keeps clear of the selected points and the user can drag it elsewhere
+  const clampCard = (left, top) => {
+    const a = area.current.getBoundingClientRect()
+    const el = cardRef.current
+    const w = el ? el.offsetWidth : 270
+    const h = el ? el.offsetHeight : 200
+    return { left: Math.round(Math.min(Math.max(left, a.left + 4), a.right - w - 4)), top: Math.round(Math.min(Math.max(top, a.top + 4), a.bottom - h - 4)) }
+  }
+  const placeCard = () => {
+    const a = area.current && area.current.getBoundingClientRect()
+    const el = cardRef.current
+    const svg = svgNow()
+    if (!a || !el || !svg) return
+    const w = el.offsetWidth
+    const h = el.offsetHeight
+    const topY = a.top + (rotate ? 112 : 40) // below the tool bar
+    const corners = [
+      clampCard(a.right - w - 12, topY),
+      clampCard(a.left + 12, topY),
+      clampCard(a.right - w - 12, a.bottom - h - 56), // clear of the zoom pill
+      clampCard(a.left + 12, a.bottom - h - 12),
+    ]
+    const boxes = rectsOf(svg, selected)
+    // how much of the selected parts (with a margin) a card put at `c` would cover
+    const covered = (c) =>
+      boxes.reduce((sum, r) => {
+        const ox = Math.min(c.left + w, r.left + r.width + 14) - Math.max(c.left, r.left - 14)
+        const oy = Math.min(c.top + h, r.top + r.height + 14) - Math.max(c.top, r.top - 14)
+        return sum + (ox > 0 && oy > 0 ? ox * oy : 0)
+      }, 0)
+    // it stays where it is while it does not cover anything, so it does not jump about
+    if (autoPos && covered(autoPos) === 0) return
+    const best = corners.find((c) => covered(c) === 0) || corners.reduce((b, c) => (covered(c) < covered(b) ? c : b))
+    if (!autoPos || best.left !== autoPos.left || best.top !== autoPos.top) setAutoPos(best)
+  }
+  useEffect(() => {
+    if (cardOn && points.length && !cardPos) placeCard()
+  }, [points, svgSize, scale, box, cardOn, cardPos]) // eslint-disable-line react-hooks/exhaustive-deps
+  // a card the user placed stays inside the canvas when the canvas changes size
+  useEffect(() => {
+    if (cardPos && area.current) setCardPos((p) => clampCard(p.left, p.top))
+  }, [box]) // eslint-disable-line react-hooks/exhaustive-deps
+  const grabCard = (e) => {
+    const el = cardRef.current
+    if (e.button !== 0 || !el) return
+    e.preventDefault()
+    const r = el.getBoundingClientRect()
+    const dx = e.clientX - r.left
+    const dy = e.clientY - r.top
+    const move = (ev) => setCardPos(clampCard(ev.clientX - dx, ev.clientY - dy))
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
   // pins a label for each point: a text with the chosen columns of its row, and a line to the point; the two move together
   const pinLabels = (items, columns) => {
     const svg = svgNow()
@@ -811,8 +871,8 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   return (
     <div ref={area} className={`${S.canvasArea} ${S.canvasFit}`}>
       {cardOn && points.length > 0 && data && data.dataset && (
-        // a card over the top right corner of the canvas: it takes no room and stays in view while the figure scrolls
-        <div className={S.infoDock}>
+        // floats over the canvas, fixed to the screen: it takes no room and the user can place it where it does not cover the points
+        <div ref={cardRef} className={S.infoFloat} style={cardPos || autoPos || { left: 0, top: 0, visibility: 'hidden' }}>
           <PointCard
             items={points}
             rows={data.dataset}
@@ -821,7 +881,8 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
             onPin={onAnnotations ? pinLabels : null}
             onHot={setHot}
             onClose={() => setSelected([])}
-            style={{ top: rotate ? 116 : 40 }}
+            onGrab={grabCard}
+            onResetPos={() => setCardPos(null)}
           />
         </div>
       )}

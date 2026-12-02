@@ -1688,20 +1688,12 @@ td.gridActive {
 }
 
 // ---- the card of the selected data points
-.infoDock {
-  position: sticky;
-  top: 0;
+.infoFloat {
+  position: fixed;
   z-index: 7;
-  align-self: stretch;
-  flex-shrink: 0;
-  height: 0;
-  margin-bottom: calc(-1 * var(--ig-space-3));
-  pointer-events: none;
+  width: 270px;
 }
 .infoCard {
-  position: absolute;
-  right: 0;
-  top: 0;
   width: 270px;
   padding: 10px 12px 12px;
   background: var(--ig-surface);
@@ -1710,7 +1702,6 @@ td.gridActive {
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
   font-size: 12px;
   color: var(--ig-text-2);
-  pointer-events: auto;
 }
 .infoHead {
   display: flex;
@@ -1720,6 +1711,9 @@ td.gridActive {
   font-size: 13px;
   font-weight: 600;
   color: var(--ig-text);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
 .infoClose {
   width: 22px;
@@ -1799,25 +1793,39 @@ button.infoChip {
   overflow-wrap: anywhere;
 }
 .infoStats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   margin: 0 0 8px;
 }
 .infoStat {
-  padding: 6px 8px;
+  padding: 7px 10px 8px;
   border-radius: 8px;
   background: var(--ig-surface-2);
+}
+.infoStatName {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ig-text);
+  overflow-wrap: anywhere;
+}
+.infoStatVals {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 10px;
 
+  span {
+    display: block;
+    font-size: 11px;
+    color: var(--ig-text-3);
+  }
   b {
     display: block;
     font-size: 13px;
     font-weight: 600;
+    white-space: nowrap;
     color: var(--ig-text);
-  }
-  span {
-    font-size: 11px;
-    color: var(--ig-text-2);
   }
 }
 .infoList {
