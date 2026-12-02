@@ -1276,9 +1276,6 @@ td.gridActive {
     display: block;
   }
 }
-.draggable svg text {
-  cursor: move;
-}
 .zoomBar {
   display: flex;
   flex-wrap: wrap;
@@ -1688,4 +1685,173 @@ td.gridActive {
   font-family: inherit;
   font-size: 11px;
   color: var(--ig-text);
+}
+
+// ---- the card of the selected data points
+.infoDock {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  align-self: stretch;
+  flex-shrink: 0;
+  height: 0;
+  margin-bottom: calc(-1 * var(--ig-space-3));
+  pointer-events: none;
+}
+.infoCard {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 270px;
+  padding: 10px 12px 12px;
+  background: var(--ig-surface);
+  border: 1px solid var(--ig-border-strong);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+  font-size: 12px;
+  color: var(--ig-text-2);
+  pointer-events: auto;
+}
+.infoHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ig-text);
+}
+.infoClose {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--ig-text-3);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--ig-surface-2);
+    color: var(--ig-text);
+  }
+}
+.infoRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  border-top: 1px solid var(--ig-border);
+
+  span:first-child {
+    color: var(--ig-text-2);
+  }
+  span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: right;
+    font-weight: 600;
+    color: var(--ig-text);
+  }
+}
+.infoNote {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--ig-text-3);
+}
+.infoChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+.infoChip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: 999px;
+  background: var(--ig-surface);
+  font-size: 11px;
+  color: var(--ig-text-2);
+}
+button.infoChip {
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--ig-accent);
+  }
+}
+.infoChipOn {
+  background: var(--ig-accent-soft);
+  border-color: var(--ig-accent);
+  color: var(--ig-accent);
+}
+.infoPreview {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--ig-surface-2);
+  font-weight: 600;
+  color: var(--ig-text);
+  overflow-wrap: anywhere;
+}
+.infoStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.infoStat {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--ig-surface-2);
+
+  b {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ig-text);
+  }
+  span {
+    font-size: 11px;
+    color: var(--ig-text-2);
+  }
+}
+.infoList {
+  max-height: 112px;
+  overflow: auto;
+  border-top: 1px solid var(--ig-border);
+}
+.infoLine {
+  display: grid;
+  gap: 6px;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--ig-border);
+  cursor: default;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  span:first-child {
+    font-weight: 600;
+    color: var(--ig-text);
+  }
+  &:hover {
+    background: var(--ig-accent-soft);
+    color: var(--ig-accent);
+  }
+}
+.infoActs {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+
+  button {
+    flex: 1;
+  }
 }

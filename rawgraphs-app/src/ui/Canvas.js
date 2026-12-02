@@ -7,6 +7,8 @@ import { dimensionName } from '../biochartist/dimensionHelp'
 import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../biochartist/labelDrag'
 import { ALIGN_MODES, alignKeys, freeKeys, hiddenKeys, hideKeys, keepLocked, layerKeys, lockKeys, looksOf, rectsOf, rotateKeys, showHidden, styleKeys, startGroupDrag, startMarquee, unlockKeys } from '../biochartist/selection'
 import { findAxes } from '../biochartist/axesStyle'
+import { labelText, rowsOfPoints } from '../biochartist/pointRows'
+import PointCard, { PIN_MAX } from './PointCard'
 import { addAnnotation, ANN_TOOLS, annotationHandles, annotationKey, annotationSegments, constrainDrag, isAnnotationKey, nearestAnnotation, newAnnotation, refreshAnnotationNode, removeAnnotations, resizeAnnotation, resizeText, setAnnotationText } from '../biochartist/annotations'
 import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../biochartist/figurePick'
 
@@ -161,19 +163,22 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const [marquee, setMarquee] = useState(null) // screen rectangle while dragging
   const [marks, setMarks] = useState([]) // boxes around the selected parts, relative to the paper
   const [panning, setPanning] = useState(false)
+  const [points, setPoints] = useState([]) // the selected parts that are data points, with their rows: [{ key, index, ambiguous }]
+  const [hot, setHot] = useState(null) // the point the pointer is over in the card's list
+  const [hotBox, setHotBox] = useState(null)
   const [dots, setDots] = useState([]) // the ends of the selected lines and arrows, relative to the paper
   const [handles, setHandles] = useState(null) // the resize handles of the selected annotation, relative to the paper
   const [help, setHelp] = useState(false) // the shortcuts panel over the zoom pill
   const [helpPos, setHelpPos] = useState({ right: 0, bottom: 0, maxHeight: 400 })
   const pill = useRef(null)
-  const [hoverNear, setHoverNear] = useState(false) // the pointer is close to a line that can be picked
+  const [hover, setHover] = useState(null) // what the pointer is over: 'move' = a selected part, 'pick' = a line that can be picked
   const [tool, setTool] = useState(null) // the drawing tool in use: 'text' | 'line' | 'arrow' | 'rect'
   const [drawing, setDrawing] = useState(null) // the shape being drawn, in paper pixels
   const pendingEdit = useRef(null) // a text just added: it opens for writing once it is drawn
   const [menu, setMenu] = useState(null) // which toolbar menu is open: 'align' | 'group'
   const [editing, setEditing] = useState(null) // a text being written over the figure
   const [sheet, setSheet] = useState(null) // where the figure sits inside the paper (for the grid)
-  const [whole, setWhole] = useState(null) // the box around the whole selection (it carries the handle)
+  const [whole, setWhole] = useState(null) // one box around a selection of too many parts to box one by one
 
   useEffect(() => {
     if (missing.length) {
@@ -276,8 +281,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     const tp = Math.min(...boxes.map((b) => b.top))
     const r = Math.max(...boxes.map((b) => b.left + b.width))
     const bt = Math.max(...boxes.map((b) => b.top + b.height))
-    // only used when there are too many parts to tell apart
-    setWhole({ left: l - 4, top: tp - 4, width: r - l + 8, height: bt - tp + 8 })
+    // one box around them all, only when there are too many parts to tell apart (never while a part is dragged,
+    // or for a line or arrow, which show no box of their own)
+    setWhole(boxes.length > MAX_BOXES ? { left: l - 4, top: tp - 4, width: r - l + 8, height: bt - tp + 8 } : null)
     const own = boxes.filter((b) => !lines.has(b.key))
     setMarks(boxes.length > MAX_BOXES ? [] : own)
     // the one annotation being edited shows real handles instead
@@ -296,6 +302,52 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     setDots(dragging || boxes.length > MAX_BOXES ? [] : ends)
   }
   useEffect(measureMarks, [selected, svgSize, scale]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the selected parts that are data points: their row of the table is found from the values they carry
+  const measurePoints = () => {
+    const svg = svgNow()
+    const rows = data && data.dataset
+    if (!svg || !selected.length || !rows || !onMoveLabels) return setPoints([])
+    const byKey = new Map(Array.from(itemKeys(svg), ([n, k]) => [k, n]))
+    const found = selected.map((k) => ({ key: k, datum: (byKey.get(k) || {}).__data__ })).filter((o) => o.datum && typeof o.datum === 'object' && !Array.isArray(o.datum))
+    const match = rowsOfPoints(found.map((o) => o.datum), rows, mapping)
+    return setPoints(found.map((o, i) => (match[i] ? { key: o.key, ...match[i] } : null)).filter(Boolean))
+  }
+  useEffect(measurePoints, [selected, svgSize, data, mapping]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const node = hot && nodeOf(hot)
+    const o = paper.current && originOf(paper.current)
+    if (!node || !o) return setHotBox(null)
+    const r = node.getBoundingClientRect()
+    return setHotBox({ x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2, size: Math.max(r.width, r.height) + 12 })
+  }, [hot, svgSize, scale]) // eslint-disable-line react-hooks/exhaustive-deps
+  // pins a label for each point: a text with the chosen columns of its row, and a line to the point; the two move together
+  const pinLabels = (items, columns) => {
+    const svg = svgNow()
+    const rows = data && data.dataset
+    if (!svg || !rows || !onAnnotations) return
+    const r = svg.getBoundingClientRect()
+    const byKey = new Map(Array.from(itemKeys(svg), ([n, k]) => [k, n]))
+    let list = (style && style.annotations) || []
+    const joined = []
+    items.slice(0, PIN_MAX).forEach((it) => {
+      const node = byKey.get(it.key)
+      if (!node) return
+      const b = node.getBoundingClientRect()
+      const px = (b.left + b.width / 2 - r.left) / scale
+      const py = (b.top + b.height / 2 - r.top) / scale
+      const tx = px + 28
+      const ty = py - 22
+      const text = { ...newAnnotation(list, 'text', { x1: tx, y1: ty, text: labelText(rows[it.index], columns) }), size: 12 }
+      list = addAnnotation(list, text)
+      const line = { ...newAnnotation(list, 'line', { x1: px + 4, y1: py - 4, x2: tx - 3, y2: ty - 4 }), width: 1.2 }
+      list = addAnnotation(list, line)
+      joined.push([annotationKey(text), annotationKey(line)])
+    })
+    if (!joined.length) return
+    onAnnotations(list)
+    if (onGroups) onGroups([...((style && style.groups) || []), ...joined])
+  }
 
   // ---- annotations: handles to resize them, and picking a thin line without hitting its few pixels
   const nodeOf = (key) => {
@@ -384,10 +436,19 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     })
     return nearestAnnotation(entries, { x: cx, y: cy }, 8)
   }
+  // the cursor: "move" over a part that is selected (it can be dragged), a hand near a line that can be picked
   const onHover = (e) => {
     if (e.buttons) return
-    const near = !tool && !!nearAnnotation(e.clientX, e.clientY)
-    if (near !== hoverNear) setHoverNear(near)
+    let next = null
+    const svg = svgNow()
+    if (svg && !tool) {
+      const node = e.target.closest && e.target.closest('text, rect, circle, ellipse, path, line, polygon, polyline')
+      let key = null
+      if (node && svg.contains(node)) key = node.getAttribute('data-ig-key') || itemKeys(svg).get(node)
+      const near = !key && onAnnotations ? nearAnnotation(e.clientX, e.clientY) : null
+      if (key || near) next = selected.includes(key || near) ? 'move' : near ? 'pick' : null
+    }
+    if (next !== hover) setHover(next)
   }
   // hides the selected parts (an annotation too); nothing is deleted, the Hidden group shows them again
   const hideSelected = () => {
@@ -746,6 +807,21 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
 
   return (
     <div ref={area} className={`${S.canvasArea} ${S.canvasFit}`}>
+      {points.length > 0 && data && data.dataset && (
+        // a card over the top right corner of the canvas: it takes no room and stays in view while the figure scrolls
+        <div className={S.infoDock}>
+          <PointCard
+            items={points}
+            rows={data.dataset}
+            types={data.dataTypes}
+            mapping={mapping}
+            onPin={onAnnotations ? pinLabels : null}
+            onHot={setHot}
+            onClose={() => setSelected([])}
+            style={{ top: rotate ? 116 : 40 }}
+          />
+        </div>
+      )}
       {svgSize && !hidden && (
         <div className={`${S.zoomBar} ${rotate && onMoveLabels ? S.zoomBarTools : ''}`}>
           {onMoveLabels && (
@@ -968,15 +1044,15 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         style={{
           position: 'relative',
           userSelect: onMoveLabels ? 'none' : undefined, // dragging selects parts of the figure, not the browser's text
-          cursor: tool ? 'crosshair' : hoverNear ? 'move' : panning ? 'grabbing' : overflowing ? 'grab' : 'default',
+          cursor: tool ? 'crosshair' : panning ? 'grabbing' : hover === 'move' ? 'move' : hover === 'pick' ? 'pointer' : overflowing ? 'grab' : 'default',
           display: hidden ? 'none' : 'block',
           width: svgSize ? svgSize.w * scale + 2 * PAPER_PAD : undefined,
           height: svgSize ? svgSize.h * scale + 2 * PAPER_PAD : undefined,
           filter: vision === 'grayscale' ? 'grayscale(1)' : CVD_MATRICES[vision] ? `url(#ig-cvd-${vision})` : undefined,
         }}
         onPointerDown={onMoveLabels ? onDown : undefined}
-        onPointerMove={onAnnotations ? onHover : undefined}
-        onPointerLeave={onAnnotations ? () => setHoverNear(false) : undefined}
+        onPointerMove={onMoveLabels ? onHover : undefined}
+        onPointerLeave={onMoveLabels ? () => setHover(null) : undefined}
         onDoubleClick={(e) => {
           // on a text: Alt resets its place, otherwise it is edited; elsewhere it toggles Fit / 100%
           const textNode = e.target.closest && e.target.closest('text')
@@ -1029,7 +1105,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
           />
         )}
         {/* each selected part shows its own box, like a slide editor; with too many to tell apart, one box around them */}
-        {marks.length === 0 && dots.length === 0 && !handles && whole && (
+        {whole && (
           <div
             style={{ position: 'absolute', left: whole.left, top: whole.top, width: whole.width, height: whole.height, border: '1px solid rgba(37,99,235,0.6)', pointerEvents: 'none' }}
           />
@@ -1058,6 +1134,11 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
             />
           )
         })}
+        {hotBox && (
+          <div
+            style={{ position: 'absolute', left: hotBox.x - hotBox.size / 2, top: hotBox.y - hotBox.size / 2, width: hotBox.size, height: hotBox.size, borderRadius: '50%', border: '2.5px solid #2563eb', boxShadow: '0 0 0 2px rgba(255,255,255,0.9)', boxSizing: 'border-box', pointerEvents: 'none' }}
+          />
+        )}
         {dots.map((d) => (
           <div
             key={d.id}
