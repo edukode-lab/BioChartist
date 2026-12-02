@@ -7,20 +7,69 @@ import { applyLook, itemKeys, setOffset } from './labelDrag'
 
 const current = (offsets, key) => ({ dx: 0, dy: 0, rot: 0, ...((offsets && offsets[key]) || {}) })
 
-/** The keys of the visible parts that lie wholly inside a rectangle (screen pixels). */
-export function keysIn(svg, box) {
+// the parts that can be picked: shown, with a size, and not the frame of the whole plot
+function pickable(svg) {
   const whole = svg.getBoundingClientRect()
   const out = []
   itemKeys(svg).forEach((key, node) => {
-    if (node.getAttribute('display') === 'none') return
+    if (node.getAttribute('display') === 'none' || node.closest('[display="none"]')) return
     const r = node.getBoundingClientRect()
     if (!r.width && !r.height) return
-    // the frame of the whole plot is not a part to pick
     if (r.width * r.height > 0.8 * whole.width * whole.height) return
-    if (r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom) out.push(key)
+    out.push({ key, node, r })
   })
   return out
 }
+
+const inBox = (p, box) => p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom
+
+// whether the drawn shape itself (not only its bounding box) reaches into the rectangle: a curve, such as a
+// flow of a Sankey diagram, has a box much bigger than itself
+function shapeTouches(node, box) {
+  if (typeof node.getTotalLength !== 'function' || !node.getScreenCTM) return true
+  try {
+    const m = node.getScreenCTM()
+    const len = node.getTotalLength()
+    if (!m || !len) return true
+    const at = (l) => {
+      const q = node.getPointAtLength(l)
+      return { x: m.a * q.x + m.c * q.y + m.e, y: m.b * q.x + m.d * q.y + m.f }
+    }
+    const steps = Math.min(400, Math.max(16, Math.ceil(len / 4)))
+    for (let i = 0; i <= steps; i++) if (inBox(at((len * i) / steps), box)) return true
+    // a rectangle drawn inside a filled shape, away from its outline
+    const fill = getComputedStyle(node).fill
+    if (fill && fill !== 'none' && typeof node.isPointInFill === 'function') {
+      const inv = m.inverse()
+      const cx = (box.left + box.right) / 2
+      const cy = (box.top + box.bottom) / 2
+      const pt = node.ownerSVGElement.createSVGPoint()
+      pt.x = inv.a * cx + inv.c * cy + inv.e
+      pt.y = inv.b * cx + inv.d * cy + inv.f
+      if (node.isPointInFill(pt)) return true
+    }
+    return false
+  } catch (e) {
+    return true
+  }
+}
+
+/**
+ * The keys of the visible parts that a rectangle (screen pixels) touches, or only those wholly inside it
+ * with `whole`.
+ */
+export function keysIn(svg, box, whole = false) {
+  return pickable(svg)
+    .filter(({ node, r }) => {
+      if (whole) return r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom
+      if (r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom) return false
+      return node.tagName.toLowerCase() === 'text' ? true : shapeTouches(node, box)
+    })
+    .map((o) => o.key)
+}
+
+/** The keys of every visible part of the figure (Ctrl + A). */
+export const allKeys = (svg) => pickable(svg).map((o) => o.key)
 
 /** The screen rectangles of some parts, for drawing the selection. */
 export function rectsOf(svg, keys) {
@@ -41,7 +90,8 @@ const eatNextClick = () => {
 }
 
 /**
- * Pointer down on empty space: draws a rectangle and selects what ends up inside.
+ * Pointer down on empty space (or Ctrl + pointer down anywhere): draws a rectangle and selects what ends up wholly
+ * inside it, or with Alt held at the end, whatever it touches.
  * @param {PointerEvent} e
  * @param {{onBox: function, onSelect: function}} cb  onBox(rect|null) while dragging; onSelect(keys) at the end
  * @returns {boolean} whether it started
@@ -69,7 +119,7 @@ export function startMarquee(e, svg, previous, cb) {
     cb.onBox(null)
     if (!moved) return cb.onSelect(extra)
     eatNextClick()
-    const inside = keysIn(svg, rect(ev))
+    const inside = keysIn(svg, rect(ev), !ev.altKey)
     return cb.onSelect(Array.from(new Set([...extra, ...inside])))
   }
   window.addEventListener('pointermove', move)

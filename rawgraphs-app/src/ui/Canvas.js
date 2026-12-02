@@ -5,9 +5,9 @@ import { renderChart } from '../biochartist/render'
 import { missingDimensions } from '../biochartist/autoMap'
 import { dimensionName } from '../biochartist/dimensionHelp'
 import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../biochartist/labelDrag'
-import { ALIGN_MODES, alignKeys, freeKeys, hiddenKeys, hideKeys, keepLocked, layerKeys, lockKeys, looksOf, rectsOf, rotateKeys, showHidden, styleKeys, startGroupDrag, startMarquee, unlockKeys } from '../biochartist/selection'
+import { ALIGN_MODES, alignKeys, allKeys, freeKeys, hiddenKeys, hideKeys, keepLocked, layerKeys, lockKeys, looksOf, rectsOf, rotateKeys, showHidden, styleKeys, startGroupDrag, startMarquee, unlockKeys } from '../biochartist/selection'
 import { findAxes } from '../biochartist/axesStyle'
-import { labelText, rowsOfPoints } from '../biochartist/pointRows'
+import { candidateRows, labelText, rowsOfPoints } from '../biochartist/pointRows'
 import { usePointCardEnabled } from '../biochartist/pointCardFlag'
 import PointCard, { PIN_MAX } from './PointCard'
 import { addAnnotation, ANN_TOOLS, annotationHandles, annotationKey, annotationSegments, constrainDrag, isAnnotationKey, nearestAnnotation, newAnnotation, refreshAnnotationNode, removeAnnotations, resizeAnnotation, resizeText, setAnnotationText } from '../biochartist/annotations'
@@ -16,7 +16,7 @@ import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../biochartist/fi
 // The chart is drawn at its real size and scaled down with a CSS transform to
 // fit the pane, so the exported SVG is never touched.
 const PAPER_PAD = 12
-const HELP_ROWS = 17 // rows of the shortcuts panel (canvas.help.1 ...), a row starting with # is a heading
+const HELP_ROWS = 19 // rows of the shortcuts panel (canvas.help.1 ...), a row starting with # is a heading
 // the point the overlays placed inside the paper are measured from: its padding box, so not its border
 const originOf = (p) => {
   const r = p.getBoundingClientRect()
@@ -57,6 +57,7 @@ const ICONS = {
   toolLine: 'M5 19L19 5',
   toolArrow: 'M5 19L19 5 M10 5h9v9',
   toolRect: 'M5 6h14v12H5z',
+  reset: 'M4 4v5h5 M5.6 15a7 7 0 1 0 1.1 -7.4L4 9',
   help: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 17v.01 M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4',
   info: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 9h.01 M11 12h1v4h1',
   eyeOff: 'M10.585 10.587a2 2 0 0 0 2.829 2.828 M16.681 16.67a8.717 8.717 0 0 1 -4.681 1.33c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87 M3 3l18 18',
@@ -320,6 +321,23 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     return setPoints(found.map((o, i) => (match[i] ? { key: o.key, ...match[i] } : null)).filter(Boolean))
   }
   useEffect(measurePoints, [selected, svgSize, data, mapping, cardOn]) // eslint-disable-line react-hooks/exhaustive-deps
+  // whether the chart draws any part that is a row of the table (a point, a bar of a row...): the data card only
+  // works on those, so its button is off in charts made of sums, flows or densities
+  const [cardFits, setCardFits] = useState(false)
+  useEffect(() => {
+    const svg = svgNow()
+    const rows = data && data.dataset
+    if (!svg || !rows) return setCardFits(false)
+    let tried = 0
+    for (const node of itemKeys(svg).keys()) {
+      const d = node.__data__
+      if (!d || typeof d !== 'object' || Array.isArray(d)) continue
+      if (candidateRows(d, rows, mapping).length) return setCardFits(true)
+      if (++tried >= 300) break
+    }
+    return setCardFits(false)
+  }, [svgSize, data, mapping]) // eslint-disable-line react-hooks/exhaustive-deps
+  const cardTitle = !cardFits ? t('canvas.cardNone') : cardOn ? t('canvas.cardOff') : t('canvas.cardOn')
   useEffect(() => {
     const node = hot && nodeOf(hot)
     const o = paper.current && originOf(paper.current)
@@ -574,6 +592,22 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     }
   }, [svgSize]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Ctrl + A selects every visible part of the figure (only in the figure editor)
+  useEffect(() => {
+    if (!rotate || !onMoveLabels) return undefined
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || (e.key !== 'a' && e.key !== 'A')) return
+      const el = e.target
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      const svg = svgNow()
+      if (!svg) return
+      e.preventDefault()
+      setSelected(expand(allKeys(svg)))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [rotate, onMoveLabels, svgSize]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Delete hides the selected parts, Escape drops the selection
   useEffect(() => {
     if (!selected.length || !onMoveLabels) return undefined
@@ -816,7 +850,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     let key = node && svg.contains(node) ? itemKeys(svg).get(node) : null
     // a thin line is picked from near it, not only from its few pixels
     if (!key && !tool && onAnnotations) key = nearAnnotation(e.clientX, e.clientY)
-    if (key && e.button === 0) {
+    // Ctrl + drag draws the selection rectangle even when it starts on a part
+    const boxOnPart = e.ctrlKey || e.metaKey
+    if (key && e.button === 0 && !boxOnPart) {
       // Shift + click adds the part to the selection or takes it out
       if (e.shiftKey) {
         skipPick.current = true
@@ -851,7 +887,8 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       return
     }
     // (when the figure overflows, the rectangle needs Ctrl: a plain drag pans)
-    if (!key) {
+    if (!key || boxOnPart) {
+      if (key) e.preventDefault()
       const p = originOf(paper.current)
       startMarquee(e, svg, selected, {
         onBox: (r) => setMarquee(r && { left: r.left - p.left, top: r.top - p.top, width: r.right - r.left, height: r.bottom - r.top }),
@@ -870,7 +907,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
 
   return (
     <div ref={area} className={`${S.canvasArea} ${S.canvasFit}`}>
-      {cardOn && points.length > 0 && data && data.dataset && (
+      {cardOn && cardFits && points.length > 0 && data && data.dataset && (
         // floats over the canvas, fixed to the screen: it takes no room and the user can place it where it does not cover the points
         <div ref={cardRef} className={S.infoFloat} style={cardPos || autoPos || { left: 0, top: 0, visibility: 'hidden' }}>
           <PointCard
@@ -888,12 +925,12 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       )}
       {svgSize && !hidden && (
         <div className={`${S.zoomBar} ${rotate && onMoveLabels ? S.zoomBarTools : ''}`}>
-          {onMoveLabels && (
+          {onMoveLabels && !rotate && (
             // always in its place (hidden until something is moved), so the other buttons never shift under the pointer
             <button
               type="button"
               className={S.zoomBtn}
-              style={{ marginRight: rotate ? 8 : 'auto', visibility: moved ? 'visible' : 'hidden' }}
+              style={{ marginRight: 'auto', visibility: moved ? 'visible' : 'hidden' }}
               tabIndex={moved ? 0 : -1}
               onClick={() => onMoveLabels(keepLocked(offsets, lockedList))}
             >
@@ -962,6 +999,17 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                       <Icon name={allLocked ? 'unlock' : 'lock'} />
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className={S.toolBtn}
+                    disabled={!moved}
+                    title={t('canvas.resetLabels')}
+                    aria-label={t('canvas.resetLabels')}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => onMoveLabels(keepLocked(offsets, lockedList))}
+                  >
+                    <Icon name="reset" />
+                  </button>
                 </div>
                 <span className={S.toolCap}>{t('canvas.sec.arrange')}</span>
               </div>
@@ -1078,10 +1126,11 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                 <div className={S.toolRow}>
                   <button
                     type="button"
-                    className={`${S.toolBtn} ${cardOn ? S.toolOn : ''}`}
-                    title={cardOn ? t('canvas.cardOff') : t('canvas.cardOn')}
-                    aria-label={cardOn ? t('canvas.cardOff') : t('canvas.cardOn')}
-                    aria-pressed={cardOn}
+                    className={`${S.toolBtn} ${cardOn && cardFits ? S.toolOn : ''}`}
+                    disabled={!cardFits}
+                    title={cardTitle}
+                    aria-label={cardTitle}
+                    aria-pressed={cardOn && cardFits}
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setCardOn(!cardOn)}
                   >
@@ -1095,12 +1144,13 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
           {onMoveLabels && !rotate && (
             <button
               type="button"
-              className={`${S.zoomBtn} ${cardOn ? S.zoomOn : ''}`}
+              className={`${S.zoomBtn} ${cardOn && cardFits ? S.zoomOn : ''}`}
               // stretched to the height of the row, which the Figure editor button (icon and text) sets
               style={{ display: 'inline-flex', alignItems: 'center', alignSelf: 'stretch' }}
-              title={cardOn ? t('canvas.cardOff') : t('canvas.cardOn')}
-              aria-label={cardOn ? t('canvas.cardOff') : t('canvas.cardOn')}
-              aria-pressed={cardOn}
+              disabled={!cardFits}
+              title={cardTitle}
+              aria-label={cardTitle}
+              aria-pressed={cardOn && cardFits}
               onClick={() => setCardOn(!cardOn)}
             >
               <Icon name="info" size={14} />
