@@ -121,26 +121,35 @@ export default function TopBar({
             type="button"
             className={`${S.chartPicker} ${galleryOpen ? S.chartPickerOn : ''}`}
             onClick={onGallery}
-            title={t('edit.changeChart')}
+            // where it leads: to the gallery of charts (Change) or, from the gallery, back to the studio (Back)
+            title={galleryOpen && chartName ? t('editor.back') : t('edit.changeChart')}
           >
             {chartIcon && <img src={chartIcon} alt="" />}
             <span className={S.chartPickerText}>
               <span className={S.chartPickerLabel}>{t('top.chartType')}</span>
               <span className={S.chartPickerName}>{chartName || t('top.pickChart')}</span>
             </span>
-            <span className={S.chartPickerAction}>
-              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M3 6h9.5M9.5 3L12.5 6L9.5 9M13 10H3.5M6.5 7L3.5 10L6.5 13"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              {t('top.changeChart')}
-            </span>
+            {chartName && (
+              <span className={S.chartPickerAction}>
+                {galleryOpen ? (
+                  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M13 8H3.5M7.5 4L3.5 8L7.5 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : (
+                  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                    <path
+                      d="M3 6h9.5M9.5 3L12.5 6L9.5 9M13 10H3.5M6.5 7L3.5 10L6.5 13"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+                {galleryOpen ? t('top.backToStudio') : t('top.changeChart')}
+              </span>
+            )}
           </button>
         )}
       </div>

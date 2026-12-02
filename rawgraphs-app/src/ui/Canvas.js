@@ -1096,7 +1096,8 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
             <button
               type="button"
               className={`${S.zoomBtn} ${cardOn ? S.zoomOn : ''}`}
-              style={{ display: 'inline-flex', alignItems: 'center' }}
+              // stretched to the height of the row, which the Figure editor button (icon and text) sets
+              style={{ display: 'inline-flex', alignItems: 'center', alignSelf: 'stretch' }}
               title={cardOn ? t('canvas.cardOff') : t('canvas.cardOn')}
               aria-label={cardOn ? t('canvas.cardOff') : t('canvas.cardOn')}
               aria-pressed={cardOn}
