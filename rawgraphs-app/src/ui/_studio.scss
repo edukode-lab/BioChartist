@@ -76,6 +76,7 @@
   background: var(--ig-accent-soft);
 }
 .undo {
+  flex: none;
   display: inline-flex;
   border: 1px solid var(--ig-border-strong);
   border-radius: var(--ig-radius-sm);
@@ -84,12 +85,19 @@
   button {
     border: 0;
     background: var(--ig-surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 32px;
     height: 30px;
     font-size: 16px;
     cursor: pointer;
     color: var(--ig-text);
 
+    svg {
+      width: 18px;
+      height: 18px;
+    }
     &:hover:not(:disabled) {
       background: var(--ig-surface-2);
     }
@@ -1365,8 +1373,8 @@ td.gridActive {
   transition: background 0.12s, color 0.12s;
 
   svg {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
   }
   &:hover:not(:disabled) {
     background: var(--ig-surface-2);
@@ -1390,6 +1398,12 @@ td.gridActive {
 .toolOn {
   background: var(--ig-accent-soft);
   color: var(--ig-accent);
+}
+.toolBtnCount {
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .toolInput {
   width: 52px;

@@ -142,6 +142,41 @@ export function hideKeys(offsets, keys) {
 }
 
 /**
+ * The offsets with the given parts sent to the front or to the back ('front' | 'back') of the others
+ * of their group. The parts keep their order among themselves.
+ */
+export function layerKeys(offsets, keys, where) {
+  const out = { ...(offsets || {}) }
+  const zs = Object.values(out).map((o) => (o && o.z) || 0)
+  const front = where === 'front'
+  let z = front ? Math.max(0, ...zs) : Math.min(0, ...zs)
+  const step = front ? 1 : -1
+  const list = front ? keys : [...keys].reverse()
+  list.forEach((k) => {
+    z += step
+    out[k] = { ...current(offsets, k), z }
+  })
+  return out
+}
+
+/** The keys of the parts hidden with Delete. */
+export const hiddenKeys = (offsets) => Object.keys(offsets || {}).filter((k) => offsets[k] && offsets[k].hide)
+
+/**
+ * The offsets with every hidden part drawn again, each where it was left. A part that had only
+ * been hidden (never moved or turned) leaves no entry behind, so "Reset" is not offered for it.
+ */
+export function showHidden(offsets) {
+  const out = {}
+  Object.keys(offsets || {}).forEach((k) => {
+    const { hide, ...rest } = offsets[k] || {}
+    const moved = !!(rest.dx || rest.dy || rest.rot) || Object.keys(rest).some((p) => !['dx', 'dy', 'rot'].includes(p))
+    if (!hide || moved) out[k] = hide ? rest : offsets[k]
+  })
+  return Object.keys(out).length ? out : null
+}
+
+/**
  * Turns the selected parts by `delta` degrees around the middle of the selection (a single part
  * turns around its own middle). Each part keeps its own move and angle, so it is saved like a move.
  * @returns the new offsets

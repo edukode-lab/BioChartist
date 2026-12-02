@@ -140,7 +140,7 @@
 
 .editorTitle {
   flex: 1;
-  min-width: 0;
+  min-width: 96px;
   margin: 0;
   font-size: 15px;
   font-weight: 600;
@@ -157,7 +157,7 @@
 .editorHint {
   color: var(--ig-text-3);
   font-size: var(--ig-fs-xs);
-  @media (max-width: 900px) {
+  @media (max-width: 1200px) {
     display: none;
   }
 }

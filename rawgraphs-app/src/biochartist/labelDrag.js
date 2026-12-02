@@ -121,16 +121,34 @@ export function applyLook(node, o, clear = false) {
   set('opacity', has(o.opacity) ? o.opacity / 100 : undefined)
 }
 
+/**
+ * Layers: a part sent to the front (z above 0) or to the back (z below 0) is moved among the other
+ * parts of its own group, since the order of the figure is the order it is drawn in. The higher the
+ * z, the closer to the front; the lower, the closer to the back.
+ */
+function applyLayers(layered) {
+  const sorted = layered.filter((l) => l.node.parentNode).sort((a, b) => a.z - b.z)
+  // the back ones last-first, each put first: the lowest z ends up at the very back
+  sorted
+    .filter((l) => l.z < 0)
+    .reverse()
+    .forEach((l) => l.node.parentNode.insertBefore(l.node, l.node.parentNode.firstChild))
+  sorted.filter((l) => l.z > 0).forEach((l) => l.node.parentNode.appendChild(l.node))
+}
+
 /** Puts the saved offsets on a freshly drawn figure. */
 export function applyOffsets(svg, offsets) {
   if (!svg || !offsets) return
+  const layered = []
   itemKeys(svg).forEach((key, node) => {
     const o = offsets[key]
     if (!o) return
     if (o.dx || o.dy || o.rot) setOffset(node, o.dx, o.dy, o.rot)
     applyLook(node, o)
     if (o.hide) node.setAttribute('display', 'none')
+    if (o.z) layered.push({ node, z: o.z })
   })
+  applyLayers(layered)
 }
 
 /** The offset a text has now, 0 when never moved. */

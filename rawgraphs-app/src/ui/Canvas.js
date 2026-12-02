@@ -5,8 +5,9 @@ import { renderChart } from '../biochartist/render'
 import { missingDimensions } from '../biochartist/autoMap'
 import { dimensionName } from '../biochartist/dimensionHelp'
 import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../biochartist/labelDrag'
-import { ALIGN_MODES, alignKeys, freeKeys, hideKeys, keepLocked, lockKeys, looksOf, rectsOf, rotateKeys, styleKeys, startGroupDrag, startMarquee, unlockKeys } from '../biochartist/selection'
+import { ALIGN_MODES, alignKeys, freeKeys, hiddenKeys, hideKeys, keepLocked, layerKeys, lockKeys, looksOf, rectsOf, rotateKeys, showHidden, styleKeys, startGroupDrag, startMarquee, unlockKeys } from '../biochartist/selection'
 import { findAxes } from '../biochartist/axesStyle'
+import { addAnnotation, ANN_TOOLS, annotationKey, constrainDrag, isAnnotationKey, newAnnotation, removeAnnotations, setAnnotationText } from '../biochartist/annotations'
 import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../biochartist/figurePick'
 
 // The chart is drawn at its real size and scaled down with a CSS transform to
@@ -23,39 +24,49 @@ const gridTile = (size) => {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
-// small drawings of the buttons: lines on half pixels, so they stay sharp at 16 px
+// Icons of the buttons: one outline style (24 grid, 1.75 stroke, round ends) so they read as a set
 const ICONS = {
-  left: 'M2.5 1.5v13 M4.5 3.5h9v3h-9z M4.5 9.5h5v3h-5z',
-  centerX: 'M8.5 1.5v13 M2.5 3.5h12v3h-12z M4.5 9.5h8v3h-8z',
-  right: 'M13.5 1.5v13 M2.5 3.5h9v3h-9z M6.5 9.5h5v3h-5z',
-  top: 'M1.5 2.5h13 M3.5 4.5h3v9h-3z M9.5 4.5h3v5h-3z',
-  middle: 'M1.5 8.5h13 M3.5 2.5h3v12h-3z M9.5 4.5h3v8h-3z',
-  bottom: 'M1.5 13.5h13 M3.5 2.5h3v9h-3z M9.5 6.5h3v5h-3z',
-  distributeX: 'M2.5 1.5v13 M13.5 1.5v13 M6.5 3.5h4v9h-4z',
-  distributeY: 'M1.5 2.5h13 M1.5 13.5h13 M3.5 6.5h9v4h-9z',
-  align: 'M2.5 1.5v13 M4.5 3.5h9v3h-9z M4.5 9.5h5v3h-5z',
-  group: 'M1.5 1.5h13v13h-13z M4.5 4.5h3v3h-3z M8.5 8.5h3v3h-3z',
-  lock: 'M3.5 7.5h9v6h-9z M5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2',
-  unlock: 'M3.5 7.5h9v6h-9z M5.5 7.5v-2a2.5 2.5 0 0 1 5 0',
-  ungroup: 'M2.5 2.5h5v5h-5z M8.5 8.5h5v5h-5z',
-  turnLeft: 'M3 8a5 5 0 1 0 1.8-3.85 M3 2.5v3h3',
-  turnRight: 'M13 8a5 5 0 1 1-1.8-3.85 M13 2.5v3h-3',
-  clear: 'M3.5 3.5l9 9 M12.5 3.5l-9 9',
-  minus: 'M3.5 8h9',
-  plus: 'M3.5 8h9 M8 3.5v9',
+  left: 'M4 4v16 M8 6h12v4H8z M8 14h7v4H8z',
+  centerX: 'M12 3v18 M5 6h14v4H5z M7 14h10v4H7z',
+  right: 'M20 4v16 M4 6h12v4H4z M9 14h7v4H9z',
+  top: 'M4 4h16 M6 8h4v12H6z M14 8h4v7h-4z',
+  middle: 'M3 12h18 M6 5h4v14H6z M14 7h4v10h-4z',
+  bottom: 'M4 20h16 M6 4h4v12H6z M14 9h4v7h-4z',
+  distributeX: 'M4 4v16 M20 4v16 M9 7h6v10H9z',
+  distributeY: 'M4 4h16 M4 20h16 M7 9h10v6H7z',
+  align: 'M4 4v16 M8 6h12v4H8z M8 14h7v4H8z',
+  group: 'M10 14H4V4h10v6 M10 10h10v10H10z',
+  ungroup: 'M4 4h7v7H4z M13 13h7v7h-7z',
+  lock: 'M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z M8 11V7a4 4 0 0 1 8 0v4 M12 15v2',
+  unlock: 'M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z M8 11V7a4 4 0 0 1 7.5-1.9 M12 15v2',
+  turnLeft: 'M15 4.55a8 8 0 0 0 -6 14.9m0 -4.45v5h-5 M18.37 7.16v.01 M13 19.94v.01 M16.84 18.37v.01 M19.37 15.1v.01 M19.94 11v.01',
+  turnRight: 'M9 4.55a8 8 0 0 1 6 14.9m0 -4.45v5h5 M5.63 7.16v.01 M11 19.94v.01 M7.16 18.37v.01 M4.63 15.1v.01 M4.06 11v.01',
+  clear: 'M19 20h-10.5l-4.21 -4.3a1 1 0 0 1 0 -1.41l10 -10a1 1 0 0 1 1.41 0l5 5a1 1 0 0 1 0 1.41l-9.2 9.3 M18 13.3l-6.3 -6.3',
+  minus: 'M5 12h14',
+  plus: 'M5 12h14 M12 5v14',
+  toolText: 'M6 6h12 M12 6v13 M9.5 19h5',
+  toolLine: 'M5 19L19 5',
+  toolArrow: 'M5 19L19 5 M10 5h9v9',
+  toolRect: 'M5 6h14v12H5z',
+  eye: 'M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6',
+  undo: 'M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1',
+  redo: 'M15 14l4 -4l-4 -4 M19 10h-11a4 4 0 1 0 0 8h1',
+  layers: 'M12 4l-8 4l8 4l8 -4l-8 -4 M4 12l8 4l8 -4 M4 16l8 4l8 -4',
+  front: ['M9 9h11v11H9z M4 15V4h11v5 M4 15h5', 'M9 9h11v11H9z'],
+  back: ['M4 4h11v5 M4 4v11h5 M9 9h11v11H9z', 'M4 4h11v5H9v6H4z'],
 }
-// curves and diagonals look jagged with crisp edges: they are drawn smooth
-const SMOOTH_ICONS = ['turnLeft', 'turnRight', 'clear', 'minus', 'plus']
-const Icon = ({ name }) =>
-  SMOOTH_ICONS.includes(name) ? (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+export const Icon = ({ name, size = 20 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {Array.isArray(ICONS[name]) ? (
+      <>
+        <path d={ICONS[name][0]} />
+        <path d={ICONS[name][1]} fill="currentColor" fillOpacity="0.25" />
+      </>
+    ) : (
       <path d={ICONS[name]} />
-    </svg>
-  ) : (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges" aria-hidden="true">
-      <path d={ICONS[name]} />
-    </svg>
-  )
+    )}
+  </svg>
+)
 
 // a button that opens a small list of actions under it
 function MenuButton({ icon, label, disabled, open, onOpen, children }) {
@@ -99,7 +110,7 @@ const MenuItem = ({ icon, label, disabled, onClick }) => (
     onFocus={(e) => !disabled && (e.currentTarget.style.background = '#eef2f7')}
     onBlur={(e) => (e.currentTarget.style.background = 'transparent')}
   >
-    <Icon name={icon} />
+    <Icon name={icon} size={16} />
     {label}
   </button>
 )
@@ -123,7 +134,7 @@ export const EDITOR_ICON = (
  * @param {boolean} snap  a selection moved with the pointer sticks to the grid
  * @param {string} vision  colour-vision preview (figurePick CVD_MODES); screen only, never exported
  */
-export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, onMoveLabels, onRenameText, onGroups, onLock, fitUp = false, vision = 'none', grid = 0, snap = false, rotate = false }) {
+export function Canvas({ chart, data, mapping, visualOptions, style, onRendered, zoomLevels = [1], onOpenEditor, onPick, onMoveLabels, onRenameText, onGroups, onLock, onAnnotations, fitUp = false, vision = 'none', grid = 0, snap = false, rotate = false }) {
   const t = useT()
   const lang = useLang()
   const ref = useRef(null)
@@ -142,6 +153,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const [marquee, setMarquee] = useState(null) // screen rectangle while dragging
   const [marks, setMarks] = useState([]) // boxes around the selected parts, relative to the paper
   const [panning, setPanning] = useState(false)
+  const [tool, setTool] = useState(null) // the drawing tool in use: 'text' | 'line' | 'arrow' | 'rect'
+  const [drawing, setDrawing] = useState(null) // the shape being drawn, in paper pixels
+  const pendingEdit = useRef(null) // a text just added: it opens for writing once it is drawn
   const [menu, setMenu] = useState(null) // which toolbar menu is open: 'align' | 'group'
   const [editing, setEditing] = useState(null) // a text being written over the figure
   const [sheet, setSheet] = useState(null) // where the figure sits inside the paper (for the grid)
@@ -254,6 +268,29 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     live.current = null
   }, [style && style.labelOffsets])
 
+  // Escape puts the drawing tool away (in the capture phase, so the editor does not close with it)
+  useEffect(() => {
+    if (!tool) return undefined
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      setTool(null)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [tool])
+  // a text just added opens for writing as soon as the figure has been drawn with it
+  useEffect(() => {
+    const key = pendingEdit.current
+    const svg = svgNow()
+    if (!key || !svg) return
+    const node = svg.querySelector(`[data-ig-key="${key}"]`)
+    if (node) {
+      pendingEdit.current = null
+      startEdit(node)
+    }
+  }, [svgSize]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Delete hides the selected parts, Escape drops the selection
   useEffect(() => {
     if (!selected.length || !onMoveLabels) return undefined
@@ -285,7 +322,11 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         e.preventDefault()
         const hideable = lockedKeys(selected)
         if (!hideable.length) return
-        onMoveLabels(hideKeys(style && style.labelOffsets, hideable))
+        // an annotation is drawn by the user: Delete removes it, the others are only hidden
+        const own = onAnnotations ? hideable.filter(isAnnotationKey) : []
+        const rest = hideable.filter((k) => !own.includes(k))
+        if (own.length) onAnnotations(removeAnnotations(style && style.annotations, own))
+        if (rest.length) onMoveLabels(hideKeys(style && style.labelOffsets, rest))
         setSelected([])
       }
     }
@@ -339,6 +380,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     if (!svg || !p || !svg.contains(node)) return
     // a number written on a tick is no name to edit
     if (node.closest('.tick') && /^[-−+]?[\d.,%\s]+$/.test(node.textContent.trim())) return
+    // an annotation is written where it is drawn: only the figure editor can change it
+    const annotation = isAnnotationKey(node.getAttribute('data-ig-key')) ? node.getAttribute('data-ig-key') : null
+    if (annotation && !onAnnotations) return
     const r = node.getBoundingClientRect()
     const o = p.getBoundingClientRect()
     const axis = findAxes(svg).find((a) => a.g === node.parentNode)
@@ -352,12 +396,15 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       orig: node.getAttribute('data-ig-orig') || node.textContent.trim(),
       axis: axis && !node.closest('.tick') ? (axis.vertical ? 'y' : 'x') : null,
       value: node.textContent.trim(),
+      annotation,
     })
   }
   const finishEdit = (save) => {
     const ed = editing
     setEditing(null)
-    if (save && ed && ed.value !== undefined) onRenameText({ orig: ed.orig, axis: ed.axis, text: ed.value })
+    if (!save || !ed || ed.value === undefined) return
+    if (ed.annotation) onAnnotations(setAnnotationText((style && style.annotations) || [], ed.annotation, ed.value))
+    else onRenameText({ orig: ed.orig, axis: ed.axis, text: ed.value })
   }
 
   const restyle = (patch) => {
@@ -421,9 +468,63 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     onMoveLabels(next)
   }
 
+  // draws with the tool in use: a text is put where the pointer goes down, the rest are dragged out
+  const startDraw = (e) => {
+    const svg = svgNow()
+    const sheetBox = paper.current && paper.current.getBoundingClientRect()
+    if (!svg || !sheetBox) return
+    e.preventDefault()
+    skipPick.current = true // this click draws, it does not pick a panel
+    const r = svg.getBoundingClientRect()
+    const toFigure = (cx, cy) => {
+      const x = (cx - r.left) / scale
+      const y = (cy - r.top) / scale
+      return snap && grid > 0 ? { x: Math.round(x / grid) * grid, y: Math.round(y / grid) * grid } : { x, y }
+    }
+    const list = (style && style.annotations) || []
+    const kind = tool
+    const from = toFigure(e.clientX, e.clientY)
+    const finish = (a) => {
+      setTool(null)
+      setSelected([annotationKey(a)])
+      onAnnotations(addAnnotation(list, a))
+    }
+    if (kind === 'text') {
+      const a = newAnnotation(list, 'text', { x1: from.x, y1: from.y, text: t('annot.defaultText') })
+      pendingEdit.current = annotationKey(a)
+      finish(a)
+      return
+    }
+    const pointAt = (ev) => {
+      const p = toFigure(ev.clientX, ev.clientY)
+      return ev.shiftKey ? constrainDrag(kind, from, p) : p
+    }
+    const toPaper = (p) => ({ x: r.left - sheetBox.left + p.x * scale, y: r.top - sheetBox.top + p.y * scale })
+    const move = (ev) => {
+      const a = toPaper(from)
+      const b = toPaper(pointAt(ev))
+      setDrawing({ kind, x1: a.x, y1: a.y, x2: b.x, y2: b.y })
+    }
+    const up = (ev) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setDrawing(null)
+      const to = pointAt(ev)
+      // a click without a drag draws nothing: the tool stays for another try
+      if (Math.hypot(to.x - from.x, to.y - from.y) * scale < 5) return
+      finish(newAnnotation(list, kind, { x1: from.x, y1: from.y, x2: to.x, y2: to.y }))
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
   const onDown = (e) => {
     const svg = svgNow()
     if (!svg) return
+    if (tool && onAnnotations && e.button === 0) {
+      startDraw(e)
+      return
+    }
     const node = e.target.closest && e.target.closest('text, rect, circle, ellipse, path, line, polygon, polyline')
     const key = node && svg.contains(node) ? itemKeys(svg).get(node) : null
     if (key && e.button === 0) {
@@ -463,6 +564,13 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     }
   }
   const moved = !!offsets && Object.keys(offsets).some((k) => !lockedList.includes(k))
+  const hiddenCount = hiddenKeys(offsets).length
+  const layer = (where) => {
+    const free = lockedKeys(selected)
+    if (!free.length) return
+    onMoveLabels(layerKeys(style && style.labelOffsets, free, where))
+    setMenu(null)
+  }
 
   return (
     <div ref={area} className={`${S.canvasArea} ${S.canvasFit}`}>
@@ -524,6 +632,10 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                       <MenuItem icon="ungroup" label={t('canvas.group.break')} disabled={!inGroup} onClick={ungroup} />
                     </MenuButton>
                   )}
+                  <MenuButton icon="layers" label={t('canvas.layer')} disabled={!lockedKeys(selected).length} open={menu === 'layer'} onOpen={() => setMenu(menu === 'layer' ? null : 'layer')}>
+                    <MenuItem icon="front" label={t('canvas.layer.front')} onClick={() => layer('front')} />
+                    <MenuItem icon="back" label={t('canvas.layer.back')} onClick={() => layer('back')} />
+                  </MenuButton>
                   {onLock && (
                     <button
                       type="button"
@@ -541,6 +653,30 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                 </div>
                 <span className={S.toolCap}>{t('canvas.sec.arrange')}</span>
               </div>
+              {onAnnotations && (
+                <>
+                  <span className={S.toolSep} />
+                  <div className={S.toolGroup}>
+                    <div className={S.toolRow}>
+                      {ANN_TOOLS.map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          className={`${S.toolBtn} ${tool === k ? S.toolOn : ''}`}
+                          title={t('canvas.tool.' + k)}
+                          aria-label={t('canvas.tool.' + k)}
+                          aria-pressed={tool === k}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={() => setTool(tool === k ? null : k)}
+                        >
+                          <Icon name={'tool' + k[0].toUpperCase() + k.slice(1)} />
+                        </button>
+                      ))}
+                    </div>
+                    <span className={S.toolCap}>{t('canvas.sec.annotate')}</span>
+                  </div>
+                </>
+              )}
               <span className={S.toolSep} />
               <div className={S.toolGroup}>
                 <div className={S.toolRow}>
@@ -597,6 +733,23 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                 </div>
                 <span className={S.toolCap}>{t('canvas.sec.style')}</span>
               </div>
+              <span className={S.toolSep} />
+              <div className={S.toolGroup}>
+                <div className={S.toolRow}>
+                  <button
+                    type="button"
+                    className={`${S.toolBtn} ${S.toolBtnCount}`}
+                    disabled={!hiddenCount}
+                    title={t('canvas.showHidden')}
+                    aria-label={t('canvas.showHidden')}
+                    onClick={() => onMoveLabels(showHidden(offsets))}
+                  >
+                    <Icon name="eye" />
+                    <span>{hiddenCount}</span>
+                  </button>
+                </div>
+                <span className={S.toolCap}>{t('canvas.sec.hidden')}</span>
+              </div>
             </div>
           )}
           {onOpenEditor && (
@@ -632,7 +785,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         style={{
           position: 'relative',
           userSelect: onMoveLabels ? 'none' : undefined, // dragging selects parts of the figure, not the browser's text
-          cursor: panning ? 'grabbing' : overflowing ? 'grab' : 'default',
+          cursor: tool ? 'crosshair' : panning ? 'grabbing' : overflowing ? 'grab' : 'default',
           display: hidden ? 'none' : 'block',
           width: svgSize ? svgSize.w * scale + 2 * PAPER_PAD : undefined,
           height: svgSize ? svgSize.h * scale + 2 * PAPER_PAD : undefined,
@@ -730,6 +883,24 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
             onDoubleClick={(e) => e.stopPropagation()}
             style={{ position: 'absolute', left: editing.left, top: editing.top, width: editing.width, height: editing.height, fontSize: editing.size, padding: '0 4px', border: '1.5px solid #2563eb', borderRadius: 3, outline: 'none', background: '#fff', color: '#111', boxSizing: 'border-box', userSelect: 'text' }}
           />
+        )}
+        {drawing && (
+          <svg aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'none', overflow: 'visible' }}>
+            {drawing.kind === 'rect' ? (
+              <rect
+                x={Math.min(drawing.x1, drawing.x2)}
+                y={Math.min(drawing.y1, drawing.y2)}
+                width={Math.abs(drawing.x2 - drawing.x1)}
+                height={Math.abs(drawing.y2 - drawing.y1)}
+                fill="rgba(37,99,235,0.08)"
+                stroke="#2563eb"
+                strokeWidth="1.5"
+                strokeDasharray="5 3"
+              />
+            ) : (
+              <line x1={drawing.x1} y1={drawing.y1} x2={drawing.x2} y2={drawing.y2} stroke="#2563eb" strokeWidth="1.5" strokeDasharray="5 3" strokeLinecap="round" />
+            )}
+          </svg>
         )}
         {marquee && (
           <div

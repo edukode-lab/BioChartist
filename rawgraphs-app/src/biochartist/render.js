@@ -5,6 +5,7 @@ import {
   getDefaultOptionsValues,
 } from '@rawgraphs/rawgraphs-core'
 import { tagParts } from './labelDrag'
+import { drawAnnotations } from './annotations'
 import { fitToCanvas } from './fitCanvas'
 import { applyGlobalStyle, hasContinuousScale, isNeutral, parseRgb, strokeFor } from './globalStyle'
 import { translate } from './i18n'
@@ -437,6 +438,8 @@ export function renderChart(node, { chart, data, mapping, visualOptions, style, 
       if (inner) fitToCanvas(drawn, { root: inner, width: parseFloat(inner.getAttribute('data-w')), height: parseFloat(inner.getAttribute('data-h')) })
       else fitToCanvas(drawn)
     }
+    // the figure editor's own texts, lines, arrows and rectangles go last: over everything, and outside the fitting above
+    drawAnnotations(node.querySelector('svg'), style && style.annotations)
     const hasAxes = !!node.querySelector('.domain, .tick')
     // rectangles that are data (not the background, the frame or the legend): rounding applies to them
     const svg = node.querySelector('svg')

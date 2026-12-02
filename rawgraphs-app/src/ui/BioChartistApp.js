@@ -47,6 +47,7 @@ import CategoryDialog from './CategoryDialog'
 import ExportDialog from './ExportDialog'
 import { askFile } from './saveFile'
 import { fillTurnedOnRanges } from '../biochartist/axisRange'
+import { forgetAnnotations } from '../biochartist/annotations'
 import { clockAtInput, emptyHistory, LOOK_PAUSE, pushUndo, recordNeeded, renameStyle, stepHistory } from '../biochartist/lookHistory'
 
 // Test charts shipped with RAWGraphs are not useful to end users.
@@ -260,6 +261,14 @@ export default function BioChartistApp() {
     (locked) => {
       recordLook()
       setStyle((prev) => ({ ...prev, locked }))
+    },
+    [recordLook]
+  )
+  // annotations drawn, edited or deleted in the figure editor; a deleted one takes its moves and locks with it
+  const setAnnotations = useCallback(
+    (annotations) => {
+      recordLook()
+      setStyle((prev) => forgetAnnotations(prev, annotations))
     },
     [recordLook]
   )
@@ -811,6 +820,7 @@ export default function BioChartistApp() {
             onClose={closeEditor}
             onExport={onExport}
             onPreview={openPreview}
+            history={hasData ? { canUndo: history.undo.length > 0, canRedo: history.redo.length > 0, undo, redo } : null}
             inspector={inspectorPane}
             canvas={
               <Canvas
@@ -827,6 +837,7 @@ export default function BioChartistApp() {
         onRenameText={renameText}
         onGroups={setGroups}
         onLock={setLocked}
+        onAnnotations={setAnnotations}
               />
             }
           />

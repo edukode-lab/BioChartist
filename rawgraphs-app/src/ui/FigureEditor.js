@@ -6,8 +6,9 @@ import React, { useEffect, useRef, useState } from 'react'
 import S from './ui.module.scss'
 import { useT } from '../biochartist/i18n'
 import { CVD_MODES } from '../biochartist/figurePick'
+import { Icon } from './Canvas'
 
-export default function FigureEditor({ chartName, canvas, inspector, onClose, onExport, onPreview, dialogOpen }) {
+export default function FigureEditor({ chartName, canvas, inspector, onClose, onExport, onPreview, dialogOpen, history }) {
   const t = useT()
   const [vision, setVision] = useState('none')
   const [grid, setGrid] = useState(0) // step of the alignment grid, 0 = off
@@ -38,6 +39,16 @@ export default function FigureEditor({ chartName, canvas, inspector, onClose, on
           {t('editor.title')}
           {chartName && <span> · {chartName}</span>}
         </h2>
+        {history && (
+          <div className={S.undo} role="group" aria-label={t('top.history')}>
+            <button type="button" disabled={!history.canUndo} onClick={history.undo} title={t('top.undo') + ' (Ctrl+Z)'} aria-label={t('top.undo')}>
+              <Icon name="undo" />
+            </button>
+            <button type="button" disabled={!history.canRedo} onClick={history.redo} title={t('top.redo') + ' (Ctrl+Y)'} aria-label={t('top.redo')}>
+              <Icon name="redo" />
+            </button>
+          </div>
+        )}
         <label className={S.editorVision} title={t('editor.visionHint')}>
           <span>{t('editor.vision')}</span>
           <select className={S.select} value={vision} onChange={(e) => setVision(e.target.value)}>
