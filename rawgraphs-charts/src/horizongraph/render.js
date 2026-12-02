@@ -100,8 +100,10 @@ export function render(
     .range([groupsScale.bandwidth(), 0])
 
   // area function
+  // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole path
   let area = d3
     .area()
+    .defined((d) => d.x != null && Number.isFinite(xScale(d.x)) && Number.isFinite(yScale(d.y)))
     .curve(d3[interpolation])
     .x((d) => xScale(d.x))
     .y0(groupsScale.bandwidth())

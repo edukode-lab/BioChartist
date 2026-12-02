@@ -304,6 +304,8 @@ export function render(
 
     let radarLine = d3
       .lineRadial()
+      // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole outline
+      .defined((d) => Number.isFinite(axesScale(d.value)))
       .curve(curveType[interpolation])
       .radius((d) => axesScale(d.value))
       .angle((d) => radialScale(d.axes) + Math.PI / 2)

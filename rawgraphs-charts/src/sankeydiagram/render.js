@@ -58,6 +58,9 @@ export function render(
 
   // links are a deep copy of the dataset, to avoid modification of origina data variable
   const links = data.map((d) => Object.assign({}, d))
+  // BioChartist: d3-sankey lays out NaN boxes when every flow is 0 or a node flows into itself
+  if (!links.some((l) => l.value > 0)) throw new Error('The flows need values above zero')
+  if (links.some((l) => l.source === l.target)) throw new Error('A flow goes from a node to itself: source and target must differ')
 
   //get nodes from links
   const nodes = Array.from(

@@ -64,9 +64,15 @@ export function render(
   const chartWidth = width - margin.left - margin.right
   const chartHeight = height - margin.top - margin.bottom
 
+  // the weighted Voronoi fails ("when linking, twin is null") on cells of no size or of a
+  // negative or unreadable one: cells of size 0 have no area anyway and are left out
+  if (data.some((d) => d.size < 0)) throw new Error('"Size" values cannot be negative')
+  const sized = data.filter((d) => d.size > 0)
+  if (!sized.length) throw new Error('"Size" needs values above zero')
+
   // create the hierarchical structure
   const nest = d3.rollup(
-    data,
+    sized,
     (v) => v[0],
     ...mapping.hierarchy.value.map((level) => (d) => d.hierarchy.get(level))
   )

@@ -34,7 +34,7 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
       })
     },
     (d) => d[mapping.series.value], // series grouping
-    (d) => d[mapping.groups.value].toString() // stacks grouping. toString() to enable grouping on dates
+    (d) => String(d[mapping.groups.value] ?? '') // stacks grouping. String() to enable grouping on dates (an empty cell is null)
   )
   return results
 }

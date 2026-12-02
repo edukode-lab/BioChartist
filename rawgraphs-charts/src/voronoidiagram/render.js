@@ -126,6 +126,8 @@ export function render(
     .attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')')
     .attr('id', 'visualization')
 
+  // BioChartist: a point without x or y has no cell (one NaN spoils the whole triangulation)
+  data = data.filter((d) => Number.isFinite(xScale(d.x)) && Number.isFinite(yScale(d.y)))
   let points = data.map((d) => [xScale(d.x), yScale(d.y)])
 
   const delaunay = d3.Delaunay.from(points)

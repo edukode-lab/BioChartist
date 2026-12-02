@@ -224,7 +224,7 @@ export function render(
       .attr('stroke', index >= SHAPES.length ? color : background)
       .attr('stroke-width', index >= SHAPES.length ? 1.5 : 1)
       .attr('stroke-linejoin', 'miter')
-    if (showCoverage) {
+    if (showCoverage && Number.isFinite(c.coverage)) {
       const end = c.curve[c.curve.length - 1]
       g.append('text')
         .attr('class', 'ig-coverage')

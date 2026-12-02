@@ -260,8 +260,10 @@ export function render(
     yScale.range([serieHeight, 0])
 
     // define the line path function
+    // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole path
     const line = d3
       .line()
+      .defined((d) => d.x != null && Number.isFinite(xScale(d.x)) && Number.isFinite(yScale(d.y)))
       .x(function (d) {
         return xScale(d.x)
       })

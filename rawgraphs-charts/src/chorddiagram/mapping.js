@@ -29,7 +29,7 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
       results.push(item)
       return item
     },
-    (d) => d[mapping.source.value] + d[mapping.target.value] // crossgrup functions. aggregate links among same source and target
+    (d) => JSON.stringify([d[mapping.source.value], d[mapping.target.value]]) // crossgrup functions. aggregate links among same source and target. BioChartist: a pair as the key ("A"+"BC" and "AB"+"C", or 1+2 and 2+1, were one link)
   )
 
   return results

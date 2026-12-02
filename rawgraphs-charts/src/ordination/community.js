@@ -243,7 +243,7 @@ export function nmds(dist, { starts = 10, maxIter = 300, seed = 1 } = {}) {
  * PERMANOVA (Anderson 2001): do the groups differ in the centre of their distances?
  * The p value is taken over seeded permutations of the group labels, (hits + 1) / (permutations + 1).
  * @returns {{F, R2, p, dfBetween, dfWithin, groups, permutations}|null} null with fewer than 2 groups,
- *   or when no group has a second sample to spare
+ *   when no group has a second sample to spare, or when all the distances are 0
  */
 export function permanova(dist, labels, permutations = 999, seed = 1) {
   const n = dist.length
@@ -258,6 +258,9 @@ export function permanova(dist, labels, permutations = 999, seed = 1) {
   let total = 0
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) total += sq[i][j]
   const ssTotal = total / n
+  // every sample at distance 0 from every other: F is 0/0 and there is nothing to test (without this
+  // the NaN F was beaten by no permutation and the p value came out as the smallest possible)
+  if (!(ssTotal > 0)) return null
   const within = (l) => {
     const sums = new Array(a).fill(0)
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (l[i] === l[j]) sums[l[i]] += sq[i][j]

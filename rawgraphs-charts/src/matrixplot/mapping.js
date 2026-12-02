@@ -46,7 +46,7 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
           : undefined, // create array of strings
       }
     },
-    (d) => d[mapping.x.value] + '_' + d[mapping.y.value] // crossgrup functions
+    (d) => JSON.stringify([d[mapping.x.value], d[mapping.y.value]]) // crossgrup functions. BioChartist: a pair as the key ("a_b"+"c" and "a"+"b_c" were one cell)
   )
 
   return result.map((d) => d[1])

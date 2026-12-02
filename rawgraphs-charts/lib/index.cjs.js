@@ -88,7 +88,8 @@ const mapData$14 = function (data, mapping, dataTypes, dimensions) {
       };
       results.push(item);
       return item;
-    }, d => d[step1] + '_' + d[step2]);
+    }, d => JSON.stringify([d[step1], d[step2]]) // BioChartist: a pair as the key ('a_b'+'c' and 'a'+'b_c' were one flow)
+    );
   });
   return results.filter(d => d.value > 0);
 };
@@ -497,7 +498,7 @@ const mapData$13 = function (data, mapping, dataTypes, dimensions) {
     };
     results.push(item);
     return item;
-  }, d => d[mapping.source.value] + d[mapping.target.value] // crossgrup functions. aggregate links among same source and target
+  }, d => JSON.stringify([d[mapping.source.value], d[mapping.target.value]]) // crossgrup functions. aggregate links among same source and target. BioChartist: a pair as the key ("A"+"BC" and "AB"+"C", or 1+2 and 2+1, were one link)
   );
   return results;
 };
@@ -548,13 +549,16 @@ function render$14(svgNode, data, visualOptions, mapping, originalData, styles) 
 
   //compute nodes modularity
   if (orderNodesBy == 'Minimize overlaps') {
-    let community = louvain__namespace.jLouvain().nodes(graph.nodes.map(d => d.id)).edges(graph.links.map(d => ({
-      source: d.source.id,
-      target: d.target.id,
+    // louvain keeps its graph in plain objects keyed by node name: a node called
+    // "__proto__" would write into Object.prototype, so it gets index keys instead
+    const key = new Map(graph.nodes.map((d, i) => [d.id, 'n' + i]));
+    let community = louvain__namespace.jLouvain().nodes(graph.nodes.map(d => key.get(d.id))).edges(graph.links.map(d => ({
+      source: key.get(d.source.id),
+      target: key.get(d.target.id),
       weight: d.value
     })));
     let results = community();
-    graph.nodes.forEach(n => n.community = results[n.id]);
+    graph.nodes.forEach(n => n.community = results[key.get(n.id)]);
   }
 
   // sort nodes
@@ -2489,7 +2493,7 @@ const mapData$11 = function (data, mapping, dataTypes, dimensions) {
     });
   }, d => d[mapping.series.value],
   // series grouping
-  d => d[mapping.groups.value].toString() // stacks grouping. toString() to enable grouping on dates
+  d => String(d[mapping.groups.value] ?? '') // stacks grouping. String() to enable grouping on dates (an empty cell is null)
   );
   return results;
 };
@@ -9136,7 +9140,8 @@ function render$Q(node, data, visualOptions, mapping, originalData, styles) {
   const yScale = d3__namespace.scaleLinear().domain(yDomain).range([groupsScale.bandwidth(), 0]);
 
   // area function
-  let area = d3__namespace.area().curve(d3__namespace[interpolation]).x(d => xScale(d.x)).y0(groupsScale.bandwidth()).y1(d => yScale(d.y));
+  // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole path
+  let area = d3__namespace.area().defined(d => d.x != null && Number.isFinite(xScale(d.x)) && Number.isFinite(yScale(d.y))).curve(d3__namespace[interpolation]).x(d => xScale(d.x)).y0(groupsScale.bandwidth()).y1(d => yScale(d.y));
 
   // create the clip path
   svg.append('clipPath').attr('id', 'groupClipPath').append('rect').attr('x', 0).attr('y', 0).attr('width', chartWidth).attr('height', groupsScale.bandwidth());
@@ -9601,7 +9606,8 @@ function render$P(svgNode, data, visualOptions, mapping, originalData, styles) {
     yScale.range([serieHeight, 0]);
 
     // define the line path function
-    const line = d3__namespace.line().x(function (d) {
+    // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole path
+    const line = d3__namespace.line().defined(d => d.x != null && Number.isFinite(xScale(d.x)) && Number.isFinite(yScale(d.y))).x(function (d) {
       return xScale(d.x);
     }).y(function (d) {
       return yScale(d.y);
@@ -10189,7 +10195,7 @@ const mapData$N = function (data, mapping, dataTypes, dimensions) {
         return labelAggregators[i](v.map(d => d[label]));
       }) : undefined // create array of strings
     };
-  }, d => d[mapping.x.value] + '_' + d[mapping.y.value] // crossgrup functions
+  }, d => JSON.stringify([d[mapping.x.value], d[mapping.y.value]]) // crossgrup functions. BioChartist: a pair as the key ("a_b"+"c" and "a"+"b_c" were one cell)
   );
   return result.map(d => d[1]);
 };
@@ -10598,7 +10604,9 @@ function render$N(node, data, visualOptions, mapping, originalData, styles) {
 
   const axesScales = new Map(Array.from(keys, (key, i) => [key, d3__namespace.scaleLinear(d3__namespace.extent(data, d => d.dimensions[i]), [0, horizontal ? chartWidth : chartHeight])]));
   const catScales = d3__namespace.scalePoint(keys, [0, horizontal ? chartHeight : chartWidth]);
-  const line = d3__namespace.line();
+
+  // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole path
+  const line = d3__namespace.line().defined((d, i) => Number.isFinite(axesScales.get(keys[i])(d)));
   if (horizontal) {
     line.x((d, i) => axesScales.get(keys[i])(d)).y((d, i) => catScales(keys[i]));
   } else {
@@ -11390,7 +11398,9 @@ function render$L(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // draw each radar chart
     let plots = viz.append('g').attr('id', 'radars').selectAll('g').data(radarData).enter().append('g').attr('id', d => d[0]);
-    let radarLine = d3__namespace.lineRadial().curve(curveType[interpolation]).radius(d => axesScale(d.value)).angle(d => radialScale(d.axes) + Math.PI / 2);
+    let radarLine = d3__namespace.lineRadial()
+    // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole outline
+    .defined(d => Number.isFinite(axesScale(d.value))).curve(curveType[interpolation]).radius(d => axesScale(d.value)).angle(d => radialScale(d.axes) + Math.PI / 2);
     plots.append('path').attr('d', d => radarLine(d[1])).attr('stroke', d => colorScale(d[1][0].color)) //first item of the data list
     .attr('fill', d => colorScale(d[1][0].color)).attr('fill-opacity', fillOpacity);
     if (showDots) {
@@ -11606,7 +11616,7 @@ const mapData$J = function (data, mapping, dataTypes, dimensions) {
     };
     results.push(item);
     return item;
-  }, d => d[mapping.source.value] + d[mapping.target.value] // crossgrup functions. aggregate links among same source and target
+  }, d => JSON.stringify([d[mapping.source.value], d[mapping.target.value]]) // crossgrup functions. aggregate links among same source and target. BioChartist: a pair as the key ("A"+"BC" and "AB"+"C", or 1+2 and 2+1, were one link)
   );
   return results;
 };
@@ -11655,6 +11665,9 @@ function render$K(svgNode, data, visualOptions, mapping, originalData, styles) {
 
   // links are a deep copy of the dataset, to avoid modification of origina data variable
   const links = data.map(d => Object.assign({}, d));
+  // BioChartist: d3-sankey lays out NaN boxes when every flow is 0 or a node flows into itself
+  if (!links.some(l => l.value > 0)) throw new Error('The flows need values above zero');
+  if (links.some(l => l.source === l.target)) throw new Error('A flow goes from a node to itself: source and target must differ');
 
   //get nodes from links
   const nodes = Array.from(new Set(links.flatMap(l => [l.source, l.target])), id => ({
@@ -12187,7 +12200,9 @@ const dimensions$H = [{
 const mapData$H = function (data, mapping, dataTypes, dimensions) {
   const sizeAggregator = rawgraphsCore.getDimensionAggregator('size', mapping, dataTypes, dimensions);
   let results = [];
-  d3__namespace.rollups(data, v => d3__namespace.rollups(v, vv => {
+
+  // BioChartist: a row without x has no place on the axis (it gave NaN paths)
+  d3__namespace.rollups(data.filter(d => d[mapping.x.value] != null && d[mapping.x.value] !== ''), v => d3__namespace.rollups(v, vv => {
     const item = {
       x: vv[0][mapping.x.value],
       //get the first one since it's grouped
@@ -12198,7 +12213,7 @@ const mapData$H = function (data, mapping, dataTypes, dimensions) {
       streams: vv[0][mapping.streams.value] //get the first one since it's grouped
     };
     results.push(item);
-  }, d => d[mapping.x.value].toString() // sub-group functions. toString() to enable grouping on dates
+  }, d => String(d[mapping.x.value] ?? '') // sub-group functions. String() to enable grouping on dates (an empty cell is null)
   ), d => d[mapping.series.value],
   // series grouping
   d => d[mapping.streams.value] // group functions
@@ -14601,6 +14616,8 @@ function coverage(Q, T) {
   const q1 = Q[1];
   const q2 = Q[2];
   if (!u || !q1) return 1;
+  // a single unit has no doubletons to go by: the coverage cannot be estimated
+  if (T < 2) return NaN;
   return 1 - q1 / u * ((T - 1) * q1 / ((T - 1) * q1 + 2 * q2));
 }
 
@@ -14792,7 +14809,7 @@ function render$D(svgNode, data, visualOptions, mapping, originalData, styles) {
     const angle = Math.atan2(yScale(b.y) - yScale(a.y), xScale(b.m) - xScale(a.m));
     const build = differentMarkers ? SHAPES[index % SHAPES.length] : SHAPES[0];
     markers.append('path').attr('class', 'ig-reference').attr('transform', `translate(${xScale(ref.m)},${yScale(ref.y)}) rotate(${angle * 180 / Math.PI})`).attr('d', outline(build(shapeSize))).attr('fill', index >= SHAPES.length ? background : color).attr('stroke', index >= SHAPES.length ? color : background).attr('stroke-width', index >= SHAPES.length ? 1.5 : 1).attr('stroke-linejoin', 'miter');
-    if (showCoverage) {
+    if (showCoverage && Number.isFinite(c.coverage)) {
       const end = c.curve[c.curve.length - 1];
       g.append('text').attr('class', 'ig-coverage').styles(styles.labelSecondary).attr('x', xScale(end.m) - 2).attr('y', yScale(showBand ? end.hi : end.y) - 5).attr('text-anchor', 'end').text(`SC=${Math.round(c.coverage * 100)}%`);
     }
@@ -17420,7 +17437,7 @@ function nmds(dist, {
  * PERMANOVA (Anderson 2001): do the groups differ in the centre of their distances?
  * The p value is taken over seeded permutations of the group labels, (hits + 1) / (permutations + 1).
  * @returns {{F, R2, p, dfBetween, dfWithin, groups, permutations}|null} null with fewer than 2 groups,
- *   or when no group has a second sample to spare
+ *   when no group has a second sample to spare, or when all the distances are 0
  */
 function permanova(dist, labels, permutations = 999, seed = 1) {
   const n = dist.length;
@@ -17435,6 +17452,9 @@ function permanova(dist, labels, permutations = 999, seed = 1) {
   let total = 0;
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) total += sq[i][j];
   const ssTotal = total / n;
+  // every sample at distance 0 from every other: F is 0/0 and there is nothing to test (without this
+  // the NaN F was beaten by no permutation and the p value came out as the smallest possible)
+  if (!(ssTotal > 0)) return null;
   const within = l => {
     const sums = new Array(a).fill(0);
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (l[i] === l[j]) sums[l[i]] += sq[i][j];
@@ -27559,8 +27579,14 @@ function render$8(svgNode, data, visualOptions, mapping, originalData, styles) {
   const chartWidth = width - margin.left - margin.right;
   const chartHeight = height - margin.top - margin.bottom;
 
+  // the weighted Voronoi fails ("when linking, twin is null") on cells of no size or of a
+  // negative or unreadable one: cells of size 0 have no area anyway and are left out
+  if (data.some(d => d.size < 0)) throw new Error('"Size" values cannot be negative');
+  const sized = data.filter(d => d.size > 0);
+  if (!sized.length) throw new Error('"Size" needs values above zero');
+
   // create the hierarchical structure
-  const nest = d3__namespace.rollup(data, v => v[0], ...mapping.hierarchy.value.map(level => d => d.hierarchy.get(level)));
+  const nest = d3__namespace.rollup(sized, v => v[0], ...mapping.hierarchy.value.map(level => d => d.hierarchy.get(level)));
   const hierarchy = d3__namespace.hierarchy(nest).sum(d => d[1] instanceof Map ? 0 : d[1].size); // since maps have a .size porperty in native javascript, sum only values for leaves, and not for Maps
 
   // sets the pseudorandom number generator which is used when randomness is required
@@ -27959,6 +27985,9 @@ function render$7(node, data, visualOptions, mapping, originalData, styles) {
     axisLabelStyles: styles.axisLabel
   });
   const vizLayer = svg.append('g').attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')').attr('id', 'visualization');
+
+  // BioChartist: a point without x or y has no cell (one NaN spoils the whole triangulation)
+  data = data.filter(d => Number.isFinite(xScale(d.x)) && Number.isFinite(yScale(d.y)));
   let points = data.map(d => [xScale(d.x), yScale(d.y)]);
   const delaunay = d3__namespace.Delaunay.from(points);
   const voronoi = delaunay.voronoi([0, 0, chartWidth, chartHeight]);
@@ -28249,7 +28278,7 @@ const mapData$5 = function (data, mapping, dataTypes, dimensions) {
     };
     results.push(item);
     return item;
-  }, d => d[mapping.source.value] + d[mapping.target.value] // crossgrup functions. aggregate links among same source and target
+  }, d => JSON.stringify([d[mapping.source.value], d[mapping.target.value]]) // crossgrup functions. aggregate links among same source and target. BioChartist: a pair as the key ("A"+"BC" and "AB"+"C", or 1+2 and 2+1, were one link)
   );
   return results;
 };
