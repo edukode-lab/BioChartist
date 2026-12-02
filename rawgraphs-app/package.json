@@ -1,7 +1,7 @@
 {
   "name": "biochartist",
   "homepage": "https://github.com/edukode-lab/BioChartist",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "dependencies": {
     "@rawgraphs/rawgraphs-calendar-heatmap": "^v1.0.0-beta.8",
@@ -24,6 +24,7 @@
     "start": "vite",
     "dev": "vite",
     "build": "vite build",
+    "build:single": "vite build --mode single",
     "preview": "vite preview",
     "test": "vitest run"
   },

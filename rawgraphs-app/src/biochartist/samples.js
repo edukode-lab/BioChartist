@@ -3,7 +3,18 @@
 // already chosen (`map`: variable -> columns; `aggs`: how values combine,
 // when the chart's default would not make sense).
 
+import embedded from 'virtual:biochartist-samples'
+
 const DIR = './sample-datasets/'
+
+/** The text of an example dataset: inside the single-file build, fetched otherwise. */
+export async function sampleText(sample) {
+  const file = sample.url.slice(DIR.length)
+  if (embedded && file in embedded) return embedded[file]
+  const res = await fetch(sample.url)
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+  return res.text()
+}
 
 const sample = (file, chartId, [es, en], source, map, extra = {}) => ({
   url: DIR + file,

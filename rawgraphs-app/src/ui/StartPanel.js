@@ -12,7 +12,7 @@ import {
 } from '../biochartist/excelSession'
 import { GOALS, chartInfo } from '../biochartist/chartGuide'
 import { hasTemplate } from '../biochartist/templates'
-import { SAMPLES, sampleName, samplesFor } from '../biochartist/samples'
+import { SAMPLES, sampleName, samplesFor, sampleText } from '../biochartist/samples'
 import PasteZone from './PasteZone'
 import { UploadIcon } from './ZoneIcons'
 import HeroBackdrop from './HeroBackdrop'
@@ -165,9 +165,7 @@ export function StartPanel({ charts, dataLoader, onOpenProject, onTemplate, onSa
   const loadRawSample = async (sample) => {
     setError(null)
     try {
-      const res = await fetch(sample.url)
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
-      onSample(sample, await res.text())
+      onSample(sample, await sampleText(sample))
     } catch (e) {
       setError(errorText(e))
     }

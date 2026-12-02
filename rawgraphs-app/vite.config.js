@@ -1,9 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import svgr from 'vite-plugin-svgr'
+import { embeddedSamples, inlineWorker, singleFile } from './vite.single.js'
 
-export default defineConfig({
-  plugins: [react(), svgr()],
+// `vite build --mode single` (npm run build:single) makes build-single/index.html,
+// the whole app in one file that opens without a server (see vite.single.js)
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), svgr(), embeddedSamples(mode === 'single'), ...(mode === 'single' ? [inlineWorker(), singleFile()] : [])],
   // rawgraphs-charts carries its own (older, npm) copy of rawgraphs-core in
   // its node_modules; without this every import would end up on that copy
   // instead of the local ../rawgraphs-core with the BioChartist changes.
@@ -90,4 +93,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

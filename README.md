@@ -28,9 +28,14 @@ BioChartist processes tabular data as it is commonly recorded in laboratory spre
 
 ![Chart gallery](docs/screenshots/gallery.png)
 
-## Getting started (Windows)
+## Getting started
 
-Double-click **`BioChartist.bat`**. The launcher:
+**Just use it:** download `BioChartist.html` from the latest
+[release](https://github.com/edukode-lab/BioChartist/releases) and open it with a double click. It is the whole
+app in one file (about 13 MB) and runs in the browser, on any system, without installing anything or a
+connection to the internet. Your data never leaves the computer.
+
+**From the source code (Windows):** double-click **`BioChartist.bat`**. The launcher:
 
 1. installs Node.js LTS with `winget` if it is missing (Windows may ask for administrator permission);
 2. installs the dependencies on first run, and again whenever a `package.json` or `package-lock.json` changes;
@@ -61,6 +66,10 @@ cd rawgraphs-app && npm install && npm run dev
 ```
 
 npm links `rawgraphs-core` and `rawgraphs-charts` but does not install their own dependencies, which is why those two folders need their own `npm install` (the launcher does this for you). To rebuild one of them, run a full `npm install` there (without `--omit=dev`) and then `npm run build`.
+
+Single-file build: `npm run build:single` in `rawgraphs-app` writes `build-single/index.html`, with the scripts,
+styles, fonts, parsing worker and example datasets inside it (see `vite.config.js` and `vite.single.js`). Publish it as
+`BioChartist.html`.
 
 Tests: `npm test` in `rawgraphs-app`. They also need the development dependencies of `rawgraphs-charts`, so run a full `npm install` there first (without `--omit=dev`).
 
