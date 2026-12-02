@@ -154,6 +154,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const [marquee, setMarquee] = useState(null) // screen rectangle while dragging
   const [marks, setMarks] = useState([]) // boxes around the selected parts, relative to the paper
   const [panning, setPanning] = useState(false)
+  const [dots, setDots] = useState([]) // the ends of the selected lines and arrows, relative to the paper
   const [handles, setHandles] = useState(null) // the resize handles of the selected annotation, relative to the paper
   const [hoverNear, setHoverNear] = useState(false) // the pointer is close to a line that can be picked
   const [tool, setTool] = useState(null) // the drawing tool in use: 'text' | 'line' | 'arrow' | 'rect'
@@ -240,18 +241,24 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     setSheet({ left: a.left - o.left, top: a.top - o.top, width: a.width, height: a.height })
   }, [svgSize, scale, box]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const measureMarks = () => {
+  // the box of each selected part (a line or an arrow shows its two ends instead: its box would be its whole
+  // diagonal). `keys` is for a selection that is not in the state yet, like the one a drag has just started.
+  const MAX_BOXES = 150
+  const measureMarks = (keys = selected) => {
     const svg = svgNow()
     const p = paper.current
-    if (!svg || !p || !selected.length) {
+    if (!svg || !p || !keys.length) {
       setMarks([])
+      setDots([])
       setWhole(null)
       return
     }
     const o = p.getBoundingClientRect()
-    const boxes = rectsOf(svg, selected).map((r) => ({ key: r.key, left: r.left - o.left, top: r.top - o.top, width: r.width, height: r.height }))
+    const lines = new Set(((style && style.annotations) || []).filter((a) => a.type === 'line' || a.type === 'arrow').map(annotationKey))
+    const boxes = rectsOf(svg, keys).map((r) => ({ key: r.key, left: r.left - o.left, top: r.top - o.top, width: r.width, height: r.height }))
     if (!boxes.length) {
       setMarks([])
+      setDots([])
       setWhole(null)
       return
     }
@@ -259,9 +266,24 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     const tp = Math.min(...boxes.map((b) => b.top))
     const r = Math.max(...boxes.map((b) => b.left + b.width))
     const bt = Math.max(...boxes.map((b) => b.top + b.height))
+    // only used when there are too many parts to tell apart
     setWhole({ left: l - 4, top: tp - 4, width: r - l + 8, height: bt - tp + 8 })
-    // too many to tell apart: only the box around the whole selection
-    setMarks(boxes.length > 30 ? [] : boxes)
+    const own = boxes.filter((b) => !lines.has(b.key))
+    setMarks(boxes.length > MAX_BOXES ? [] : own)
+    // the one annotation being edited shows real handles instead
+    const ends = []
+    keys
+      .filter((k) => lines.has(k) && k !== annSel)
+      .forEach((k) => {
+        const a = ((style && style.annotations) || []).find((x) => annotationKey(x) === k)
+        const node = nodeOf(k)
+        if (!a || !node || node.getAttribute('display') === 'none' || !node.getScreenCTM()) return
+        annotationHandles(a).forEach((h) => {
+          const sp = screenPoint(svg, node, h)
+          ends.push({ id: k + h.id, x: sp.x - o.left, y: sp.y - o.top })
+        })
+      })
+    setDots(boxes.length > MAX_BOXES ? [] : ends)
   }
   useEffect(measureMarks, [selected, svgSize, scale]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -646,7 +668,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       }
       // Alt + drag turns a text
       if (e.altKey) {
-        if (!lockedList.includes(key)) startDrag(e, svg, scale, offsets, onMoveLabels)
+        if (!lockedList.includes(key)) startDrag(e, svg, scale, offsets, onMoveLabels, () => measureMarks())
         return
       }
       // a click selects the part; dragging moves it, or the whole selection when it belongs to it
@@ -654,7 +676,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       const keys = selected.includes(key) ? selected : expand([key])
       if (keys !== selected) setSelected(keys)
       const free = lockedKeys(keys)
-      if (free.length) startGroupDrag(e, svg, scale, offsets, free, onMoveLabels, snap ? grid : 0)
+      if (free.length) startGroupDrag(e, svg, scale, offsets, free, onMoveLabels, snap ? grid : 0, () => measureMarks(keys))
       return
     }
     // empty space (the background, the paper): a rectangle selects what it covers
@@ -965,25 +987,36 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
             }}
           />
         )}
-        {/* a thin grey box, like a slide editor; a line, an arrow or a rectangle shows handles on itself instead */}
-        {whole && !(handles && handles.kind !== 'text') && (
-          <>
-            <div
-              style={{ position: 'absolute', left: whole.left, top: whole.top, width: whole.width, height: whole.height, border: '1px solid rgba(100,116,139,0.55)', pointerEvents: 'none' }}
-            />
-            {selected.length > 1 && (
-              <div
-                title={t('canvas.handle')}
-                onPointerDown={(e) => {
-                  e.stopPropagation()
-                  const free = lockedKeys(selected)
-                  if (free.length) startGroupDrag(e, svgNow(), scale, offsets, free, onMoveLabels, snap ? grid : 0)
-                }}
-                style={{ position: 'absolute', left: whole.left + whole.width - 5, top: whole.top + whole.height - 5, width: 10, height: 10, background: '#fff', border: '1.5px solid #2563eb', borderRadius: 2, cursor: 'move', boxSizing: 'border-box' }}
-              />
-            )}
-          </>
+        {/* each selected part shows its own box, like a slide editor; with too many to tell apart, one box around them */}
+        {marks.length === 0 && dots.length === 0 && !handles && whole && (
+          <div
+            style={{ position: 'absolute', left: whole.left, top: whole.top, width: whole.width, height: whole.height, border: '1px solid rgba(37,99,235,0.6)', pointerEvents: 'none' }}
+          />
         )}
+        {marks.map((m) => {
+          const locked = lockedList.includes(m.key)
+          return (
+            <div
+              key={m.key}
+              style={{
+                position: 'absolute',
+                left: m.left - 2,
+                top: m.top - 2,
+                width: m.width + 4,
+                height: m.height + 4,
+                border: `1px solid ${locked ? '#b45309' : 'rgba(37,99,235,0.85)'}`,
+                boxSizing: 'border-box',
+                pointerEvents: 'none',
+              }}
+            />
+          )
+        })}
+        {dots.map((d) => (
+          <div
+            key={d.id}
+            style={{ position: 'absolute', left: d.x - 4, top: d.y - 4, width: 8, height: 8, boxSizing: 'border-box', background: '#fff', border: '1.5px solid #2563eb', borderRadius: '50%', pointerEvents: 'none' }}
+          />
+        ))}
         {handles &&
           handles.items.map((h) => (
             <div
@@ -1003,15 +1036,6 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                 touchAction: 'none',
                 zIndex: 3,
               }}
-            />
-          ))}
-        {/* only a part that is locked keeps an outline of its own */}
-        {marks
-          .filter((m) => lockedList.includes(m.key))
-          .map((m) => (
-            <div
-              key={m.key}
-              style={{ position: 'absolute', left: m.left, top: m.top, width: m.width, height: m.height, outline: '1.5px solid #b45309', outlineOffset: 1, pointerEvents: 'none' }}
             />
           ))}
         {editing && (

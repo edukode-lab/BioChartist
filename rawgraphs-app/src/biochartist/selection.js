@@ -77,8 +77,11 @@ export function startMarquee(e, svg, previous, cb) {
   return true
 }
 
-/** Moves every selected part together while the pointer drags one of them. */
-export function startGroupDrag(e, svg, scale, offsets, keys, onDone, snap = 0) {
+/**
+ * Moves every selected part together while the pointer drags one of them.
+ * `onMove` is called after each step, so whatever is drawn around the parts can follow them.
+ */
+export function startGroupDrag(e, svg, scale, offsets, keys, onDone, snap = 0, onMove = null) {
   if (e.button !== 0 || !svg) return false
   const nodes = new Map()
   itemKeys(svg).forEach((key, node) => keys.includes(key) && nodes.set(key, node))
@@ -119,6 +122,7 @@ export function startGroupDrag(e, svg, scale, offsets, keys, onDone, snap = 0) {
     if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return
     moved = true
     put(ev, false)
+    if (onMove) onMove()
   }
   const up = (ev) => {
     window.removeEventListener('pointermove', move)

@@ -164,9 +164,10 @@ function current(offsets, key) {
  * @param {number} scale        screen pixels per svg unit
  * @param {object|null} offsets saved offsets
  * @param {function} onDone     called with the new offsets when a text was really moved
+ * @param {function} [onMove]   called after each step of the drag
  * @returns {boolean} whether a drag started
  */
-export function startDrag(e, svg, scale, offsets, onDone) {
+export function startDrag(e, svg, scale, offsets, onDone, onMove = null) {
   if (e.button !== 0 || !svg) return false
   const node = e.target.closest && e.target.closest('text')
   if (!node || !svg.contains(node)) return false
@@ -195,6 +196,7 @@ export function startDrag(e, svg, scale, offsets, onDone) {
     moved = true
     if (turning) setOffset(node, start.dx, start.dy, rotation(ev))
     else setOffset(node, start.dx + px / scale, start.dy + py / scale, start.rot)
+    if (onMove) onMove()
   }
   const up = (ev) => {
     window.removeEventListener('pointermove', move)
