@@ -13,6 +13,12 @@ import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../biochartist/fi
 // The chart is drawn at its real size and scaled down with a CSS transform to
 // fit the pane, so the exported SVG is never touched.
 const PAPER_PAD = 12
+const HELP_ROWS = 17 // rows of the shortcuts panel (canvas.help.1 ...), a row starting with # is a heading
+// the point the overlays placed inside the paper are measured from: its padding box, so not its border
+const originOf = (p) => {
+  const r = p.getBoundingClientRect()
+  return { left: r.left + p.clientLeft, top: r.top + p.clientTop }
+}
 const STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6]
 const nextStep = (scale, dir) =>
   dir > 0 ? STEPS.find((z) => z > scale * 1.01) || STEPS[STEPS.length - 1] : [...STEPS].reverse().find((z) => z < scale / 1.01) || STEPS[0]
@@ -48,6 +54,7 @@ const ICONS = {
   toolLine: 'M5 19L19 5',
   toolArrow: 'M5 19L19 5 M10 5h9v9',
   toolRect: 'M5 6h14v12H5z',
+  help: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 17v.01 M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4',
   eyeOff: 'M10.585 10.587a2 2 0 0 0 2.829 2.828 M16.681 16.67a8.717 8.717 0 0 1 -4.681 1.33c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87 M3 3l18 18',
   eye: 'M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6',
   undo: 'M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1',
@@ -156,6 +163,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const [panning, setPanning] = useState(false)
   const [dots, setDots] = useState([]) // the ends of the selected lines and arrows, relative to the paper
   const [handles, setHandles] = useState(null) // the resize handles of the selected annotation, relative to the paper
+  const [help, setHelp] = useState(false) // the shortcuts panel over the zoom pill
+  const [helpPos, setHelpPos] = useState({ right: 0, bottom: 0, maxHeight: 400 })
+  const pill = useRef(null)
   const [hoverNear, setHoverNear] = useState(false) // the pointer is close to a line that can be picked
   const [tool, setTool] = useState(null) // the drawing tool in use: 'text' | 'line' | 'arrow' | 'rect'
   const [drawing, setDrawing] = useState(null) // the shape being drawn, in paper pixels
@@ -237,14 +247,14 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     const p = paper.current
     if (!svg || !p) return setSheet(null)
     const a = svg.getBoundingClientRect()
-    const o = p.getBoundingClientRect()
+    const o = originOf(p)
     setSheet({ left: a.left - o.left, top: a.top - o.top, width: a.width, height: a.height })
   }, [svgSize, scale, box]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // the box of each selected part (a line or an arrow shows its two ends instead: its box would be its whole
   // diagonal). `keys` is for a selection that is not in the state yet, like the one a drag has just started.
   const MAX_BOXES = 150
-  const measureMarks = (keys = selected) => {
+  const measureMarks = (keys = selected, dragging = false) => {
     const svg = svgNow()
     const p = paper.current
     if (!svg || !p || !keys.length) {
@@ -253,7 +263,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       setWhole(null)
       return
     }
-    const o = p.getBoundingClientRect()
+    const o = originOf(p)
     const lines = new Set(((style && style.annotations) || []).filter((a) => a.type === 'line' || a.type === 'arrow').map(annotationKey))
     const boxes = rectsOf(svg, keys).map((r) => ({ key: r.key, left: r.left - o.left, top: r.top - o.top, width: r.width, height: r.height }))
     if (!boxes.length) {
@@ -283,7 +293,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
           ends.push({ id: k + h.id, x: sp.x - o.left, y: sp.y - o.top })
         })
       })
-    setDots(boxes.length > MAX_BOXES ? [] : ends)
+    setDots(dragging || boxes.length > MAX_BOXES ? [] : ends)
   }
   useEffect(measureMarks, [selected, svgSize, scale]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -310,16 +320,16 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         bbox = null
       }
     }
-    const o = paper.current.getBoundingClientRect()
+    const o = originOf(paper.current)
     const svg = svgNow()
     return annotationHandles(a, bbox).map((h) => {
       const s = screenPoint(svg, node, h)
       return { ...h, x: s.x - o.left, y: s.y - o.top }
     })
   }
-  const measureHandles = () => {
-    const a = annSel && ((style && style.annotations) || []).find((x) => annotationKey(x) === annSel)
-    const node = a && nodeOf(annSel)
+  const measureHandles = (key = annSel) => {
+    const a = key && ((style && style.annotations) || []).find((x) => annotationKey(x) === key)
+    const node = a && nodeOf(key)
     if (!a || !node || !paper.current || !node.getScreenCTM()) return setHandles(null)
     return setHandles({ kind: a.type, items: handlesFor(a, node) })
   }
@@ -393,6 +403,30 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     live.current = null
   }, [style && style.labelOffsets])
 
+  // the shortcuts panel is fixed to the screen, over the pill, so no pane cuts it off
+  const toggleHelp = () => {
+    if (!help && pill.current) {
+      const r = pill.current.getBoundingClientRect()
+      setHelpPos({ right: Math.round(window.innerWidth - r.right), bottom: Math.round(window.innerHeight - r.top + 8), maxHeight: Math.max(160, Math.round(r.top - 8 - 70)) })
+    }
+    setHelp(!help)
+  }
+  // the shortcuts panel closes with a click elsewhere or Escape
+  useEffect(() => {
+    if (!help) return undefined
+    const close = () => setHelp(false)
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      setHelp(false)
+    }
+    window.addEventListener('pointerdown', close)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [help])
   // Escape puts the drawing tool away (in the capture phase, so the editor does not close with it)
   useEffect(() => {
     if (!tool) return undefined
@@ -513,7 +547,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     const annotation = isAnnotationKey(node.getAttribute('data-ig-key')) ? node.getAttribute('data-ig-key') : null
     if (annotation && !onAnnotations) return
     const r = node.getBoundingClientRect()
-    const o = p.getBoundingClientRect()
+    const o = originOf(p)
     const axis = findAxes(svg).find((a) => a.g === node.parentNode)
     const size = (parseFloat(getComputedStyle(node).fontSize) || 12) * scale
     setEditing({
@@ -600,7 +634,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   // draws with the tool in use: a text is put where the pointer goes down, the rest are dragged out
   const startDraw = (e) => {
     const svg = svgNow()
-    const sheetBox = paper.current && paper.current.getBoundingClientRect()
+    const sheetBox = paper.current && originOf(paper.current)
     if (!svg || !sheetBox) return
     e.preventDefault()
     skipPick.current = true // this click draws, it does not pick a panel
@@ -668,7 +702,10 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       }
       // Alt + drag turns a text
       if (e.altKey) {
-        if (!lockedList.includes(key)) startDrag(e, svg, scale, offsets, onMoveLabels, () => measureMarks())
+        if (!lockedList.includes(key)) startDrag(e, svg, scale, offsets, onMoveLabels, () => {
+          setHandles(null)
+          measureMarks(selected, true)
+        })
         return
       }
       // a click selects the part; dragging moves it, or the whole selection when it belongs to it
@@ -676,7 +713,11 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       const keys = selected.includes(key) ? selected : expand([key])
       if (keys !== selected) setSelected(keys)
       const free = lockedKeys(keys)
-      if (free.length) startGroupDrag(e, svg, scale, offsets, free, onMoveLabels, snap ? grid : 0, () => measureMarks(keys))
+      if (free.length) startGroupDrag(e, svg, scale, offsets, free, onMoveLabels, snap ? grid : 0, () => {
+        // while it moves, the points to resize it are out of the way; they come back when it is dropped
+        setHandles(null)
+        measureMarks(keys, true)
+      })
       return
     }
     // empty space (the background, the paper): a rectangle selects what it covers
@@ -687,7 +728,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     }
     // (when the figure overflows, the rectangle needs Ctrl: a plain drag pans)
     if (!key) {
-      const p = paper.current.getBoundingClientRect()
+      const p = originOf(paper.current)
       startMarquee(e, svg, selected, {
         onBox: (r) => setMarquee(r && { left: r.left - p.left, top: r.top - p.top, width: r.right - r.left, height: r.bottom - r.top }),
         onSelect: (keys) => setSelected(expand(keys)),
@@ -995,16 +1036,22 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         )}
         {marks.map((m) => {
           const locked = lockedList.includes(m.key)
+          // centred on the part, a little larger than it, and never smaller than a point can be picked by
+          const w = Math.max(m.width + 6, 18)
+          const h = Math.max(m.height + 6, 18)
           return (
             <div
               key={m.key}
               style={{
                 position: 'absolute',
-                left: m.left - 2,
-                top: m.top - 2,
-                width: m.width + 4,
-                height: m.height + 4,
-                border: `1px solid ${locked ? '#b45309' : 'rgba(37,99,235,0.85)'}`,
+                left: m.left + m.width / 2 - w / 2,
+                top: m.top + m.height / 2 - h / 2,
+                width: w,
+                height: h,
+                border: `1.5px solid ${locked ? '#b45309' : '#2563eb'}`,
+                borderRadius: 2,
+                // a white edge on both sides, so the box shows over dark and light parts alike
+                boxShadow: '0 0 0 1px rgba(255,255,255,0.9), inset 0 0 0 1px rgba(255,255,255,0.45)',
                 boxSizing: 'border-box',
                 pointerEvents: 'none',
               }}
@@ -1082,8 +1129,39 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       {svgSize && !hidden && (
         // a floating pill over the lower corner: it takes no room, and stays in view while the figure scrolls
         <div className={S.zoomDock}>
-          <div className={S.zoomPill} role="group" aria-label={t('canvas.zoomGroup')}>
-            <span className={S.pillSize} title={onMoveLabels ? t('canvas.dragHint') : undefined}>
+          <div ref={pill} className={S.zoomPill} role="group" aria-label={t('canvas.zoomGroup')}>
+            {onMoveLabels && (
+              <>
+                <button
+                  type="button"
+                  className={`${S.pillIcon} ${help ? S.zoomOn : ''}`}
+                  title={t('canvas.help')}
+                  aria-label={t('canvas.help')}
+                  aria-expanded={help}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={toggleHelp}
+                >
+                  <Icon name="help" />
+                </button>
+                {help && (
+                  <div className={S.helpPanel} style={helpPos} role="dialog" aria-label={t('canvas.help')} onPointerDown={(e) => e.stopPropagation()}>
+                    {Array.from({ length: HELP_ROWS }, (_, i) => t('canvas.help.' + (i + 1))).map((row, i) =>
+                      row.startsWith('#') ? (
+                        <p key={i} className={S.helpGroup}>
+                          {row.slice(1)}
+                        </p>
+                      ) : (
+                        <p key={i} className={S.helpRow}>
+                          <kbd className={S.helpKeys}>{row.split('|')[0]}</kbd>
+                          <span>{row.split('|')[1]}</span>
+                        </p>
+                      )
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+            <span className={S.pillSize}>
               {svgSize.w} × {svgSize.h} px
             </span>
             <span className={S.pillSep} />

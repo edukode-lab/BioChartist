@@ -1643,3 +1643,49 @@ td.gridActive {
     border-color: var(--ig-accent);
   }
 }
+
+// ---- the shortcuts panel over the zoom pill
+.helpPanel {
+  position: fixed; // right, bottom and max-height are set from the pill's place
+  z-index: 60;
+  width: 330px;
+  overflow: auto;
+  padding: 10px 14px 12px;
+  background: var(--ig-surface);
+  border: 1px solid var(--ig-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ig-text-2);
+}
+.helpGroup {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ig-text-3);
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+.helpRow {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  margin: 0;
+  padding: 3px 0;
+}
+.helpKeys {
+  justify-self: start;
+  padding: 1px 6px;
+  border: 1px solid var(--ig-border-strong);
+  border-radius: 5px;
+  background: var(--ig-surface-2);
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--ig-text);
+}
