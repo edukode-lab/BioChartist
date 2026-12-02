@@ -7,7 +7,7 @@ import { dimensionName } from '../biochartist/dimensionHelp'
 import { applyOffsets, itemKeys, resetLabel, setOffset, startDrag } from '../biochartist/labelDrag'
 import { ALIGN_MODES, alignKeys, freeKeys, hiddenKeys, hideKeys, keepLocked, layerKeys, lockKeys, looksOf, rectsOf, rotateKeys, showHidden, styleKeys, startGroupDrag, startMarquee, unlockKeys } from '../biochartist/selection'
 import { findAxes } from '../biochartist/axesStyle'
-import { addAnnotation, ANN_TOOLS, annotationKey, constrainDrag, isAnnotationKey, newAnnotation, removeAnnotations, setAnnotationText } from '../biochartist/annotations'
+import { addAnnotation, ANN_TOOLS, annotationHandles, annotationKey, annotationSegments, constrainDrag, isAnnotationKey, nearestAnnotation, newAnnotation, refreshAnnotationNode, removeAnnotations, resizeAnnotation, resizeText, setAnnotationText } from '../biochartist/annotations'
 import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../biochartist/figurePick'
 
 // The chart is drawn at its real size and scaled down with a CSS transform to
@@ -48,6 +48,7 @@ const ICONS = {
   toolLine: 'M5 19L19 5',
   toolArrow: 'M5 19L19 5 M10 5h9v9',
   toolRect: 'M5 6h14v12H5z',
+  eyeOff: 'M10.585 10.587a2 2 0 0 0 2.829 2.828 M16.681 16.67a8.717 8.717 0 0 1 -4.681 1.33c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87 M3 3l18 18',
   eye: 'M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6',
   undo: 'M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1',
   redo: 'M15 14l4 -4l-4 -4 M19 10h-11a4 4 0 1 0 0 8h1',
@@ -153,6 +154,8 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   const [marquee, setMarquee] = useState(null) // screen rectangle while dragging
   const [marks, setMarks] = useState([]) // boxes around the selected parts, relative to the paper
   const [panning, setPanning] = useState(false)
+  const [handles, setHandles] = useState(null) // the resize handles of the selected annotation, relative to the paper
+  const [hoverNear, setHoverNear] = useState(false) // the pointer is close to a line that can be picked
   const [tool, setTool] = useState(null) // the drawing tool in use: 'text' | 'line' | 'arrow' | 'rect'
   const [drawing, setDrawing] = useState(null) // the shape being drawn, in paper pixels
   const pendingEdit = useRef(null) // a text just added: it opens for writing once it is drawn
@@ -262,6 +265,106 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
   }
   useEffect(measureMarks, [selected, svgSize, scale]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---- annotations: handles to resize them, and picking a thin line without hitting its few pixels
+  const nodeOf = (key) => {
+    const svg = svgNow()
+    return svg ? svg.querySelector(`[data-ig-key="${key}"]`) : null
+  }
+  const screenPoint = (svg, node, p) => {
+    const pt = svg.createSVGPoint()
+    pt.x = p.x
+    pt.y = p.y
+    const q = pt.matrixTransform(node.getScreenCTM())
+    return { x: q.x, y: q.y }
+  }
+  // the one annotation selected (and free to change): it shows handles instead of a box
+  const annSel = onAnnotations && selected.length === 1 && isAnnotationKey(selected[0]) && !lockedList.includes(selected[0]) ? selected[0] : null
+  const handlesFor = (a, node) => {
+    let bbox = null
+    if (a.type === 'text') {
+      try {
+        bbox = node.getBBox()
+      } catch (err) {
+        bbox = null
+      }
+    }
+    const o = paper.current.getBoundingClientRect()
+    const svg = svgNow()
+    return annotationHandles(a, bbox).map((h) => {
+      const s = screenPoint(svg, node, h)
+      return { ...h, x: s.x - o.left, y: s.y - o.top }
+    })
+  }
+  const measureHandles = () => {
+    const a = annSel && ((style && style.annotations) || []).find((x) => annotationKey(x) === annSel)
+    const node = a && nodeOf(annSel)
+    if (!a || !node || !paper.current || !node.getScreenCTM()) return setHandles(null)
+    return setHandles({ kind: a.type, items: handlesFor(a, node) })
+  }
+  useEffect(measureHandles, [annSel, svgSize, scale, style && style.annotations, style && style.labelOffsets]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a handle dragged: the figure follows the pointer at once, the change is saved when it is released
+  const startHandle = (e, h) => {
+    const svg = svgNow()
+    const node = annSel && nodeOf(annSel)
+    const list = (style && style.annotations) || []
+    const a0 = list.find((x) => annotationKey(x) === annSel)
+    if (!svg || !node || !a0) return
+    e.stopPropagation()
+    e.preventDefault()
+    const inverse = node.getScreenCTM().inverse()
+    const bbox0 = a0.type === 'text' ? node.getBBox() : null
+    const toLocal = (ev) => {
+      const pt = svg.createSVGPoint()
+      pt.x = ev.clientX
+      pt.y = ev.clientY
+      const q = pt.matrixTransform(inverse)
+      return { x: q.x, y: q.y }
+    }
+    let cur = a0
+    const move = (ev) => {
+      const p = toLocal(ev)
+      cur = a0.type === 'text' ? resizeText(a0, bbox0, p) : resizeAnnotation(a0, h, p)
+      refreshAnnotationNode(node, cur)
+      setHandles({ kind: cur.type, items: handlesFor(cur, node) })
+      measureMarks()
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      if (cur !== a0) onAnnotations(list.map((x) => (annotationKey(x) === annSel ? cur : x)))
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+  // the annotation whose line passes close to the pointer (8 screen pixels)
+  const nearAnnotation = (cx, cy) => {
+    const svg = svgNow()
+    const list = style && style.annotations
+    if (!svg || !list || !list.length) return null
+    const entries = []
+    list.forEach((a) => {
+      const key = annotationKey(a)
+      const node = nodeOf(key)
+      const segments = annotationSegments(a)
+      if (!node || !segments.length || node.getAttribute('display') === 'none' || !node.getScreenCTM()) return
+      entries.push({ key, segments: segments.map(([p, q]) => [screenPoint(svg, node, p), screenPoint(svg, node, q)]) })
+    })
+    return nearestAnnotation(entries, { x: cx, y: cy }, 8)
+  }
+  const onHover = (e) => {
+    if (e.buttons) return
+    const near = !tool && !!nearAnnotation(e.clientX, e.clientY)
+    if (near !== hoverNear) setHoverNear(near)
+  }
+  // hides the selected parts (an annotation too); nothing is deleted, the Hidden group shows them again
+  const hideSelected = () => {
+    const free = lockedKeys(selected)
+    if (!free.length || !onMoveLabels) return
+    onMoveLabels(hideKeys(style && style.labelOffsets, free))
+    setSelected([])
+  }
+
   // the offsets after the last key press, before the state (and the redraw that follows) catches up
   const live = useRef(null)
   useEffect(() => {
@@ -318,6 +421,10 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         live.current = next
         measureMarks()
         onMoveLabels(next)
+      } else if ((e.key === 'h' || e.key === 'H') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // H hides the selection without deleting anything: the Hidden group of the tool bar shows it again
+        e.preventDefault()
+        hideSelected()
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
         const hideable = lockedKeys(selected)
@@ -526,7 +633,9 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       return
     }
     const node = e.target.closest && e.target.closest('text, rect, circle, ellipse, path, line, polygon, polyline')
-    const key = node && svg.contains(node) ? itemKeys(svg).get(node) : null
+    let key = node && svg.contains(node) ? itemKeys(svg).get(node) : null
+    // a thin line is picked from near it, not only from its few pixels
+    if (!key && !tool && onAnnotations) key = nearAnnotation(e.clientX, e.clientY)
     if (key && e.button === 0) {
       // Shift + click adds the part to the selection or takes it out
       if (e.shiftKey) {
@@ -738,6 +847,17 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
                 <div className={S.toolRow}>
                   <button
                     type="button"
+                    className={S.toolBtn}
+                    disabled={!lockedKeys(selected).length}
+                    title={t('canvas.hide')}
+                    aria-label={t('canvas.hide')}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={hideSelected}
+                  >
+                    <Icon name="eyeOff" />
+                  </button>
+                  <button
+                    type="button"
                     className={`${S.toolBtn} ${S.toolBtnCount}`}
                     disabled={!hiddenCount}
                     title={t('canvas.showHidden')}
@@ -785,13 +905,15 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
         style={{
           position: 'relative',
           userSelect: onMoveLabels ? 'none' : undefined, // dragging selects parts of the figure, not the browser's text
-          cursor: tool ? 'crosshair' : panning ? 'grabbing' : overflowing ? 'grab' : 'default',
+          cursor: tool ? 'crosshair' : hoverNear ? 'move' : panning ? 'grabbing' : overflowing ? 'grab' : 'default',
           display: hidden ? 'none' : 'block',
           width: svgSize ? svgSize.w * scale + 2 * PAPER_PAD : undefined,
           height: svgSize ? svgSize.h * scale + 2 * PAPER_PAD : undefined,
           filter: vision === 'grayscale' ? 'grayscale(1)' : CVD_MATRICES[vision] ? `url(#ig-cvd-${vision})` : undefined,
         }}
         onPointerDown={onMoveLabels ? onDown : undefined}
+        onPointerMove={onAnnotations ? onHover : undefined}
+        onPointerLeave={onAnnotations ? () => setHoverNear(false) : undefined}
         onDoubleClick={(e) => {
           // on a text: Alt resets its place, otherwise it is edited; elsewhere it toggles Fit / 100%
           const textNode = e.target.closest && e.target.closest('text')
@@ -843,30 +965,55 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
             }}
           />
         )}
-        {whole && (
+        {/* a thin grey box, like a slide editor; a line, an arrow or a rectangle shows handles on itself instead */}
+        {whole && !(handles && handles.kind !== 'text') && (
           <>
             <div
-              style={{ position: 'absolute', left: whole.left, top: whole.top, width: whole.width, height: whole.height, border: '1px solid rgba(37,99,235,0.5)', pointerEvents: 'none' }}
+              style={{ position: 'absolute', left: whole.left, top: whole.top, width: whole.width, height: whole.height, border: '1px solid rgba(100,116,139,0.55)', pointerEvents: 'none' }}
             />
-            <div
-              title={t('canvas.handle')}
-              onPointerDown={(e) => {
-                e.stopPropagation()
-                const free = lockedKeys(selected)
-                if (free.length) startGroupDrag(e, svgNow(), scale, offsets, free, onMoveLabels, snap ? grid : 0)
-              }}
-              style={{ position: 'absolute', left: whole.left + whole.width - 1, top: whole.top + whole.height - 1, width: 12, height: 12, background: '#2563eb', border: '2px solid #fff', borderRadius: 3, cursor: 'move', boxSizing: 'border-box', transition: 'transform 0.12s' }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.3)')}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
-            />
+            {selected.length > 1 && (
+              <div
+                title={t('canvas.handle')}
+                onPointerDown={(e) => {
+                  e.stopPropagation()
+                  const free = lockedKeys(selected)
+                  if (free.length) startGroupDrag(e, svgNow(), scale, offsets, free, onMoveLabels, snap ? grid : 0)
+                }}
+                style={{ position: 'absolute', left: whole.left + whole.width - 5, top: whole.top + whole.height - 5, width: 10, height: 10, background: '#fff', border: '1.5px solid #2563eb', borderRadius: 2, cursor: 'move', boxSizing: 'border-box' }}
+              />
+            )}
           </>
         )}
-        {marks.map((m) => (
-          <div
-            key={m.key}
-            style={{ position: 'absolute', left: m.left, top: m.top, width: m.width, height: m.height, outline: lockedList.includes(m.key) ? '1.5px solid #b45309' : '1.5px dashed #2563eb', outlineOffset: 1, pointerEvents: 'none' }}
-          />
-        ))}
+        {handles &&
+          handles.items.map((h) => (
+            <div
+              key={h.id}
+              onPointerDown={(e) => startHandle(e, h)}
+              style={{
+                position: 'absolute',
+                left: h.x - 6,
+                top: h.y - 6,
+                width: 12,
+                height: 12,
+                boxSizing: 'border-box',
+                background: '#fff',
+                border: '1.5px solid #2563eb',
+                borderRadius: handles.kind === 'rect' || handles.kind === 'text' ? 2 : '50%',
+                cursor: handles.kind === 'rect' ? (h.fy === 0.5 ? 'ew-resize' : h.fx === 0.5 ? 'ns-resize' : h.fx === h.fy ? 'nwse-resize' : 'nesw-resize') : handles.kind === 'text' ? 'nwse-resize' : 'crosshair',
+                touchAction: 'none',
+                zIndex: 3,
+              }}
+            />
+          ))}
+        {/* only a part that is locked keeps an outline of its own */}
+        {marks
+          .filter((m) => lockedList.includes(m.key))
+          .map((m) => (
+            <div
+              key={m.key}
+              style={{ position: 'absolute', left: m.left, top: m.top, width: m.width, height: m.height, outline: '1.5px solid #b45309', outlineOffset: 1, pointerEvents: 'none' }}
+            />
+          ))}
         {editing && (
           <input
             autoFocus

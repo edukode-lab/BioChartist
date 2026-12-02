@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addAnnotation, constrainDrag, drawAnnotations, forgetAnnotations, isAnnotationKey, newAnnotation, removeAnnotations, setAnnotationText } from './annotations'
+import { addAnnotation, annotationHandles, annotationSegments, constrainDrag, drawAnnotations, forgetAnnotations, isAnnotationKey, nearestAnnotation, newAnnotation, refreshAnnotationNode, removeAnnotations, resizeAnnotation, resizeText, segmentDistance, setAnnotationText } from './annotations'
 import { applyOffsets, itemKeys } from './labelDrag'
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -108,5 +108,79 @@ describe('drawing with Shift held', () => {
     expect(flat.x - 10).toBeCloseTo(Math.hypot(50, 4), 5)
     const diagonal = constrainDrag('arrow', a, { x: 40, y: 33 })
     expect(diagonal.x - 10).toBeCloseTo(diagonal.y - 10, 5)
+  })
+})
+
+describe('resizing an annotation', () => {
+  const line = { id: '1', type: 'line', x1: 10, y1: 10, x2: 60, y2: 40 }
+  const rect = { id: '2', type: 'rect', x1: 20, y1: 20, x2: 80, y2: 60 }
+
+  it('a line or arrow has a handle at each end, and dragging one moves only that end', () => {
+    const hs = annotationHandles(line)
+    expect(hs.map((h) => [h.x, h.y])).toEqual([[10, 10], [60, 40]])
+    expect(resizeAnnotation(line, hs[0], { x: 0, y: 5 })).toMatchObject({ x1: 0, y1: 5, x2: 60, y2: 40 })
+    expect(resizeAnnotation(line, hs[1], { x: 90, y: 70 })).toMatchObject({ x1: 10, y1: 10, x2: 90, y2: 70 })
+  })
+
+  it('a rectangle has eight handles: corners resize two sides, the middle ones only one', () => {
+    const hs = annotationHandles(rect)
+    expect(hs).toHaveLength(8)
+    const at = (fx, fy) => hs.find((h) => h.fx === fx && h.fy === fy)
+    expect([at(1, 1).x, at(1, 1).y]).toEqual([80, 60])
+    expect(resizeAnnotation(rect, at(1, 1), { x: 100, y: 90 })).toMatchObject({ x1: 20, y1: 20, x2: 100, y2: 90 })
+    expect(resizeAnnotation(rect, at(0.5, 0), { x: 55, y: 5 })).toMatchObject({ x1: 20, y1: 5, x2: 80, y2: 60 })
+    expect(resizeAnnotation(rect, at(0, 0.5), { x: 0, y: 99 })).toMatchObject({ x1: 0, y1: 20, x2: 80, y2: 60 })
+  })
+
+  it('dragging a side past the opposite one flips the rectangle instead of making it negative', () => {
+    const right = annotationHandles(rect).find((h) => h.fx === 1 && h.fy === 0.5)
+    const out = resizeAnnotation(rect, right, { x: 5, y: 40 })
+    expect(out.x1).toBe(5)
+    expect(out.x2).toBe(20)
+  })
+
+  it('a text resizes from its corner in proportion to its width', () => {
+    const text = { id: '3', type: 'text', x1: 10, y1: 50, text: 'peak', size: 16 }
+    const bbox = { x: 10, y: 38, width: 40, height: 18 }
+    expect(annotationHandles(text, bbox)).toEqual([{ id: 'size', x: 50, y: 56 }])
+    expect(resizeText(text, bbox, { x: 90, y: 60 }).size).toBe(32)
+    expect(resizeText(text, bbox, { x: 11, y: 60 }).size).toBeLessThan(16)
+    expect(resizeText(text, bbox, { x: 9999, y: 60 }).size).toBe(200)
+  })
+
+  it('refreshing an element follows the annotation while it is dragged', () => {
+    const svg = figure()
+    drawAnnotations(svg, [line])
+    const node = svg.querySelector('.ig-annotations line')
+    refreshAnnotationNode(node, { ...line, x2: 99, y2: 77 })
+    expect([node.getAttribute('x2'), node.getAttribute('y2')]).toEqual(['99', '77'])
+  })
+})
+
+describe('picking a thin line', () => {
+  it('measures the distance to a segment, also past its ends', () => {
+    const a = { x: 0, y: 0 }
+    const b = { x: 10, y: 0 }
+    expect(segmentDistance({ x: 5, y: 3 }, a, b)).toBe(3)
+    expect(segmentDistance({ x: 14, y: 3 }, a, b)).toBe(5)
+    expect(segmentDistance({ x: 2, y: 2 }, a, a)).toBeCloseTo(Math.hypot(2, 2), 5)
+  })
+
+  it('finds the nearest annotation within the tolerance, none beyond it', () => {
+    const entries = [
+      { key: 'ann:1', segments: annotationSegments({ type: 'line', x1: 0, y1: 0, x2: 100, y2: 0 }) },
+      { key: 'ann:2', segments: annotationSegments({ type: 'arrow', x1: 0, y1: 20, x2: 100, y2: 20 }) },
+    ]
+    expect(nearestAnnotation(entries, { x: 50, y: 6 }, 8)).toBe('ann:1')
+    expect(nearestAnnotation(entries, { x: 50, y: 14 }, 8)).toBe('ann:2')
+    expect(nearestAnnotation(entries, { x: 50, y: 60 }, 8)).toBeNull()
+  })
+
+  it('a rectangle is picked by its sides, not by its inside', () => {
+    const entries = [{ key: 'ann:3', segments: annotationSegments({ type: 'rect', x1: 0, y1: 0, x2: 100, y2: 100 }) }]
+    expect(annotationSegments({ type: 'rect', x1: 0, y1: 0, x2: 100, y2: 100 })).toHaveLength(4)
+    expect(nearestAnnotation(entries, { x: 98, y: 50 }, 8)).toBe('ann:3')
+    expect(nearestAnnotation(entries, { x: 50, y: 50 }, 8)).toBeNull()
+    expect(annotationSegments({ type: 'text', x1: 0, y1: 0 })).toEqual([])
   })
 })

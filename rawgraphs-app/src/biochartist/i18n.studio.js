@@ -16,7 +16,8 @@ export const es = {
   'canvas.tool.rect': 'Dibujar un rectángulo: arrastra (Mayús: cuadrado)',
   'annot.defaultText': 'Texto',
   'canvas.sec.hidden': 'Ocultos',
-  'canvas.showHidden': 'Mostrar de nuevo las partes ocultas con Supr',
+  'canvas.hide': 'Ocultar la selección (H): no se borra, el ojo con número la muestra de nuevo',
+  'canvas.showHidden': 'Mostrar de nuevo las partes ocultas',
   'canvas.zoomGroup': 'Zoom',
   'top.changeChart': 'Cambiar',
   'top.history': 'Historial',
@@ -265,7 +266,7 @@ export const es = {
   'canvas.turnLeft': 'Girar la selección 90° a la izquierda',
   'canvas.turnRight': 'Girar la selección 90° a la derecha',
   'canvas.turnAngle': 'Ángulo de la selección (grados)',
-  'canvas.dragHint': 'Clic: seleccionar una parte (Mayús + clic: añadir o quitar) · Arrastra en un espacio vacío para seleccionar con un rectángulo (Mayús: añadir; con zoom, Ctrl + arrastrar, porque arrastrar desplaza la figura) y arrastra la selección o su asa para moverla, o usa las flechas (Mayús: de 10 en 10) · Supr: ocultar lo seleccionado · Arrastra un texto para moverlo · Alt + arrastrar: girarlo (Mayús: de 15° en 15°) · Alt + doble clic: restablecerlo · doble clic: ajustar / 100 % · Ctrl + rueda: zoom',
+  'canvas.dragHint': 'Clic: seleccionar una parte (Mayús + clic: añadir o quitar) · Arrastra en un espacio vacío para seleccionar con un rectángulo (Mayús: añadir; con zoom, Ctrl + arrastrar, porque arrastrar desplaza la figura) y arrastra la selección o su asa para moverla, o usa las flechas (Mayús: de 10 en 10) · H: ocultar lo seleccionado (el ojo de la barra lo muestra) · Supr: ocultar una parte del gráfico, o borrar una anotación · Arrastra los puntos de una anotación para cambiar su tamaño · Arrastra un texto para moverlo · Alt + arrastrar: girarlo (Mayús: de 15° en 15°) · Alt + doble clic: restablecerlo · doble clic: ajustar / 100 % · Ctrl + rueda: zoom',
   'chart.tryAnyway': 'Usar de todos modos',
 }
 
@@ -285,7 +286,8 @@ export const en = {
   'canvas.tool.rect': 'Draw a rectangle: drag (Shift: square)',
   'annot.defaultText': 'Text',
   'canvas.sec.hidden': 'Hidden',
-  'canvas.showHidden': 'Show the parts hidden with Delete again',
+  'canvas.hide': 'Hide the selection (H): nothing is deleted, the eye with a number shows it again',
+  'canvas.showHidden': 'Show the hidden parts again',
   'canvas.zoomGroup': 'Zoom',
   'top.changeChart': 'Change',
   'top.history': 'History',
@@ -534,6 +536,6 @@ export const en = {
   'canvas.turnLeft': 'Turn the selection 90° to the left',
   'canvas.turnRight': 'Turn the selection 90° to the right',
   'canvas.turnAngle': 'Angle of the selection (degrees)',
-  'canvas.dragHint': 'Click: select a part (Shift + click: add or remove) · Drag on empty space to select with a rectangle (Shift: add; when zoomed in, Ctrl + drag, because a plain drag pans the figure) and drag the selection or its handle to move it, or use the arrow keys (Shift: by 10) · Delete: hide the selection · Drag a text to move it · Alt + drag: turn it (Shift: in 15° steps) · Alt + double-click: reset it · double-click: fit / 100% · Ctrl + wheel: zoom',
+  'canvas.dragHint': 'Click: select a part (Shift + click: add or remove) · Drag on empty space to select with a rectangle (Shift: add; when zoomed in, Ctrl + drag, because a plain drag pans the figure) and drag the selection or its handle to move it, or use the arrow keys (Shift: by 10) · H: hide the selection (the eye in the tool bar shows it) · Delete: hide a part of the chart, or delete an annotation · Drag the dots of an annotation to resize it · Drag a text to move it · Alt + drag: turn it (Shift: in 15° steps) · Alt + double-click: reset it · double-click: fit / 100% · Ctrl + wheel: zoom',
   'chart.tryAnyway': 'Use anyway',
 }
