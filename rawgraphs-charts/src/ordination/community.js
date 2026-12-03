@@ -109,24 +109,28 @@ export function seeded(seed) {
 
 const gaussian = (rand) => Math.sqrt(-2 * Math.log(rand() || 1e-12)) * Math.cos(2 * Math.PI * rand())
 
-// least-squares fit that never decreases (pool adjacent violators)
-function monotone(values) {
-  const blocks = []
-  values.forEach((v) => {
-    blocks.push({ sum: v, n: 1 })
-    while (blocks.length > 1) {
-      const b = blocks[blocks.length - 1]
-      const a = blocks[blocks.length - 2]
-      if (a.sum / a.n <= b.sum / b.n) break
-      a.sum += b.sum
-      a.n += b.n
-      blocks.pop()
+// least-squares fit that never decreases (pool adjacent violators), written into `out`; the blocks live
+// in the typed arrays `sum` and `count` (all three as long as the values), so nothing is allocated
+function monotone(values, out, sum, count) {
+  let top = 0
+  for (let k = 0; k < values.length; k++) {
+    sum[top] = values[k]
+    count[top] = 1
+    top++
+    while (top > 1) {
+      const b = top - 1
+      const a = top - 2
+      if (sum[a] / count[a] <= sum[b] / count[b]) break
+      sum[a] += sum[b]
+      count[a] += count[b]
+      top--
     }
-  })
-  const out = []
-  blocks.forEach((b) => {
-    for (let i = 0; i < b.n; i++) out.push(b.sum / b.n)
-  })
+  }
+  let i = 0
+  for (let b = 0; b < top; b++) {
+    const v = sum[b] / count[b]
+    for (let c = 0; c < count[b]; c++) out[i++] = v
+  }
   return out
 }
 
@@ -139,40 +143,65 @@ function monotone(values) {
 export function nmds(dist, { starts = 10, maxIter = 300, seed = 1 } = {}) {
   const n = dist.length
   if (n < 4) return null
-  const pairs = []
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j, dist[i][j]])
+  // the pairs, in typed arrays (the same arithmetic as before in the same order, so the same result,
+  // about three times faster: with 300 samples there are 44 850 pairs per iteration)
+  const P = (n * (n - 1)) / 2
+  const pi = new Int32Array(P)
+  const pj = new Int32Array(P)
+  const pd = new Float64Array(P)
+  for (let i = 0, k = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++, k++) {
+      pi[k] = i
+      pj[k] = j
+      pd[k] = dist[i][j]
+    }
+  }
   // the order of the original distances, ties in the order they come
-  const order = pairs.map((_, k) => k).sort((p, q) => pairs[p][2] - pairs[q][2] || p - q)
+  const order = Int32Array.from({ length: P }, (_, k) => k).sort((p, q) => pd[p] - pd[q] || p - q)
+  const ordered = new Float64Array(P)
+  const sortedFit = new Float64Array(P)
+  const blockSum = new Float64Array(P)
+  const blockCount = new Int32Array(P)
 
-  const plotted = (x) => pairs.map(([i, j]) => Math.hypot(x[i][0] - x[j][0], x[i][1] - x[j][1]))
+  const plotted = (x, d) => {
+    // sqrt rather than Math.hypot, several times slower in V8 (the coordinates are of order 1: no overflow)
+    for (let k = 0; k < P; k++) {
+      const dx = x[pi[k]][0] - x[pj[k]][0]
+      const dy = x[pi[k]][1] - x[pj[k]][1]
+      d[k] = Math.sqrt(dx * dx + dy * dy)
+    }
+    return d
+  }
   const stressOf = (d, fit) => {
     let num = 0
     let den = 0
-    d.forEach((v, k) => {
-      num += (v - fit[k]) ** 2
-      den += v * v
-    })
+    for (let k = 0; k < P; k++) {
+      num += (d[k] - fit[k]) ** 2
+      den += d[k] * d[k]
+    }
     // a configuration with every point in one place has no stress to speak of: it is not a solution
     return den > 1e-300 && Number.isFinite(num) ? Math.sqrt(num / den) : Infinity
   }
-  const fitOf = (d) => {
-    const sorted = monotone(order.map((k) => d[k]))
-    const fit = new Array(d.length)
-    order.forEach((k, r) => (fit[k] = sorted[r]))
+  const fitOf = (d, fit) => {
+    for (let r = 0; r < P; r++) ordered[r] = d[order[r]]
+    monotone(ordered, sortedFit, blockSum, blockCount)
+    for (let r = 0; r < P; r++) fit[order[r]] = sortedFit[r]
     return fit
   }
 
   const run = (start) => {
     let x = start.map((p) => [p[0], p[1]])
-    let d = plotted(x)
-    let fit = fitOf(d)
+    const d = plotted(x, new Float64Array(P))
+    const fit = fitOf(d, new Float64Array(P))
     let stress = stressOf(d, fit)
     for (let it = 0; it < maxIter; it++) {
       // Guttman transform: x <- (1/n) B x
       const next = Array.from({ length: n }, () => [0, 0])
       const diag = new Array(n).fill(0)
-      pairs.forEach(([i, j], k) => {
-        if (d[k] <= 1e-12) return
+      for (let k = 0; k < P; k++) {
+        if (d[k] <= 1e-12) continue
+        const i = pi[k]
+        const j = pj[k]
         const b = fit[k] / d[k]
         diag[i] += b
         diag[j] += b
@@ -180,7 +209,7 @@ export function nmds(dist, { starts = 10, maxIter = 300, seed = 1 } = {}) {
         next[i][1] -= b * x[j][1]
         next[j][0] -= b * x[i][0]
         next[j][1] -= b * x[i][1]
-      })
+      }
       for (let i = 0; i < n; i++) {
         next[i][0] = (next[i][0] + diag[i] * x[i][0]) / n
         next[i][1] = (next[i][1] + diag[i] * x[i][1]) / n
@@ -200,8 +229,8 @@ export function nmds(dist, { starts = 10, maxIter = 300, seed = 1 } = {}) {
         p[1] *= unit
       })
       x = next
-      d = plotted(x)
-      fit = fitOf(d)
+      plotted(x, d)
+      fitOf(d, fit)
       const after = stressOf(d, fit)
       const done = Math.abs(stress - after) < 1e-9
       stress = after
@@ -214,7 +243,9 @@ export function nmds(dist, { starts = 10, maxIter = 300, seed = 1 } = {}) {
   const candidates = []
   const base = pcoa(dist, 2)
   if (base) candidates.push(base.coords.map((c) => [c[0], c[1]]))
-  const scale = Math.max(...pairs.map((p) => p[2])) / 2 || 1
+  let top = 0
+  for (let k = 0; k < P; k++) if (pd[k] > top) top = pd[k]
+  const scale = top / 2 || 1
   for (let s = 0; s < starts; s++) candidates.push(Array.from({ length: n }, () => [gaussian(rand) * scale * 0.5, gaussian(rand) * scale * 0.5]))
   let best = null
   candidates.forEach((c) => {

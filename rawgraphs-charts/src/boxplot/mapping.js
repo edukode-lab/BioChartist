@@ -24,11 +24,13 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
   const result = d3.rollups(
     data,
     (v) => {
+      // BioChartist: the colour of the group, once (it was aggregated again for every row: n² per group)
+      const color = colorAggregator(v.map((e) => e[mapping.color.value]))
       v.map((d) => {
         const item = {
           group: d[mapping.group.value],
           value: d[mapping.value.value],
-          color: colorAggregator(v.map((e) => e[mapping.color.value])),
+          color,
         }
         results.push(item)
         return item

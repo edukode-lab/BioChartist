@@ -2,7 +2,10 @@
 // every chart in the catalogue (with its shipped example, or its template table).
 import fs from 'fs'
 import path from 'path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// Some charts (beeswarm: a force simulation) are drawn four times here; under a parallel full run 5 s is too tight
+vi.setConfig({ testTimeout: 30000 })
 import * as d3 from 'd3'
 import { inferTypes, parseDataset } from '@rawgraphs/rawgraphs-core'
 import charts from '../charts'

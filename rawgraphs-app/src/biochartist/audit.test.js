@@ -7,8 +7,13 @@ import { buildDimensionMapping } from './autoMap'
 import { permanova } from '../../../rawgraphs-charts/src/ordination/community'
 import { rarefaction } from '../../../rawgraphs-charts/src/rarefaction/stats'
 import { geometryId } from '../../../rawgraphs-charts/src/charts-utils'
+import { jacobiEigen } from '../../../rawgraphs-charts/src/linalg'
+import { lowessFit } from '../../../rawgraphs-charts/src/curves'
+import { lowess } from '../../../rawgraphs-charts/src/regdiag/stats'
+import { leafOrder } from '../../../rawgraphs-charts/src/clustermap/cluster'
 import { mapData as sankeyMap } from '../../../rawgraphs-charts/src/sankeydiagram/mapping'
 import { mapData as matrixMap } from '../../../rawgraphs-charts/src/matrixplot/mapping'
+import { mapData as boxMap } from '../../../rawgraphs-charts/src/boxplot/mapping'
 
 HTMLCanvasElement.prototype.getContext = function () {
   return { font: '', measureText: (s) => ({ width: String(s).length * 6 }) }
@@ -81,6 +86,26 @@ describe('links are keyed by the pair, not by the joined names', () => {
   })
 })
 
+describe('gantt lines', () => {
+  it('tasks with the same start, or identical ones, go on different lines (one hid the other)', () => {
+    const rows = [
+      { g: 'A', s: '1', e: '5' },
+      { g: 'A', s: '1', e: '8' },
+      { g: 'A', s: '1', e: '5' },
+      { g: 'A', s: '8', e: '9' },
+    ]
+    const { r, svg } = draw('rawgraphs.ganttchart', rows, { startDate: ['s'], endDate: ['e'], group: ['g'] })
+    expect(r.error).toBeFalsy()
+    const bars = Array.from(svg.querySelectorAll('g[id="A"] > rect'))
+    expect(bars).toHaveLength(4)
+    // three lines for the three tasks that start at 1; the one from 8 to 9 shares the first line
+    const lines = bars.map((b) => b.getAttribute('y'))
+    expect(new Set(lines).size).toBe(3)
+    const late = bars.find((b) => b.getAttribute('x') === bars.reduce((m, c) => (+c.getAttribute('x') > +m.getAttribute('x') ? c : m)).getAttribute('x'))
+    expect(lines.filter((y) => y === late.getAttribute('y'))).toHaveLength(2)
+  })
+})
+
 describe('statistics on degenerate data', () => {
   it('PERMANOVA has nothing to test when every distance is 0 (it reported p = 0.001)', () => {
     const zero = Array.from({ length: 6 }, () => new Array(6).fill(0))
@@ -128,5 +153,57 @@ describe('stable ids', () => {
     expect(geometryId('c', 1, 2, 3)).toBe(geometryId('c', 1, 2, 3))
     expect(geometryId('c', 1, 2, 3)).not.toBe(geometryId('c', 1, 2, 4))
     expect(geometryId('c', 0.1 + 0.2)).toBe(geometryId('c', 0.3))
+  })
+})
+
+describe('heavy algorithms', () => {
+  it('Jacobi stops once converged and still reconstructs a 120 x 120 matrix', () => {
+    const n = 120
+    let seed = 7
+    const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const b = Array.from({ length: n }, () => Array.from({ length: n }, () => r() - 0.5))
+    const a = b.map((row, i) => row.map((_, j) => b.reduce((s, rr) => s + rr[i] * rr[j], 0)))
+    const t = performance.now()
+    const { values, vectors } = jacobiEigen(a)
+    const ms = performance.now() - t
+    let worst = 0
+    for (let i = 0; i < n; i += 7) {
+      for (let j = 0; j < n; j += 5) {
+        const back = values.reduce((s, v, k) => s + v * vectors[k][i] * vectors[k][j], 0)
+        worst = Math.max(worst, Math.abs(back - a[i][j]))
+      }
+    }
+    expect(worst).toBeLessThan(1e-9 * Math.max(...values))
+    // all 100 sweeps took seconds here; converged it is a few
+    expect(ms).toBeLessThan(3000)
+  })
+
+  // statsmodels 0.15 lowess(y, x, frac=0.5, it=3, delta=2.0)
+  const X = [0.0, 0.75, 1.5, 2.1, 2.85, 3.6, 4.2, 4.95, 5.7, 6.3, 7.05, 7.8, 8.4, 9.15, 9.9, 10.5, 11.25, 12.0, 12.6, 13.35, 14.1, 14.7, 15.45, 16.2, 16.8, 17.55, 18.3, 18.9, 19.65, 20.4]
+  const Y = [-0.25, 0.197404, 0.629426, 0.444218, 0.813416, 1.132039, 0.83545, 1.046865, 1.1963, 0.763209, 0.811473, 0.265501, 0.284988, 0.241465, -0.357746, -0.350783, -0.371561, -0.906802, -0.821576, -0.715773, -1.099923, -0.882453, -1.155767, -0.822764, -0.481267, -0.619764, -0.182163, 0.216814, 0.11366, 0.544113]
+  const REF = [0.2365862486, 0.3409975985, 0.4454089483, 0.5166692205, 0.6057445607, 0.6821677048, 0.74330622, 0.7523593385, 0.761412457, 0.6759478431, 0.5691170756, 0.3973368015, 0.2599125823, 0.0616179746, -0.1366766331, -0.2754990744, -0.449027126, -0.5831843478, -0.6905101252, -0.7444774749, -0.7984448245, -0.7678573123, -0.7296229219, -0.5819500097, -0.4638116799, -0.3062952551, -0.1487788303, -0.0136873394, 0.1551770243, 0.3324890739]
+  it('LOWESS with delta interpolates as statsmodels (both smoothers)', () => {
+    const pts = X.map((x, i) => ({ x, y: Y[i] }))
+    lowessFit(pts, 0.5, 3, 2).ys.forEach((v, i) => expect(v).toBeCloseTo(REF[i], 6))
+    lowess(pts, 0.5, 3, 2).forEach((p, i) => expect(p.y).toBeCloseTo(REF[i], 6))
+  })
+
+  it('the leaf order of a long single-linkage chain needs no deep recursion', () => {
+    const n = 20000
+    const Z = Array.from({ length: n - 1 }, (_, i) => [i === 0 ? 0 : n + i - 1, i + 1, i + 1, i + 2])
+    const order = leafOrder(Z)
+    expect(order).toHaveLength(n)
+    expect(order[0]).toBe(0)
+    expect(order[n - 1]).toBe(n - 1)
+  })
+
+  it('the boxplot colours a group once, not once per row (20 000 rows took minutes)', () => {
+    const rows = Array.from({ length: 20000 }, (_, i) => ({ g: 'a', v: i % 97, c: 'x' + (i % 3) }))
+    const mapping = { group: { value: 'g' }, value: { value: 'v' }, color: { value: 'c' } }
+    const t = performance.now()
+    const out = boxMap(rows, mapping, { g: 'string', v: 'number', c: 'string' }, chartOf('rawgraphs.boxplot').dimensions)
+    expect(performance.now() - t).toBeLessThan(2000)
+    expect(out).toHaveLength(20000)
+    expect(new Set(out.map((d) => d.color)).size).toBe(1)
   })
 })

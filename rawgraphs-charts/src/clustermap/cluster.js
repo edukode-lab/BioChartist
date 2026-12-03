@@ -51,10 +51,17 @@ export function distanceMatrix(vectors, metric = 'euclidean') {
 export function linkage(dist, method = 'average') {
   const n = dist.length
   if (n < 2) return []
-  const d = new Map()
-  const key = (i, j) => (i < j ? `${i}|${j}` : `${j}|${i}`)
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) d.set(key(i, j), dist[i][j])
-  const size = new Map(Array.from({ length: n }, (_, i) => [i, 1]))
+  // the distances between the current clusters live in one n x n typed array; a new cluster takes the
+  // slot of the first of the two it joins (a Map keyed by "i|j" strings, used before, was ~10x slower
+  // and kept every pair ever made). Same scan order, so the same ties win.
+  const d = new Float64Array(n * n)
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) d[i * n + j] = dist[i][j]
+  const slot = new Int32Array(2 * n - 1)
+  const size = new Float64Array(2 * n - 1)
+  for (let i = 0; i < n; i++) {
+    slot[i] = i
+    size[i] = 1
+  }
   let active = Array.from({ length: n }, (_, i) => i)
   const rows = []
   for (let step = 0; step < n - 1; step++) {
@@ -62,8 +69,9 @@ export function linkage(dist, method = 'average') {
     let bi = -1
     let bj = -1
     for (let x = 0; x < active.length; x++) {
+      const row = slot[active[x]] * n
       for (let y = x + 1; y < active.length; y++) {
-        const v = d.get(key(active[x], active[y]))
+        const v = d[row + slot[active[y]]]
         if (v < best) {
           best = v
           bi = active[x]
@@ -72,21 +80,26 @@ export function linkage(dist, method = 'average') {
       }
     }
     const id = n + step
-    const ni = size.get(bi)
-    const nj = size.get(bj)
+    const ni = size[bi]
+    const nj = size[bj]
+    const si = slot[bi]
+    const sj = slot[bj]
     active.forEach((k) => {
       if (k === bi || k === bj) return
-      const dik = d.get(key(bi, k))
-      const djk = d.get(key(bj, k))
-      const nk = size.get(k)
+      const sk = slot[k]
+      const dik = d[si * n + sk]
+      const djk = d[sj * n + sk]
+      const nk = size[k]
       let v
       if (method === 'single') v = Math.min(dik, djk)
       else if (method === 'complete') v = Math.max(dik, djk)
       else if (method === 'ward') v = Math.sqrt(Math.max(0, ((ni + nk) * dik * dik + (nj + nk) * djk * djk - nk * best * best) / (ni + nj + nk)))
       else v = (ni * dik + nj * djk) / (ni + nj)
-      d.set(key(id, k), v)
+      d[si * n + sk] = v
+      d[sk * n + si] = v
     })
-    size.set(id, ni + nj)
+    slot[id] = si
+    size[id] = ni + nj
     active = active.filter((k) => k !== bi && k !== bj).concat(id)
     rows.push([Math.min(bi, bj), Math.max(bi, bj), best, ni + nj])
   }
@@ -97,8 +110,15 @@ export function linkage(dist, method = 'average') {
 export function leafOrder(Z) {
   const n = Z.length + 1
   if (n === 1) return [0]
-  const walk = (id) => (id < n ? [id] : [...walk(Z[id - n][0]), ...walk(Z[id - n][1])])
-  return walk(2 * n - 2)
+  // walked with a stack: a chain of single linkage is as deep as the rows, too deep for recursion
+  const out = []
+  const stack = [2 * n - 2]
+  while (stack.length) {
+    const id = stack.pop()
+    if (id < n) out.push(id)
+    else stack.push(Z[id - n][1], Z[id - n][0])
+  }
+  return out
 }
 
 /**

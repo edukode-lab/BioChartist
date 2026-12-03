@@ -172,6 +172,7 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
   })
 
   if (showTrend) {
+    // with thousands of genes lowessFit interpolates within 1% of the range of x (R's default delta)
     const fit = fitCurve(points.map((d) => ({ x: d.x, y: d.effect })), 'lowess', 0.5)
     if (fit) {
       const line = d3

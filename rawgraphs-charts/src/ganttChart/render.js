@@ -11,25 +11,22 @@ const normalizeDateTypes = (mapping) => {
   return type
 }
 
-const intervalsOverlap = (item, levelItems = [], type) => {
-  // Return true if the interval overlaps with any item in the given level.
-  return levelItems.some((existing) => {
-    if (type === 'date') {
-      const s = item.startDate.getTime()
-      const e = item.endDate.getTime()
-      const es = existing.startDate.getTime()
-      const ee = existing.endDate.getTime()
-      return (s > es && s < ee) || (e > es && e < ee) || (s < es && e > ee)
-    }
-    if (type === 'number') {
-      const s = item.startDate
-      const e = item.endDate
-      const es = existing.startDate
-      const ee = existing.endDate
-      return (s > es && s < ee) || (e > es && e < ee) || (s < es && e > ee)
-    }
-    throw new Error('startDate and endDate must be numbers or dates')
-  })
+const timeOf = (v, type) => {
+  if (type === 'date') return v.getTime()
+  if (type === 'number') return v
+  throw new Error('startDate and endDate must be numbers or dates')
+}
+
+// BioChartist: two intervals overlap when each starts before the other ends. The test used before missed
+// identical intervals and those with the same start and a later end, so those bars were drawn on the
+// same line, one hiding the other.
+const intervalsOverlap = (item, level, type) => {
+  if (!level) return false
+  const s = timeOf(item.startDate, type)
+  const e = timeOf(item.endDate, type)
+  // the items come sorted by start: one that starts at or after the end of the whole level fits
+  if (s >= level.end) return false
+  return level.items.some((existing) => s < timeOf(existing.endDate, type) && e > timeOf(existing.startDate, type))
 }
 
 const sortGroups = (groups, sortGroupsBy) => {
@@ -45,17 +42,19 @@ const layoutGroups = (data, mapping, sortGroupsBy) => {
   const type = normalizeDateTypes(mapping)
 
   const groups = d3.rollups(
-    data,
+    // a task without a start or an end has no place on the time axis
+    data.filter((d) => d.startDate != null && d.endDate != null),
     (values) => {
       values.sort((a, b) => d3.ascending(a.startDate, b.startDate))
       const levels = []
       values.forEach((item) => {
         let levelIndex = 0
         while (intervalsOverlap(item, levels[levelIndex], type)) levelIndex++
-        if (!levels[levelIndex]) levels[levelIndex] = []
-        levels[levelIndex].push({ level: levelIndex, ...item })
+        if (!levels[levelIndex]) levels[levelIndex] = { items: [], end: -Infinity }
+        levels[levelIndex].items.push({ level: levelIndex, ...item })
+        levels[levelIndex].end = Math.max(levels[levelIndex].end, timeOf(item.endDate, type))
       })
-      return levels.flat()
+      return levels.flatMap((l) => l.items)
     },
     (d) => (d.group && d.group.length ? d.group : null)
   )

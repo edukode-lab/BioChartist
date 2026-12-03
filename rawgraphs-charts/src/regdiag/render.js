@@ -163,7 +163,10 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     })
 
     if (showSmooth && kind !== 'qq' && pts.length >= 5 && pts.length <= 5000) {
-      const curve = lowess(pts.map((p) => ({ x: xy(p)[0], y: xy(p)[1] })))
+      const xy2 = pts.map((p) => ({ x: xy(p)[0], y: xy(p)[1] }))
+      // past a thousand points the smoother interpolates within 1% of the range (R's default delta)
+      const xr = d3.extent(xy2, (q) => q.x)
+      const curve = lowess(xy2, 2 / 3, 3, xy2.length > 1000 ? 0.01 * (xr[1] - xr[0]) : 0)
       g.append('path')
         .attr('class', 'ig-rd-smooth')
         .attr('d', d3.line().x((q) => x(q.x)).y((q) => y(q.y))(curve))
