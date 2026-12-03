@@ -35,11 +35,15 @@ export function jacobiEigen(matrix) {
   const n = matrix.length
   const a = matrix.map((row) => [...row])
   const v = a.map((_, i) => a.map((__, j) => (i === j ? 1 : 0)))
-  const scale = Math.max(...a.map((row, i) => Math.abs(row[i])), 1e-300)
+  // done when what is left off the diagonal is rounding noise next to the whole matrix (sum of squares
+  // against the Frobenius norm): the sum of |a_pq| against the largest diagonal term, used before, is
+  // never reached past ~100 rows, so every call ran all 100 sweeps
+  let norm2 = 0
+  for (let p = 0; p < n; p++) for (let q = 0; q < n; q++) norm2 += a[p][q] * a[p][q]
   for (let sweep = 0; sweep < 100; sweep++) {
     let off = 0
-    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += Math.abs(a[p][q])
-    if (off <= 1e-14 * scale) break
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += a[p][q] * a[p][q]
+    if (off <= 1e-26 * norm2 || !(norm2 > 0)) break
     for (let p = 0; p < n; p++) {
       for (let q = p + 1; q < n; q++) {
         if (Math.abs(a[p][q]) <= 1e-300) continue

@@ -109,24 +109,28 @@ export function seeded(seed) {
 
 const gaussian = (rand) => Math.sqrt(-2 * Math.log(rand() || 1e-12)) * Math.cos(2 * Math.PI * rand())
 
-// least-squares fit that never decreases (pool adjacent violators)
-function monotone(values) {
-  const blocks = []
-  values.forEach((v) => {
-    blocks.push({ sum: v, n: 1 })
-    while (blocks.length > 1) {
-      const b = blocks[blocks.length - 1]
-      const a = blocks[blocks.length - 2]
-      if (a.sum / a.n <= b.sum / b.n) break
-      a.sum += b.sum
-      a.n += b.n
-      blocks.pop()
+// least-squares fit that never decreases (pool adjacent violators), written into `out`; the blocks live
+// in the typed arrays `sum` and `count` (all three as long as the values), so nothing is allocated
+function monotone(values, out, sum, count) {
+  let top = 0
+  for (let k = 0; k < values.length; k++) {
+    sum[top] = values[k]
+    count[top] = 1
+    top++
+    while (top > 1) {
+      const b = top - 1
+      const a = top - 2
+      if (sum[a] / count[a] <= sum[b] / count[b]) break
+      sum[a] += sum[b]
+      count[a] += count[b]
+      top--
     }
-  })
-  const out = []
-  blocks.forEach((b) => {
-    for (let i = 0; i < b.n; i++) out.push(b.sum / b.n)
-  })
+  }
+  let i = 0
+  for (let b = 0; b < top; b++) {
+    const v = sum[b] / count[b]
+    for (let c = 0; c < count[b]; c++) out[i++] = v
+  }
   return out
 }
 
@@ -139,40 +143,65 @@ function monotone(values) {
 export function nmds(dist, { starts = 10, maxIter = 300, seed = 1 } = {}) {
   const n = dist.length
   if (n < 4) return null
-  const pairs = []
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j, dist[i][j]])
+  // the pairs, in typed arrays (the same arithmetic as before in the same order, so the same result,
+  // about three times faster: with 300 samples there are 44 850 pairs per iteration)
+  const P = (n * (n - 1)) / 2
+  const pi = new Int32Array(P)
+  const pj = new Int32Array(P)
+  const pd = new Float64Array(P)
+  for (let i = 0, k = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++, k++) {
+      pi[k] = i
+      pj[k] = j
+      pd[k] = dist[i][j]
+    }
+  }
   // the order of the original distances, ties in the order they come
-  const order = pairs.map((_, k) => k).sort((p, q) => pairs[p][2] - pairs[q][2] || p - q)
+  const order = Int32Array.from({ length: P }, (_, k) => k).sort((p, q) => pd[p] - pd[q] || p - q)
+  const ordered = new Float64Array(P)
+  const sortedFit = new Float64Array(P)
+  const blockSum = new Float64Array(P)
+  const blockCount = new Int32Array(P)
 
-  const plotted = (x) => pairs.map(([i, j]) => Math.hypot(x[i][0] - x[j][0], x[i][1] - x[j][1]))
+  const plotted = (x, d) => {
+    // sqrt rather than Math.hypot, several times slower in V8 (the coordinates are of order 1: no overflow)
+    for (let k = 0; k < P; k++) {
+      const dx = x[pi[k]][0] - x[pj[k]][0]
+      const dy = x[pi[k]][1] - x[pj[k]][1]
+      d[k] = Math.sqrt(dx * dx + dy * dy)
+    }
+    return d
+  }
   const stressOf = (d, fit) => {
     let num = 0
     let den = 0
-    d.forEach((v, k) => {
-      num += (v - fit[k]) ** 2
-      den += v * v
-    })
+    for (let k = 0; k < P; k++) {
+      num += (d[k] - fit[k]) ** 2
+      den += d[k] * d[k]
+    }
     // a configuration with every point in one place has no stress to speak of: it is not a solution
     return den > 1e-300 && Number.isFinite(num) ? Math.sqrt(num / den) : Infinity
   }
-  const fitOf = (d) => {
-    const sorted = monotone(order.map((k) => d[k]))
-    const fit = new Array(d.length)
-    order.forEach((k, r) => (fit[k] = sorted[r]))
+  const fitOf = (d, fit) => {
+    for (let r = 0; r < P; r++) ordered[r] = d[order[r]]
+    monotone(ordered, sortedFit, blockSum, blockCount)
+    for (let r = 0; r < P; r++) fit[order[r]] = sortedFit[r]
     return fit
   }
 
   const run = (start) => {
     let x = start.map((p) => [p[0], p[1]])
-    let d = plotted(x)
-    let fit = fitOf(d)
+    const d = plotted(x, new Float64Array(P))
+    const fit = fitOf(d, new Float64Array(P))
     let stress = stressOf(d, fit)
     for (let it = 0; it < maxIter; it++) {
       // Guttman transform: x <- (1/n) B x
       const next = Array.from({ length: n }, () => [0, 0])
       const diag = new Array(n).fill(0)
-      pairs.forEach(([i, j], k) => {
-        if (d[k] <= 1e-12) return
+      for (let k = 0; k < P; k++) {
+        if (d[k] <= 1e-12) continue
+        const i = pi[k]
+        const j = pj[k]
         const b = fit[k] / d[k]
         diag[i] += b
         diag[j] += b
@@ -180,7 +209,7 @@ export function nmds(dist, { starts = 10, maxIter = 300, seed = 1 } = {}) {
         next[i][1] -= b * x[j][1]
         next[j][0] -= b * x[i][0]
         next[j][1] -= b * x[i][1]
-      })
+      }
       for (let i = 0; i < n; i++) {
         next[i][0] = (next[i][0] + diag[i] * x[i][0]) / n
         next[i][1] = (next[i][1] + diag[i] * x[i][1]) / n
@@ -200,8 +229,8 @@ export function nmds(dist, { starts = 10, maxIter = 300, seed = 1 } = {}) {
         p[1] *= unit
       })
       x = next
-      d = plotted(x)
-      fit = fitOf(d)
+      plotted(x, d)
+      fitOf(d, fit)
       const after = stressOf(d, fit)
       const done = Math.abs(stress - after) < 1e-9
       stress = after
@@ -214,7 +243,9 @@ export function nmds(dist, { starts = 10, maxIter = 300, seed = 1 } = {}) {
   const candidates = []
   const base = pcoa(dist, 2)
   if (base) candidates.push(base.coords.map((c) => [c[0], c[1]]))
-  const scale = Math.max(...pairs.map((p) => p[2])) / 2 || 1
+  let top = 0
+  for (let k = 0; k < P; k++) if (pd[k] > top) top = pd[k]
+  const scale = top / 2 || 1
   for (let s = 0; s < starts; s++) candidates.push(Array.from({ length: n }, () => [gaussian(rand) * scale * 0.5, gaussian(rand) * scale * 0.5]))
   let best = null
   candidates.forEach((c) => {
@@ -243,7 +274,7 @@ export function nmds(dist, { starts = 10, maxIter = 300, seed = 1 } = {}) {
  * PERMANOVA (Anderson 2001): do the groups differ in the centre of their distances?
  * The p value is taken over seeded permutations of the group labels, (hits + 1) / (permutations + 1).
  * @returns {{F, R2, p, dfBetween, dfWithin, groups, permutations}|null} null with fewer than 2 groups,
- *   or when no group has a second sample to spare
+ *   when no group has a second sample to spare, or when all the distances are 0
  */
 export function permanova(dist, labels, permutations = 999, seed = 1) {
   const n = dist.length
@@ -258,6 +289,9 @@ export function permanova(dist, labels, permutations = 999, seed = 1) {
   let total = 0
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) total += sq[i][j]
   const ssTotal = total / n
+  // every sample at distance 0 from every other: F is 0/0 and there is nothing to test (without this
+  // the NaN F was beaten by no permutation and the p value came out as the smallest possible)
+  if (!(ssTotal > 0)) return null
   const within = (l) => {
     const sums = new Array(a).fill(0)
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (l[i] === l[j]) sums[l[i]] += sq[i][j]
@@ -410,6 +444,53 @@ export function permdisp(dist, labels, permutations = 999, seed = 1) {
   }
 }
 
+const finite = (x) => typeof x === 'number' && Number.isFinite(x)
+
+/**
+ * The R² of fitArrow for many species on the same axes: the centred axes and their sums of squares are
+ * computed once. Same operations in the same order as fitArrow, so the same result to the last bit.
+ * @returns (v) => r2 | null, or null when some coordinate is not a number (fitArrow then drops rows)
+ */
+function arrowR2(coords) {
+  const n = coords.length
+  if (n < 3 || !coords.every((c) => finite(c[0]) && finite(c[1]))) return null
+  let mx = 0
+  let my = 0
+  for (let i = 0; i < n; i++) mx += coords[i][0]
+  for (let i = 0; i < n; i++) my += coords[i][1]
+  mx /= n
+  my /= n
+  const dx = new Float64Array(n)
+  const dy = new Float64Array(n)
+  let sxx = 0
+  let syy = 0
+  let sxy = 0
+  for (let i = 0; i < n; i++) {
+    dx[i] = coords[i][0] - mx
+    dy[i] = coords[i][1] - my
+  }
+  for (let i = 0; i < n; i++) sxx += dx[i] * dx[i]
+  for (let i = 0; i < n; i++) syy += dy[i] * dy[i]
+  for (let i = 0; i < n; i++) sxy += dx[i] * dy[i]
+  const det = sxx * syy - sxy * sxy
+  return (v) => {
+    let mv = 0
+    for (let i = 0; i < n; i++) mv += v[i]
+    mv /= n
+    let sxv = 0
+    let syv = 0
+    let svv = 0
+    for (let i = 0; i < n; i++) sxv += dx[i] * (v[i] - mv)
+    for (let i = 0; i < n; i++) syv += dy[i] * (v[i] - mv)
+    for (let i = 0; i < n; i++) svv += (v[i] - mv) * (v[i] - mv)
+    if (!(det > 1e-12 * sxx * syy) || !(svv > 0)) return null
+    const bx = (syy * sxv - sxy * syv) / det
+    const by = (sxx * syv - sxy * sxv) / det
+    if (!(Math.hypot(bx, by) > 0)) return null
+    return Math.min(1, Math.max(0, (bx * sxv + by * syv) / svv))
+  }
+}
+
 /**
  * Species as arrows over the ordination, as vegan's envfit: each species (as transformed for the
  * distance) is regressed on the two axes; the arrow points where it grows fastest and its length is
@@ -421,10 +502,27 @@ export function permdisp(dist, labels, permutations = 999, seed = 1) {
 export function speciesVectors(coords, table, permutations = 999, seed = 1) {
   const rand = seeded(seed)
   const n = coords.length
+  const fast = arrowR2(coords)
   return table[0].flatMap((_, j) => {
     const v = table.map((r) => r[j])
     const fit = fitArrow(coords.map((c, i) => ({ x: c[0], y: c[1], v: v[i] })))
     if (!fit) return []
+    if (fast && v.every(finite)) {
+      // BioChartist: the axes do not change between permutations, only the species does
+      let over = 0
+      const order = Float64Array.from(v)
+      for (let k = 0; k < permutations; k++) {
+        for (let i = n - 1; i > 0; i--) {
+          const r = Math.floor(rand() * (i + 1))
+          const t = order[i]
+          order[i] = order[r]
+          order[r] = t
+        }
+        const r2 = fast(order)
+        if (r2 !== null && r2 >= fit.r2 - 1e-12) over++
+      }
+      return [{ index: j, x: fit.x, y: fit.y, r2: fit.r2, p: (over + 1) / (permutations + 1) }]
+    }
     let over = 0
     const order = v.slice()
     for (let k = 0; k < permutations; k++) {

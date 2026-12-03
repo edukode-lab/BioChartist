@@ -12,8 +12,9 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
 
   let results = []
 
+  // BioChartist: a row without x has no place on the axis (it gave NaN paths)
   const result = d3.rollups(
-    data,
+    data.filter((d) => d[mapping.x.value] != null && d[mapping.x.value] !== ''),
     (v) =>
       d3.rollups(
         v,
@@ -26,7 +27,7 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
           }
           results.push(item)
         },
-        (d) => d[mapping.x.value].toString() // sub-group functions. toString() to enable grouping on dates
+        (d) => String(d[mapping.x.value] ?? '') // sub-group functions. String() to enable grouping on dates (an empty cell is null)
       ),
     (d) => d[mapping.series.value], // series grouping
     (d) => d[mapping.streams.value] // group functions

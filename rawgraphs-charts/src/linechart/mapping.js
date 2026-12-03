@@ -25,21 +25,24 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
 
   const result = d3.rollups(
     data,
-    (v) =>
-      d3.rollups(
+    (v) => {
+      // BioChartist: the colour of the line, once (it was aggregated over the whole line at every x: n²)
+      const color = colorAggregator(v.map((d) => d[mapping.color.value]))
+      return d3.rollups(
         v,
         (vv) => {
           const item = {
             x: vv[0][mapping.x.value], //get the first one since it's grouped
             y: yAggregator(vv.map((d) => d[mapping.y.value])), // aggregate
-            color: colorAggregator(v.map((d) => d[mapping.color.value])), // aggregate
+            color, // aggregate
             series: vv[0][mapping.series.value], //get the first one since it's grouped
             lines: vv[0][mapping.lines.value], //get the first one since it's grouped
           }
           results.push(item)
         },
-        (d) => d[mapping.x.value].toString() // sub-group functions. toString() to enable grouping on dates
-      ),
+        (d) => String(d[mapping.x.value] ?? '') // sub-group functions. String() to enable grouping on dates (an empty cell is null)
+      )
+    },
     (d) => d[mapping.series.value], // series grouping
     (d) => d[mapping.lines.value] // group functions
   )

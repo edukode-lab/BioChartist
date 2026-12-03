@@ -41,8 +41,10 @@ export function inlineWorker() {
 
 const dataUri = (file, type) => `data:${type};base64,${fs.readFileSync(file).toString('base64')}`
 const FONT_TYPES = { '.woff2': 'font/woff2', '.woff': 'font/woff' }
-// a `</script` inside the code would end the inline script early
-const safeScript = (code) => code.replace(/<\/script/gi, '<\\/script')
+// a `</script` inside the code would end the inline script early; a `<!--` followed by `<script` would
+// move the HTML parser to its double-escaped state. "\x3C" is "<" in strings, templates and regular
+// expressions alike (unicode ones included, where "<\!--" would be a syntax error).
+export const safeScript = (code) => code.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '\\x3C!--')
 
 /** Moves every script and style of the build into index.html. */
 export function singleFile() {

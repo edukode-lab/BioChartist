@@ -5,6 +5,16 @@ import './d3-styles'
 export const manualRange = (manual, min, max) =>
   manual && Number.isFinite(min) && Number.isFinite(max) && min !== max ? [Math.min(min, max), Math.max(min, max)] : null
 
+// BioChartist: an element id that depends only on what it names (e.g. a clip
+// rectangle's geometry), so the same chart gives the same SVG every time it is
+// drawn; two charts sharing one such id also share identical content.
+export const geometryId = (prefix, ...parts) => {
+  let h = 5381
+  const s = parts.map((p) => (typeof p === 'number' ? +p.toFixed(3) : p)).join(',')
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
+  return prefix + '-' + (h >>> 0).toString(36)
+}
+
 // Remove duplicate tick values when concatenating scale ticks with domains.
 // Coerces to number to work consistently with time scales.
 export const getUniqueTicks = (values) => {

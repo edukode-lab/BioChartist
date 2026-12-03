@@ -63,6 +63,8 @@ function coverage(Q, T) {
   const q1 = Q[1]
   const q2 = Q[2]
   if (!u || !q1) return 1
+  // a single unit has no doubletons to go by: the coverage cannot be estimated
+  if (T < 2) return NaN
   return 1 - (q1 / u) * (((T - 1) * q1) / ((T - 1) * q1 + 2 * q2))
 }
 

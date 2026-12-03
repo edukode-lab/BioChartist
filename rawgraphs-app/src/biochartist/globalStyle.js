@@ -280,7 +280,6 @@ export function patternShapes(pattern, ink) {
   }
   return [{ tag: 'path', attrs: { d: pattern.d, stroke: ink, 'stroke-width': 1.3, 'stroke-opacity': 0.75, fill: 'none' } }]
 }
-let patternCount = 0
 
 export function inkFor(hex) {
   const c = rgb(hex || '#000')
@@ -292,13 +291,13 @@ export function inkFor(hex) {
 function patternFills(svg, target, index, names, style) {
   const defs = el('defs', {})
   svg.insertBefore(defs, svg.firstChild)
-  const run = ++patternCount
   const out = new Map()
   index.forEach((i, key) => {
     const color = target.get(key) || key
     const pattern = PATTERNS.find((x) => x.id === patternIdFor(style, names[i], i))
     if (!pattern || pattern.id === 'none') return
-    const id = `ig-pattern-${run}-${i}`
+    // named after what it draws, so redrawing gives the same SVG (and charts sharing an id share its content)
+    const id = `ig-pattern-${pattern.id}-${rgb(color).formatHex().slice(1)}`
     const p = el('pattern', { id, patternUnits: 'userSpaceOnUse', width: 8, height: 8 })
     p.appendChild(el('rect', { width: 8, height: 8, fill: color }))
     patternShapes(pattern, inkFor(color)).forEach((sh) => p.appendChild(el(sh.tag, sh.attrs)))

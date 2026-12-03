@@ -214,10 +214,14 @@ export function render(
     .text(mapping.x.value)
     .styles(styles.axisLabel)
 
+  // BioChartist: a cell without row, column or a size the scale can place (an empty cell) is left out:
+  // it was a rect at NaN
+  const drawn = data.filter((d) => d.x != null && d.y != null && Number.isFinite(sizeScale(d.size)))
+
   // draw squares or circles for each value
   svg
     .selectAll()
-    .data(data)
+    .data(drawn)
     .enter()
     .append('rect')
     .attr('x', (d) => x(d.x) + (cellSize - sizeScale(d.size)) / 2)
@@ -232,7 +236,7 @@ export function render(
 
   labelsLayer
     .selectAll('g')
-    .data(mapping.label.value ? data : [])
+    .data(mapping.label.value ? drawn : [])
     .join('g')
     .attr(
       'transform',

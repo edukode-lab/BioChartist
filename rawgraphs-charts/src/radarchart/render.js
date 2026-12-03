@@ -304,6 +304,8 @@ export function render(
 
     let radarLine = d3
       .lineRadial()
+      // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole outline
+      .defined((d) => Number.isFinite(axesScale(d.value)))
       .curve(curveType[interpolation])
       .radius((d) => axesScale(d.value))
       .angle((d) => radialScale(d.axes) + Math.PI / 2)
@@ -320,7 +322,8 @@ export function render(
         .append('g')
         .attr('id', 'dots')
         .selectAll('circle')
-        .data((d) => d[1])
+        // BioChartist: no dot for an empty value (the line already leaves a gap there)
+        .data((d) => d[1].filter((e) => Number.isFinite(axesScale(e.value))))
         .enter()
         .append('circle')
         .attr('cx', (d) => Math.cos(radialScale(d.axes)) * axesScale(d.value))

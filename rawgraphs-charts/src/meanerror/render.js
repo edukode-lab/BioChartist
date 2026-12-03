@@ -1,4 +1,5 @@
 import * as d3 from 'd3'
+import { geometryId } from '../charts-utils'
 import { legend } from '@rawgraphs/rawgraphs-core'
 import '../d3-styles.js'
 import { errorOf, summarize } from '../significance/stats'
@@ -180,7 +181,7 @@ export function render(
         .text(mapping['group'].value)
     })
 
-  const clipId = 'ig-mean-clip-' + Math.random().toString(36).slice(2, 8)
+  const clipId = geometryId('ig-mean-clip', -margin.left, 0, chartWidth + margin.left + margin.right, chartHeight)
   svg
     .append('clipPath')
     .attr('id', clipId)

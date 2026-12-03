@@ -61,7 +61,8 @@ const mapData$14 = function (data, mapping, dataTypes, dimensions) {
       };
       results.push(item);
       return item;
-    }, d => d[step1] + '_' + d[step2]);
+    }, d => JSON.stringify([d[step1], d[step2]]) // BioChartist: a pair as the key ('a_b'+'c' and 'a'+'b_c' were one flow)
+    );
   });
   return results.filter(d => d.value > 0);
 };
@@ -470,7 +471,7 @@ const mapData$13 = function (data, mapping, dataTypes, dimensions) {
     };
     results.push(item);
     return item;
-  }, d => d[mapping.source.value] + d[mapping.target.value] // crossgrup functions. aggregate links among same source and target
+  }, d => JSON.stringify([d[mapping.source.value], d[mapping.target.value]]) // crossgrup functions. aggregate links among same source and target. BioChartist: a pair as the key ("A"+"BC" and "AB"+"C", or 1+2 and 2+1, were one link)
   );
   return results;
 };
@@ -521,13 +522,16 @@ function render$14(svgNode, data, visualOptions, mapping, originalData, styles) 
 
   //compute nodes modularity
   if (orderNodesBy == 'Minimize overlaps') {
-    let community = louvain.jLouvain().nodes(graph.nodes.map(d => d.id)).edges(graph.links.map(d => ({
-      source: d.source.id,
-      target: d.target.id,
+    // louvain keeps its graph in plain objects keyed by node name: a node called
+    // "__proto__" would write into Object.prototype, so it gets index keys instead
+    const key = new Map(graph.nodes.map((d, i) => [d.id, 'n' + i]));
+    let community = louvain.jLouvain().nodes(graph.nodes.map(d => key.get(d.id))).edges(graph.links.map(d => ({
+      source: key.get(d.source.id),
+      target: key.get(d.target.id),
       weight: d.value
     })));
     let results = community();
-    graph.nodes.forEach(n => n.community = results[n.id]);
+    graph.nodes.forEach(n => n.community = results[key.get(n.id)]);
   }
 
   // sort nodes
@@ -846,6 +850,16 @@ const mapData$12 = function (data, mapping, dataTypes, dimensions) {
 
 // BioChartist: the range typed by hand for an axis, or null when the chart picks it
 const manualRange = (manual, min, max) => manual && Number.isFinite(min) && Number.isFinite(max) && min !== max ? [Math.min(min, max), Math.max(min, max)] : null;
+
+// BioChartist: an element id that depends only on what it names (e.g. a clip
+// rectangle's geometry), so the same chart gives the same SVG every time it is
+// drawn; two charts sharing one such id also share identical content.
+const geometryId = (prefix, ...parts) => {
+  let h = 5381;
+  const s = parts.map(p => typeof p === 'number' ? +p.toFixed(3) : p).join(',');
+  for (let i = 0; i < s.length; i++) h = (h << 5) + h + s.charCodeAt(i) | 0;
+  return prefix + '-' + (h >>> 0).toString(36);
+};
 
 // Remove duplicate tick values when concatenating scale ticks with domains.
 // Coerces to number to work consistently with time scales.
@@ -1385,17 +1399,17 @@ function rankAll(groups) {
     N: all.length
   };
 }
-const finite$1 = values => values.filter(x => typeof x === 'number' && Number.isFinite(x));
+const finite$2 = values => values.filter(x => typeof x === 'number' && Number.isFinite(x));
 const medianOf = values => {
-  const v = finite$1(values).sort((p, q) => p - q);
+  const v = finite$2(values).sort((p, q) => p - q);
   const m = v.length >> 1;
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 };
 
 /** Mann-Whitney U (Wilcoxon rank sum), two-sided, normal approximation with tie and continuity corrections. */
 function mannWhitney(a, b) {
-  const x = finite$1(a);
-  const y = finite$1(b);
+  const x = finite$2(a);
+  const y = finite$2(b);
   const n1 = x.length;
   const n2 = y.length;
   if (n1 < 1 || n2 < 1) return {
@@ -1426,7 +1440,7 @@ function mannWhitney(a, b) {
 
 /** Kruskal-Wallis H test with tie correction. @param groups arrays of numbers */
 function kruskal(groups) {
-  const g = groups.map(finite$1).filter(v => v.length > 0);
+  const g = groups.map(finite$2).filter(v => v.length > 0);
   const {
     rankSum,
     ties,
@@ -1458,7 +1472,7 @@ function holm(ps) {
 
 /** Dunn's comparisons of every pair after Kruskal-Wallis, p adjusted with Holm. */
 function dunn(groups) {
-  const g = groups.map(finite$1);
+  const g = groups.map(finite$2);
   const {
     rankSum,
     ties,
@@ -2452,7 +2466,7 @@ const mapData$11 = function (data, mapping, dataTypes, dimensions) {
     });
   }, d => d[mapping.series.value],
   // series grouping
-  d => d[mapping.groups.value].toString() // stacks grouping. toString() to enable grouping on dates
+  d => String(d[mapping.groups.value] ?? '') // stacks grouping. String() to enable grouping on dates (an empty cell is null)
   );
   return results;
 };
@@ -3921,11 +3935,13 @@ const mapData$_ = function (data, mapping, dataTypes, dimensions) {
   // that will be passed to the render
   let results = [];
   d3.rollups(data, v => {
+    // BioChartist: the colour of the group, once (it was aggregated again for every row: n² per group)
+    const color = colorAggregator(v.map(e => e[mapping.color.value]));
     v.map(d => {
       const item = {
         group: d[mapping.group.value],
         value: d[mapping.value.value],
-        color: colorAggregator(v.map(e => e[mapping.color.value]))
+        color
       };
       results.push(item);
       return item;
@@ -4014,7 +4030,7 @@ function render$$(svgNode, data, visualOptions, mapping, originalData, styles) {
   if (yScale.base) yAxis.ticks(6, '~g');
 
   // BioChartist: marks outside a manual range are cut at the plot edges
-  const clipId = 'ig-box-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-box-clip', -margin.left, 0, chartWidth + margin.left + margin.right, chartHeight);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -margin.left).attr('y', 0).attr('width', chartWidth + margin.left + margin.right).attr('height', chartHeight);
   const groupsDomain = [...new Set(data.map(d => d.group))];
   const xScale = d3.scalePoint().rangeRound([0, chartWidth]).domain(groupsDomain).padding(0.5);
@@ -4481,11 +4497,15 @@ function jacobiEigen(matrix) {
   const n = matrix.length;
   const a = matrix.map(row => [...row]);
   const v = a.map((_, i) => a.map((__, j) => i === j ? 1 : 0));
-  const scale = Math.max(...a.map((row, i) => Math.abs(row[i])), 1e-300);
+  // done when what is left off the diagonal is rounding noise next to the whole matrix (sum of squares
+  // against the Frobenius norm): the sum of |a_pq| against the largest diagonal term, used before, is
+  // never reached past ~100 rows, so every call ran all 100 sweeps
+  let norm2 = 0;
+  for (let p = 0; p < n; p++) for (let q = 0; q < n; q++) norm2 += a[p][q] * a[p][q];
   for (let sweep = 0; sweep < 100; sweep++) {
     let off = 0;
-    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += Math.abs(a[p][q]);
-    if (off <= 1e-14 * scale) break;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += a[p][q] * a[p][q];
+    if (off <= 1e-26 * norm2 || !(norm2 > 0)) break;
     for (let p = 0; p < n; p++) {
       for (let q = p + 1; q < n; q++) {
         if (Math.abs(a[p][q]) <= 1e-300) continue;
@@ -4526,7 +4546,7 @@ function jacobiEigen(matrix) {
 }
 
 // BioChartist: curved trends: polynomials by least squares and LOWESS (Cleveland's local regression).
-const finite = points => points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+const finite$1 = points => points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
 const SUP = ['', '', '²', '³'];
 const number$1 = v => {
   const a = Math.abs(v);
@@ -4552,7 +4572,7 @@ function polynomialText(coefficients, yName = 'y', xName = 'x') {
  *   without more points than coefficients and enough different x values.
  */
 function polynomialFit(points, degree = 2) {
-  const pts = finite(points);
+  const pts = finite$1(points);
   const n = pts.length;
   const k = degree + 1;
   if (n <= k || new Set(pts.map(p => p.x)).size < k) return null;
@@ -4621,45 +4641,86 @@ const median = values => {
  * LOWESS: a straight line fitted around every point with tricube weights, repeated with smaller
  * weights for the outliers (as statsmodels.lowess and R's lowess).
  * @param span share of the points that take part in each local line
+ * @param delta  points closer than this (in x) to the last one fitted are interpolated instead of
+ *   fitted, as the delta of statsmodels.lowess and R's lowess (whose default is 1% of the range);
+ *   0 fits every point; left out, it is 0 up to 1000 points and 1% of the range of x past that
+ *   (fitting every one of 10 000 points took about 20 s)
  * @returns {null | {kind, n, span, xs, ys, at}} xs are the sorted values of x, ys the curve there
  */
-function lowessFit(points, span = 0.66, iterations = 3) {
-  const pts = finite(points).sort((a, b) => a.x - b.x);
+function lowessFit(points, span = 0.66, iterations = 3, delta) {
+  const pts = finite$1(points).sort((a, b) => a.x - b.x);
   const n = pts.length;
   if (n < 3 || pts[0].x === pts[n - 1].x) return null;
+  if (delta === undefined || delta === null) delta = n > 1000 ? 0.01 * (pts[n - 1].x - pts[0].x) : 0;
   const share = Math.min(1, Math.max(0.05, Number(span) || 0.66));
   const k = Math.min(n, Math.max(2, Math.floor(share * n + 1e-10)));
   const x = pts.map(p => p.x);
   const y = pts.map(p => p.y);
   let robust = new Array(n).fill(1);
   const fitted = new Array(n);
+  // the points of each window and their weights, in buffers reused from one point to the next
+  const nearJ = new Int32Array(n);
+  const nearW = new Float64Array(n);
   for (let it = 0; it <= iterations; it++) {
     let left = 0;
-    for (let i = 0; i < n; i++) {
+    const fitAt = i => {
       while (left + k < n && x[i] > (x[left] + x[left + k]) / 2) left++;
       const radius = Math.max(x[i] - x[left], x[left + k - 1] - x[i]);
-      const near = [];
+      let count = 0;
       let sum = 0;
       // the window, and any later point tied at its edge
       for (let j = left; j < n; j++) {
         const d = radius > 0 ? Math.abs(x[j] - x[i]) / radius : x[j] === x[i] ? 0 : 2;
         if (j >= left + k && d >= 1) break;
         const w = d < 1 ? (1 - d ** 3) ** 3 * robust[j] : 0;
-        if (w > 0) near.push([j, w]);
+        if (w > 0) {
+          nearJ[count] = j;
+          nearW[count] = w;
+          count++;
+        }
         sum += w;
       }
-      if (near.length < 2) {
+      if (count < 2) {
         fitted[i] = y[i];
-        continue;
+        return;
       }
       let mx = 0;
-      near.forEach(([j, w]) => mx += w / sum * x[j]);
+      for (let c = 0; c < count; c++) mx += nearW[c] / sum * x[nearJ[c]];
       let sxx = 0;
-      near.forEach(([j, w]) => sxx += w / sum * (x[j] - mx) ** 2);
-      fitted[i] = near.reduce((a, [j, w]) => {
+      for (let c = 0; c < count; c++) sxx += nearW[c] / sum * (x[nearJ[c]] - mx) ** 2;
+      let a = 0;
+      for (let c = 0; c < count; c++) {
+        const j = nearJ[c];
         const slope = sxx > 1e-12 ? (x[i] - mx) * (x[j] - mx) / sxx : 0;
-        return a + w / sum * (1 + slope) * y[j];
-      }, 0);
+        a += nearW[c] / sum * (1 + slope) * y[j];
+      }
+      fitted[i] = a;
+    };
+    // as Cleveland's lowess: fit a point, skip the ones within delta of it (tied ones take its value)
+    // and draw a straight line over the skipped ones
+    let last = -1;
+    let i = 0;
+    while (i < n) {
+      fitAt(i);
+      for (let j = last + 1; j < i; j++) {
+        const t = (x[j] - x[last]) / (x[i] - x[last]);
+        fitted[j] = t * fitted[i] + (1 - t) * fitted[last];
+      }
+      last = i;
+      if (!(delta > 0)) {
+        i++;
+        continue;
+      }
+      const cut = x[last] + delta;
+      let next = last + 1;
+      for (; next < n; next++) {
+        if (x[next] > cut) break;
+        if (x[next] === x[last]) {
+          fitted[next] = fitted[last];
+          last = next;
+        }
+      }
+      i = Math.max(last + 1, next - 1);
     }
     if (it === iterations) break;
     const residuals = y.map((v, i) => Math.abs(v - fitted[i]));
@@ -4676,8 +4737,14 @@ function lowessFit(points, span = 0.66, iterations = 3) {
     xs: x,
     ys: [...fitted],
     at: v => {
-      let i = 1;
-      while (i < n - 1 && x[i] < v) i++;
+      // the first x at or past v (binary search: the curve is drawn at every x, a scan made it n²)
+      let lo = 1;
+      let hi = n - 1;
+      while (lo < hi) {
+        const mid = lo + hi >> 1;
+        if (x[mid] < v) lo = mid + 1;else hi = mid;
+      }
+      const i = lo;
       const step = x[i] - x[i - 1];
       const f = step > 0 ? Math.min(1, Math.max(0, (v - x[i - 1]) / step)) : 1;
       return {
@@ -4691,9 +4758,9 @@ function lowessFit(points, span = 0.66, iterations = 3) {
 }
 
 /** The curve of the chosen shape: 'linear' | 'poly2' | 'poly3' | 'lowess'. */
-function fitCurve(points, shape = 'linear', span) {
+function fitCurve(points, shape = 'linear', span, delta) {
   if (shape === 'poly2' || shape === 'poly3') return polynomialFit(points, shape === 'poly2' ? 2 : 3);
-  if (shape === 'lowess') return lowessFit(points, span);
+  if (shape === 'lowess') return lowessFit(points, span, 3, delta);
   return linearFit(points);
 }
 
@@ -5021,7 +5088,9 @@ function render$_(svgNode, data, visualOptions, mapping, originalData, styles) {
     const seriesWidth = serie.width - margin.right - margin.left;
     const seriesHeight = serie.height - margin.top - margin.bottom - extraTop - extraBottom;
     // get series data
-    const serieData = serie[1];
+    // BioChartist: a row without x or y cannot be placed (its circle had no position and its label
+    // went to translate(undefined,undefined))
+    const serieData = serie[1].filter(d => d.x != null && d.y != null && d.x === d.x && d.y === d.y);
 
     // calculate domains
     // y domain
@@ -6341,6 +6410,9 @@ function render$Y(svgNode, data, visualOptions, mapping, originalData, styles) {
     }
   });
   const pack = data => d3.pack().size([chartWidth, chartHeight]).padding(showHierarchyLabels ? padding + 4 : padding)(hierarchy);
+
+  // BioChartist: with every size at 0 the pack has nothing to share out (every circle at NaN)
+  if (!(hierarchy.value > 0)) throw new Error('"Size" needs values above zero');
   const root = pack();
   root.leaves().forEach((d, i) => d.segId = 'cp' + i);
   const circle = d3.arc().innerRadius(0).outerRadius(d => d).startAngle(-Math.PI).endAngle(Math.PI);
@@ -8321,25 +8393,22 @@ const normalizeDateTypes = mapping => {
   }
   return type;
 };
-const intervalsOverlap = (item, levelItems = [], type) => {
-  // Return true if the interval overlaps with any item in the given level.
-  return levelItems.some(existing => {
-    if (type === 'date') {
-      const s = item.startDate.getTime();
-      const e = item.endDate.getTime();
-      const es = existing.startDate.getTime();
-      const ee = existing.endDate.getTime();
-      return s > es && s < ee || e > es && e < ee || s < es && e > ee;
-    }
-    if (type === 'number') {
-      const s = item.startDate;
-      const e = item.endDate;
-      const es = existing.startDate;
-      const ee = existing.endDate;
-      return s > es && s < ee || e > es && e < ee || s < es && e > ee;
-    }
-    throw new Error('startDate and endDate must be numbers or dates');
-  });
+const timeOf = (v, type) => {
+  if (type === 'date') return v.getTime();
+  if (type === 'number') return v;
+  throw new Error('startDate and endDate must be numbers or dates');
+};
+
+// BioChartist: two intervals overlap when each starts before the other ends. The test used before missed
+// identical intervals and those with the same start and a later end, so those bars were drawn on the
+// same line, one hiding the other.
+const intervalsOverlap = (item, level, type) => {
+  if (!level) return false;
+  const s = timeOf(item.startDate, type);
+  const e = timeOf(item.endDate, type);
+  // the items come sorted by start: one that starts at or after the end of the whole level fits
+  if (s >= level.end) return false;
+  return level.items.some(existing => s < timeOf(existing.endDate, type) && e > timeOf(existing.startDate, type));
 };
 const sortGroups = (groups, sortGroupsBy) => {
   if (!sortGroupsBy) return;
@@ -8351,19 +8420,25 @@ const sortGroups = (groups, sortGroupsBy) => {
 };
 const layoutGroups = (data, mapping, sortGroupsBy) => {
   const type = normalizeDateTypes(mapping);
-  const groups = d3.rollups(data, values => {
+  const groups = d3.rollups(
+  // a task without a start or an end has no place on the time axis
+  data.filter(d => d.startDate != null && d.endDate != null), values => {
     values.sort((a, b) => d3.ascending(a.startDate, b.startDate));
     const levels = [];
     values.forEach(item => {
       let levelIndex = 0;
       while (intervalsOverlap(item, levels[levelIndex], type)) levelIndex++;
-      if (!levels[levelIndex]) levels[levelIndex] = [];
-      levels[levelIndex].push({
+      if (!levels[levelIndex]) levels[levelIndex] = {
+        items: [],
+        end: -Infinity
+      };
+      levels[levelIndex].items.push({
         level: levelIndex,
         ...item
       });
+      levels[levelIndex].end = Math.max(levels[levelIndex].end, timeOf(item.endDate, type));
     });
-    return levels.flat();
+    return levels.flatMap(l => l.items);
   }, d => d.group && d.group.length ? d.group : null);
   sortGroups(groups, sortGroupsBy);
 
@@ -9099,7 +9174,8 @@ function render$Q(node, data, visualOptions, mapping, originalData, styles) {
   const yScale = d3.scaleLinear().domain(yDomain).range([groupsScale.bandwidth(), 0]);
 
   // area function
-  let area = d3.area().curve(d3[interpolation]).x(d => xScale(d.x)).y0(groupsScale.bandwidth()).y1(d => yScale(d.y));
+  // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole path
+  let area = d3.area().defined(d => d.x != null && Number.isFinite(xScale(d.x)) && Number.isFinite(yScale(d.y))).curve(d3[interpolation]).x(d => xScale(d.x)).y0(groupsScale.bandwidth()).y1(d => yScale(d.y));
 
   // create the clip path
   svg.append('clipPath').attr('id', 'groupClipPath').append('rect').attr('x', 0).attr('y', 0).attr('width', chartWidth).attr('height', groupsScale.bandwidth());
@@ -9362,21 +9438,25 @@ const mapData$O = function (data, mapping, dataTypes, dimensions) {
     value: undefined
   };
   let results = [];
-  d3.rollups(data, v => d3.rollups(v, vv => {
-    const item = {
-      x: vv[0][mapping.x.value],
-      //get the first one since it's grouped
-      y: yAggregator(vv.map(d => d[mapping.y.value])),
-      // aggregate
-      color: colorAggregator(v.map(d => d[mapping.color.value])),
-      // aggregate
-      series: vv[0][mapping.series.value],
-      //get the first one since it's grouped
-      lines: vv[0][mapping.lines.value] //get the first one since it's grouped
-    };
-    results.push(item);
-  }, d => d[mapping.x.value].toString() // sub-group functions. toString() to enable grouping on dates
-  ), d => d[mapping.series.value],
+  d3.rollups(data, v => {
+    // BioChartist: the colour of the line, once (it was aggregated over the whole line at every x: n²)
+    const color = colorAggregator(v.map(d => d[mapping.color.value]));
+    return d3.rollups(v, vv => {
+      const item = {
+        x: vv[0][mapping.x.value],
+        //get the first one since it's grouped
+        y: yAggregator(vv.map(d => d[mapping.y.value])),
+        // aggregate
+        color,
+        // aggregate
+        series: vv[0][mapping.series.value],
+        //get the first one since it's grouped
+        lines: vv[0][mapping.lines.value] //get the first one since it's grouped
+      };
+      results.push(item);
+    }, d => String(d[mapping.x.value] ?? '') // sub-group functions. String() to enable grouping on dates (an empty cell is null)
+    );
+  }, d => d[mapping.series.value],
   // series grouping
   d => d[mapping.lines.value] // group functions
   );
@@ -9564,7 +9644,8 @@ function render$P(svgNode, data, visualOptions, mapping, originalData, styles) {
     yScale.range([serieHeight, 0]);
 
     // define the line path function
-    const line = d3.line().x(function (d) {
+    // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole path
+    const line = d3.line().defined(d => d.x != null && Number.isFinite(xScale(d.x)) && Number.isFinite(yScale(d.y))).x(function (d) {
       return xScale(d.x);
     }).y(function (d) {
       return yScale(d.y);
@@ -10152,7 +10233,7 @@ const mapData$N = function (data, mapping, dataTypes, dimensions) {
         return labelAggregators[i](v.map(d => d[label]));
       }) : undefined // create array of strings
     };
-  }, d => d[mapping.x.value] + '_' + d[mapping.y.value] // crossgrup functions
+  }, d => JSON.stringify([d[mapping.x.value], d[mapping.y.value]]) // crossgrup functions. BioChartist: a pair as the key ("a_b"+"c" and "a"+"b_c" were one cell)
   );
   return result.map(d => d[1]);
 };
@@ -10293,10 +10374,14 @@ function render$O(svgNode, data, visualOptions, mapping, originalData, styles) {
   .attr('dy', -Math.sqrt(12)) // proportional to text size. @TODO we should use a variable.
   .attr('transform', 'rotate(-45)').style('text-anchor', 'start').text(mapping.x.value).styles(styles.axisLabel);
 
+  // BioChartist: a cell without row, column or a size the scale can place (an empty cell) is left out:
+  // it was a rect at NaN
+  const drawn = data.filter(d => d.x != null && d.y != null && Number.isFinite(sizeScale(d.size)));
+
   // draw squares or circles for each value
-  svg.selectAll().data(data).enter().append('rect').attr('x', d => x(d.x) + (cellSize - sizeScale(d.size)) / 2).attr('y', d => y(d.y) + (cellSize - sizeScale(d.size)) / 2).attr('rx', d => roundingScale(rounding) * sizeScale(d.size) / 100).attr('ry', d => roundingScale(rounding) * sizeScale(d.size) / 100).attr('width', d => sizeScale(d.size)).attr('height', d => sizeScale(d.size)).style('fill', d => colorScale(d.color));
+  svg.selectAll().data(drawn).enter().append('rect').attr('x', d => x(d.x) + (cellSize - sizeScale(d.size)) / 2).attr('y', d => y(d.y) + (cellSize - sizeScale(d.size)) / 2).attr('rx', d => roundingScale(rounding) * sizeScale(d.size) / 100).attr('ry', d => roundingScale(rounding) * sizeScale(d.size) / 100).attr('width', d => sizeScale(d.size)).attr('height', d => sizeScale(d.size)).style('fill', d => colorScale(d.color));
   const labelsLayer = svg.append('g').attr('id', 'labels');
-  labelsLayer.selectAll('g').data(mapping.label.value ? data : []).join('g').attr('transform', d => `translate(${x(d.x) + cellSize / 2},${y(d.y) + cellSize / 2})`).append('text').attr('x', 0).attr('y', 0).attr('text-anchor', 'middle').attr('dominant-baseline', 'text-before-edge').selectAll('tspan').data(d => Array.isArray(d.label) ? d.label : [d.label]).join('tspan').attr('x', 0).attr('y', 0).attr('dy', (d, i) => i * (+styles[labelStyles[i]].fontSize.replace('px', '') + 2)).text((d, i) => {
+  labelsLayer.selectAll('g').data(mapping.label.value ? drawn : []).join('g').attr('transform', d => `translate(${x(d.x) + cellSize / 2},${y(d.y) + cellSize / 2})`).append('text').attr('x', 0).attr('y', 0).attr('text-anchor', 'middle').attr('dominant-baseline', 'text-before-edge').selectAll('tspan').data(d => Array.isArray(d.label) ? d.label : [d.label]).join('tspan').attr('x', 0).attr('y', 0).attr('dy', (d, i) => i * (+styles[labelStyles[i]].fontSize.replace('px', '') + 2)).text((d, i) => {
     if (d && mapping.label.dataType[i].type === 'date') {
       return d3.timeFormat(dateFormats$1[mapping.label.dataType[i].dateFormat])(d);
     } else {
@@ -10561,7 +10646,9 @@ function render$N(node, data, visualOptions, mapping, originalData, styles) {
 
   const axesScales = new Map(Array.from(keys, (key, i) => [key, d3.scaleLinear(d3.extent(data, d => d.dimensions[i]), [0, horizontal ? chartWidth : chartHeight])]));
   const catScales = d3.scalePoint(keys, [0, horizontal ? chartHeight : chartWidth]);
-  const line = d3.line();
+
+  // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole path
+  const line = d3.line().defined((d, i) => Number.isFinite(axesScales.get(keys[i])(d)));
   if (horizontal) {
     line.x((d, i) => axesScales.get(keys[i])(d)).y((d, i) => catScales(keys[i]));
   } else {
@@ -11353,11 +11440,15 @@ function render$L(svgNode, data, visualOptions, mapping, originalData, styles) {
 
     // draw each radar chart
     let plots = viz.append('g').attr('id', 'radars').selectAll('g').data(radarData).enter().append('g').attr('id', d => d[0]);
-    let radarLine = d3.lineRadial().curve(curveType[interpolation]).radius(d => axesScale(d.value)).angle(d => radialScale(d.axes) + Math.PI / 2);
+    let radarLine = d3.lineRadial()
+    // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole outline
+    .defined(d => Number.isFinite(axesScale(d.value))).curve(curveType[interpolation]).radius(d => axesScale(d.value)).angle(d => radialScale(d.axes) + Math.PI / 2);
     plots.append('path').attr('d', d => radarLine(d[1])).attr('stroke', d => colorScale(d[1][0].color)) //first item of the data list
     .attr('fill', d => colorScale(d[1][0].color)).attr('fill-opacity', fillOpacity);
     if (showDots) {
-      plots.append('g').attr('id', 'dots').selectAll('circle').data(d => d[1]).enter().append('circle').attr('cx', d => Math.cos(radialScale(d.axes)) * axesScale(d.value)).attr('cy', d => Math.sin(radialScale(d.axes)) * axesScale(d.value)).attr('r', dotsDiameter / 2).attr('stroke', 'none').attr('fill', d => colorScale(d.color));
+      plots.append('g').attr('id', 'dots').selectAll('circle')
+      // BioChartist: no dot for an empty value (the line already leaves a gap there)
+      .data(d => d[1].filter(e => Number.isFinite(axesScale(e.value)))).enter().append('circle').attr('cx', d => Math.cos(radialScale(d.axes)) * axesScale(d.value)).attr('cy', d => Math.sin(radialScale(d.axes)) * axesScale(d.value)).attr('r', dotsDiameter / 2).attr('stroke', 'none').attr('fill', d => colorScale(d.color));
     }
 
     // add series titles
@@ -11569,7 +11660,7 @@ const mapData$J = function (data, mapping, dataTypes, dimensions) {
     };
     results.push(item);
     return item;
-  }, d => d[mapping.source.value] + d[mapping.target.value] // crossgrup functions. aggregate links among same source and target
+  }, d => JSON.stringify([d[mapping.source.value], d[mapping.target.value]]) // crossgrup functions. aggregate links among same source and target. BioChartist: a pair as the key ("A"+"BC" and "AB"+"C", or 1+2 and 2+1, were one link)
   );
   return results;
 };
@@ -11618,6 +11709,9 @@ function render$K(svgNode, data, visualOptions, mapping, originalData, styles) {
 
   // links are a deep copy of the dataset, to avoid modification of origina data variable
   const links = data.map(d => Object.assign({}, d));
+  // BioChartist: d3-sankey lays out NaN boxes when every flow is 0 or a node flows into itself
+  if (!links.some(l => l.value > 0)) throw new Error('The flows need values above zero');
+  if (links.some(l => l.source === l.target)) throw new Error('A flow goes from a node to itself: source and target must differ');
 
   //get nodes from links
   const nodes = Array.from(new Set(links.flatMap(l => [l.source, l.target])), id => ({
@@ -12150,7 +12244,9 @@ const dimensions$H = [{
 const mapData$H = function (data, mapping, dataTypes, dimensions) {
   const sizeAggregator = getDimensionAggregator('size', mapping, dataTypes, dimensions);
   let results = [];
-  d3.rollups(data, v => d3.rollups(v, vv => {
+
+  // BioChartist: a row without x has no place on the axis (it gave NaN paths)
+  d3.rollups(data.filter(d => d[mapping.x.value] != null && d[mapping.x.value] !== ''), v => d3.rollups(v, vv => {
     const item = {
       x: vv[0][mapping.x.value],
       //get the first one since it's grouped
@@ -12161,7 +12257,7 @@ const mapData$H = function (data, mapping, dataTypes, dimensions) {
       streams: vv[0][mapping.streams.value] //get the first one since it's grouped
     };
     results.push(item);
-  }, d => d[mapping.x.value].toString() // sub-group functions. toString() to enable grouping on dates
+  }, d => String(d[mapping.x.value] ?? '') // sub-group functions. String() to enable grouping on dates (an empty cell is null)
   ), d => d[mapping.series.value],
   // series grouping
   d => d[mapping.streams.value] // group functions
@@ -13427,11 +13523,13 @@ const mapData$E = function (data, mapping, dataTypes, dimensions) {
   // that will be passed to the render
   let results = [];
   d3.rollups(data, v => {
+    // BioChartist: the colour of the group, once (it was aggregated again for every row: n² per group)
+    const color = colorAggregator(v.map(e => e[mapping.color.value]));
     v.forEach(d => {
       const item = {
         group: d[mapping.group.value],
         value: d[mapping.value.value],
-        color: colorAggregator(v.map(e => e[mapping.color.value]))
+        color
       };
       results.push(item);
     });
@@ -14010,11 +14108,13 @@ const mapData$D = function (data, mapping, dataTypes, dimensions) {
   // that will be passed to the render
   let results = [];
   d3.rollups(data, v => {
+    // BioChartist: the colour of the group, once (it was aggregated again for every row: n² per group)
+    const color = colorAggregator(v.map(e => e[mapping.color.value]));
     v.map(d => {
       const item = {
         group: d[mapping.group.value],
         value: d[mapping.value.value],
-        color: colorAggregator(v.map(e => e[mapping.color.value]))
+        color
       };
       results.push(item);
       return item;
@@ -14133,7 +14233,7 @@ function render$E(svgNode, data, visualOptions, mapping, originalData, styles) {
     if (!mapping['group'].value) return;
     g.append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 29).attr('text-anchor', 'middle').text(mapping['group'].value);
   });
-  const clipId = 'ig-mean-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-mean-clip', -margin.left, 0, chartWidth + margin.left + margin.right, chartHeight);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -margin.left).attr('width', chartWidth + margin.left + margin.right).attr('height', chartHeight);
   const marks = svg.append('g').attr('id', 'means').attr('clip-path', manual ? `url(#${clipId})` : null).selectAll('g').data(groups).join('g');
   const base = yScale(log ? yScale.domain()[0] : Math.max(yScale.domain()[0], Math.min(0, yScale.domain()[1])));
@@ -14564,6 +14664,8 @@ function coverage(Q, T) {
   const q1 = Q[1];
   const q2 = Q[2];
   if (!u || !q1) return 1;
+  // a single unit has no doubletons to go by: the coverage cannot be estimated
+  if (T < 2) return NaN;
   return 1 - q1 / u * ((T - 1) * q1 / ((T - 1) * q1 + 2 * q2));
 }
 
@@ -14702,7 +14804,7 @@ function render$D(svgNode, data, visualOptions, mapping, originalData, styles) {
   if (!manual) yScale.nice();
   svg.append('g').attr('id', 'y axis').call(d3.axisLeft(yScale)).append('text').styles(styles.axisLabel).attr('x', 0).attr('y', -6).attr('text-anchor', 'start').text(`${mapping.species.value} richness`);
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3.axisBottom(xScale).ticks(Math.min(10, Math.ceil(xScale.domain()[1]))).tickFormat(d3.format('d'))).append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 32).attr('text-anchor', 'middle').text(mapping.sample.value);
-  const clipId = 'ig-rare-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-rare-clip', -4, -4, chartWidth + 8, chartHeight + 8);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -4).attr('y', -4).attr('width', chartWidth + 8).attr('height', chartHeight + 8);
   const layer = svg.append('g').attr('id', 'curves').attr('clip-path', `url(#${clipId})`);
   // the curves are computed on a fine grid; a monotone spline keeps them smooth without overshoot
@@ -14755,7 +14857,7 @@ function render$D(svgNode, data, visualOptions, mapping, originalData, styles) {
     const angle = Math.atan2(yScale(b.y) - yScale(a.y), xScale(b.m) - xScale(a.m));
     const build = differentMarkers ? SHAPES[index % SHAPES.length] : SHAPES[0];
     markers.append('path').attr('class', 'ig-reference').attr('transform', `translate(${xScale(ref.m)},${yScale(ref.y)}) rotate(${angle * 180 / Math.PI})`).attr('d', outline(build(shapeSize))).attr('fill', index >= SHAPES.length ? background : color).attr('stroke', index >= SHAPES.length ? color : background).attr('stroke-width', index >= SHAPES.length ? 1.5 : 1).attr('stroke-linejoin', 'miter');
-    if (showCoverage) {
+    if (showCoverage && Number.isFinite(c.coverage)) {
       const end = c.curve[c.curve.length - 1];
       g.append('text').attr('class', 'ig-coverage').styles(styles.labelSecondary).attr('x', xScale(end.m) - 2).attr('y', yScale(showBand ? end.hi : end.y) - 5).attr('text-anchor', 'end').text(`SC=${Math.round(c.coverage * 100)}%`);
     }
@@ -15853,7 +15955,7 @@ function render$A(svgNode, data, visualOptions, mapping, originalData, styles) {
   if (log) yAxis.ticks(6, '~g');
   svg.append('g').attr('id', 'y axis').call(yAxis).append('text').attr('class', 'ig-rank-ylabel').attr('data-measure', relative ? 'relative' : 'count').styles(styles.axisLabel).attr('x', 0).attr('y', -6).attr('text-anchor', 'start').text(relative ? 'Relative abundance (%)' : 'Abundance');
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3.axisBottom(xScale).ticks(Math.min(12, maxRank)).tickFormat(d3.format('d'))).append('text').attr('class', 'ig-rank-xlabel').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 32).attr('text-anchor', 'middle').text('Species rank (most abundant first)');
-  const clipId = 'ig-rank-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-rank-clip', -4, -4, chartWidth + 8, chartHeight + 8);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -4).attr('y', -4).attr('width', chartWidth + 8).attr('height', chartHeight + 8);
   const layer = svg.append('g').attr('id', 'curves').attr('clip-path', manual ? `url(#${clipId})` : null);
   const line = d3.line().x(p => xScale(p.rank)).y(p => yScale(p.value));
@@ -16157,7 +16259,7 @@ function render$z(svgNode, data, visualOptions, mapping, originalData, styles) {
   if (!yRange) yScale.nice();
   svg.append('g').attr('id', 'y axis').call(d3.axisLeft(yScale)).append('text').styles(styles.axisLabel).attr('x', 0).attr('y', -6).attr('text-anchor', 'start').text(mapping.y.value);
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3.axisBottom(xScale)).append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 32).attr('text-anchor', 'middle').text(mapping.x.value);
-  const clipId = 'ig-reg-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-reg-clip', -4, -4, chartWidth + 8, chartHeight + 8);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -4).attr('y', -4).attr('width', chartWidth + 8).attr('height', chartHeight + 8);
   const layer = svg.append('g').attr('id', 'fits').attr('clip-path', xRange || yRange ? `url(#${clipId})` : null);
   const area = d3.area().x(p => xScale(p.x)).y0(p => yScale(p.lo)).y1(p => yScale(p.hi));
@@ -16902,12 +17004,17 @@ function distanceMatrix$1(vectors, metric = 'euclidean') {
 function linkage(dist, method = 'average') {
   const n = dist.length;
   if (n < 2) return [];
-  const d = new Map();
-  const key = (i, j) => i < j ? `${i}|${j}` : `${j}|${i}`;
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) d.set(key(i, j), dist[i][j]);
-  const size = new Map(Array.from({
-    length: n
-  }, (_, i) => [i, 1]));
+  // the distances between the current clusters live in one n x n typed array; a new cluster takes the
+  // slot of the first of the two it joins (a Map keyed by "i|j" strings, used before, was ~10x slower
+  // and kept every pair ever made). Same scan order, so the same ties win.
+  const d = new Float64Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) d[i * n + j] = dist[i][j];
+  const slot = new Int32Array(2 * n - 1);
+  const size = new Float64Array(2 * n - 1);
+  for (let i = 0; i < n; i++) {
+    slot[i] = i;
+    size[i] = 1;
+  }
   let active = Array.from({
     length: n
   }, (_, i) => i);
@@ -16917,8 +17024,9 @@ function linkage(dist, method = 'average') {
     let bi = -1;
     let bj = -1;
     for (let x = 0; x < active.length; x++) {
+      const row = slot[active[x]] * n;
       for (let y = x + 1; y < active.length; y++) {
-        const v = d.get(key(active[x], active[y]));
+        const v = d[row + slot[active[y]]];
         if (v < best) {
           best = v;
           bi = active[x];
@@ -16927,18 +17035,23 @@ function linkage(dist, method = 'average') {
       }
     }
     const id = n + step;
-    const ni = size.get(bi);
-    const nj = size.get(bj);
+    const ni = size[bi];
+    const nj = size[bj];
+    const si = slot[bi];
+    const sj = slot[bj];
     active.forEach(k => {
       if (k === bi || k === bj) return;
-      const dik = d.get(key(bi, k));
-      const djk = d.get(key(bj, k));
-      const nk = size.get(k);
+      const sk = slot[k];
+      const dik = d[si * n + sk];
+      const djk = d[sj * n + sk];
+      const nk = size[k];
       let v;
       if (method === 'single') v = Math.min(dik, djk);else if (method === 'complete') v = Math.max(dik, djk);else if (method === 'ward') v = Math.sqrt(Math.max(0, ((ni + nk) * dik * dik + (nj + nk) * djk * djk - nk * best * best) / (ni + nj + nk)));else v = (ni * dik + nj * djk) / (ni + nj);
-      d.set(key(id, k), v);
+      d[si * n + sk] = v;
+      d[sk * n + si] = v;
     });
-    size.set(id, ni + nj);
+    slot[id] = si;
+    size[id] = ni + nj;
     active = active.filter(k => k !== bi && k !== bj).concat(id);
     rows.push([Math.min(bi, bj), Math.max(bi, bj), best, ni + nj]);
   }
@@ -16949,8 +17062,14 @@ function linkage(dist, method = 'average') {
 function leafOrder(Z) {
   const n = Z.length + 1;
   if (n === 1) return [0];
-  const walk = id => id < n ? [id] : [...walk(Z[id - n][0]), ...walk(Z[id - n][1])];
-  return walk(2 * n - 2);
+  // walked with a stack: a chain of single linkage is as deep as the rows, too deep for recursion
+  const out = [];
+  const stack = [2 * n - 2];
+  while (stack.length) {
+    const id = stack.pop();
+    if (id < n) out.push(id);else stack.push(Z[id - n][1], Z[id - n][0]);
+  }
+  return out;
 }
 
 /**
@@ -17235,27 +17354,28 @@ function seeded(seed) {
 }
 const gaussian = rand => Math.sqrt(-2 * Math.log(rand() || 1e-12)) * Math.cos(2 * Math.PI * rand());
 
-// least-squares fit that never decreases (pool adjacent violators)
-function monotone(values) {
-  const blocks = [];
-  values.forEach(v => {
-    blocks.push({
-      sum: v,
-      n: 1
-    });
-    while (blocks.length > 1) {
-      const b = blocks[blocks.length - 1];
-      const a = blocks[blocks.length - 2];
-      if (a.sum / a.n <= b.sum / b.n) break;
-      a.sum += b.sum;
-      a.n += b.n;
-      blocks.pop();
+// least-squares fit that never decreases (pool adjacent violators), written into `out`; the blocks live
+// in the typed arrays `sum` and `count` (all three as long as the values), so nothing is allocated
+function monotone(values, out, sum, count) {
+  let top = 0;
+  for (let k = 0; k < values.length; k++) {
+    sum[top] = values[k];
+    count[top] = 1;
+    top++;
+    while (top > 1) {
+      const b = top - 1;
+      const a = top - 2;
+      if (sum[a] / count[a] <= sum[b] / count[b]) break;
+      sum[a] += sum[b];
+      count[a] += count[b];
+      top--;
     }
-  });
-  const out = [];
-  blocks.forEach(b => {
-    for (let i = 0; i < b.n; i++) out.push(b.sum / b.n);
-  });
+  }
+  let i = 0;
+  for (let b = 0; b < top; b++) {
+    const v = sum[b] / count[b];
+    for (let c = 0; c < count[b]; c++) out[i++] = v;
+  }
   return out;
 }
 
@@ -17272,31 +17392,56 @@ function nmds(dist, {
 } = {}) {
   const n = dist.length;
   if (n < 4) return null;
-  const pairs = [];
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j, dist[i][j]]);
+  // the pairs, in typed arrays (the same arithmetic as before in the same order, so the same result,
+  // about three times faster: with 300 samples there are 44 850 pairs per iteration)
+  const P = n * (n - 1) / 2;
+  const pi = new Int32Array(P);
+  const pj = new Int32Array(P);
+  const pd = new Float64Array(P);
+  for (let i = 0, k = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++, k++) {
+      pi[k] = i;
+      pj[k] = j;
+      pd[k] = dist[i][j];
+    }
+  }
   // the order of the original distances, ties in the order they come
-  const order = pairs.map((_, k) => k).sort((p, q) => pairs[p][2] - pairs[q][2] || p - q);
-  const plotted = x => pairs.map(([i, j]) => Math.hypot(x[i][0] - x[j][0], x[i][1] - x[j][1]));
+  const order = Int32Array.from({
+    length: P
+  }, (_, k) => k).sort((p, q) => pd[p] - pd[q] || p - q);
+  const ordered = new Float64Array(P);
+  const sortedFit = new Float64Array(P);
+  const blockSum = new Float64Array(P);
+  const blockCount = new Int32Array(P);
+  const plotted = (x, d) => {
+    // sqrt rather than Math.hypot, several times slower in V8 (the coordinates are of order 1: no overflow)
+    for (let k = 0; k < P; k++) {
+      const dx = x[pi[k]][0] - x[pj[k]][0];
+      const dy = x[pi[k]][1] - x[pj[k]][1];
+      d[k] = Math.sqrt(dx * dx + dy * dy);
+    }
+    return d;
+  };
   const stressOf = (d, fit) => {
     let num = 0;
     let den = 0;
-    d.forEach((v, k) => {
-      num += (v - fit[k]) ** 2;
-      den += v * v;
-    });
+    for (let k = 0; k < P; k++) {
+      num += (d[k] - fit[k]) ** 2;
+      den += d[k] * d[k];
+    }
     // a configuration with every point in one place has no stress to speak of: it is not a solution
     return den > 1e-300 && Number.isFinite(num) ? Math.sqrt(num / den) : Infinity;
   };
-  const fitOf = d => {
-    const sorted = monotone(order.map(k => d[k]));
-    const fit = new Array(d.length);
-    order.forEach((k, r) => fit[k] = sorted[r]);
+  const fitOf = (d, fit) => {
+    for (let r = 0; r < P; r++) ordered[r] = d[order[r]];
+    monotone(ordered, sortedFit, blockSum, blockCount);
+    for (let r = 0; r < P; r++) fit[order[r]] = sortedFit[r];
     return fit;
   };
   const run = start => {
     let x = start.map(p => [p[0], p[1]]);
-    let d = plotted(x);
-    let fit = fitOf(d);
+    const d = plotted(x, new Float64Array(P));
+    const fit = fitOf(d, new Float64Array(P));
     let stress = stressOf(d, fit);
     for (let it = 0; it < maxIter; it++) {
       // Guttman transform: x <- (1/n) B x
@@ -17304,8 +17449,10 @@ function nmds(dist, {
         length: n
       }, () => [0, 0]);
       const diag = new Array(n).fill(0);
-      pairs.forEach(([i, j], k) => {
-        if (d[k] <= 1e-12) return;
+      for (let k = 0; k < P; k++) {
+        if (d[k] <= 1e-12) continue;
+        const i = pi[k];
+        const j = pj[k];
         const b = fit[k] / d[k];
         diag[i] += b;
         diag[j] += b;
@@ -17313,7 +17460,7 @@ function nmds(dist, {
         next[i][1] -= b * x[j][1];
         next[j][0] -= b * x[i][0];
         next[j][1] -= b * x[i][1];
-      });
+      }
       for (let i = 0; i < n; i++) {
         next[i][0] = (next[i][0] + diag[i] * x[i][0]) / n;
         next[i][1] = (next[i][1] + diag[i] * x[i][1]) / n;
@@ -17333,8 +17480,8 @@ function nmds(dist, {
         p[1] *= unit;
       });
       x = next;
-      d = plotted(x);
-      fit = fitOf(d);
+      plotted(x, d);
+      fitOf(d, fit);
       const after = stressOf(d, fit);
       const done = Math.abs(stress - after) < 1e-9;
       stress = after;
@@ -17349,7 +17496,9 @@ function nmds(dist, {
   const candidates = [];
   const base = pcoa(dist, 2);
   if (base) candidates.push(base.coords.map(c => [c[0], c[1]]));
-  const scale = Math.max(...pairs.map(p => p[2])) / 2 || 1;
+  let top = 0;
+  for (let k = 0; k < P; k++) if (pd[k] > top) top = pd[k];
+  const scale = top / 2 || 1;
   for (let s = 0; s < starts; s++) candidates.push(Array.from({
     length: n
   }, () => [gaussian(rand) * scale * 0.5, gaussian(rand) * scale * 0.5]));
@@ -17383,7 +17532,7 @@ function nmds(dist, {
  * PERMANOVA (Anderson 2001): do the groups differ in the centre of their distances?
  * The p value is taken over seeded permutations of the group labels, (hits + 1) / (permutations + 1).
  * @returns {{F, R2, p, dfBetween, dfWithin, groups, permutations}|null} null with fewer than 2 groups,
- *   or when no group has a second sample to spare
+ *   when no group has a second sample to spare, or when all the distances are 0
  */
 function permanova(dist, labels, permutations = 999, seed = 1) {
   const n = dist.length;
@@ -17398,6 +17547,9 @@ function permanova(dist, labels, permutations = 999, seed = 1) {
   let total = 0;
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) total += sq[i][j];
   const ssTotal = total / n;
+  // every sample at distance 0 from every other: F is 0/0 and there is nothing to test (without this
+  // the NaN F was beaten by no permutation and the p value came out as the smallest possible)
+  if (!(ssTotal > 0)) return null;
   const within = l => {
     const sums = new Array(a).fill(0);
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (l[i] === l[j]) sums[l[i]] += sq[i][j];
@@ -17571,6 +17723,52 @@ function permdisp(dist, labels, permutations = 999, seed = 1) {
     })
   };
 }
+const finite = x => typeof x === 'number' && Number.isFinite(x);
+
+/**
+ * The R² of fitArrow for many species on the same axes: the centred axes and their sums of squares are
+ * computed once. Same operations in the same order as fitArrow, so the same result to the last bit.
+ * @returns (v) => r2 | null, or null when some coordinate is not a number (fitArrow then drops rows)
+ */
+function arrowR2(coords) {
+  const n = coords.length;
+  if (n < 3 || !coords.every(c => finite(c[0]) && finite(c[1]))) return null;
+  let mx = 0;
+  let my = 0;
+  for (let i = 0; i < n; i++) mx += coords[i][0];
+  for (let i = 0; i < n; i++) my += coords[i][1];
+  mx /= n;
+  my /= n;
+  const dx = new Float64Array(n);
+  const dy = new Float64Array(n);
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (let i = 0; i < n; i++) {
+    dx[i] = coords[i][0] - mx;
+    dy[i] = coords[i][1] - my;
+  }
+  for (let i = 0; i < n; i++) sxx += dx[i] * dx[i];
+  for (let i = 0; i < n; i++) syy += dy[i] * dy[i];
+  for (let i = 0; i < n; i++) sxy += dx[i] * dy[i];
+  const det = sxx * syy - sxy * sxy;
+  return v => {
+    let mv = 0;
+    for (let i = 0; i < n; i++) mv += v[i];
+    mv /= n;
+    let sxv = 0;
+    let syv = 0;
+    let svv = 0;
+    for (let i = 0; i < n; i++) sxv += dx[i] * (v[i] - mv);
+    for (let i = 0; i < n; i++) syv += dy[i] * (v[i] - mv);
+    for (let i = 0; i < n; i++) svv += (v[i] - mv) * (v[i] - mv);
+    if (!(det > 1e-12 * sxx * syy) || !(svv > 0)) return null;
+    const bx = (syy * sxv - sxy * syv) / det;
+    const by = (sxx * syv - sxy * sxv) / det;
+    if (!(Math.hypot(bx, by) > 0)) return null;
+    return Math.min(1, Math.max(0, (bx * sxv + by * syv) / svv));
+  };
+}
 
 /**
  * Species as arrows over the ordination, as vegan's envfit: each species (as transformed for the
@@ -17583,6 +17781,7 @@ function permdisp(dist, labels, permutations = 999, seed = 1) {
 function speciesVectors(coords, table, permutations = 999, seed = 1) {
   const rand = seeded(seed);
   const n = coords.length;
+  const fast = arrowR2(coords);
   return table[0].flatMap((_, j) => {
     const v = table.map(r => r[j]);
     const fit = fitArrow(coords.map((c, i) => ({
@@ -17591,6 +17790,28 @@ function speciesVectors(coords, table, permutations = 999, seed = 1) {
       v: v[i]
     })));
     if (!fit) return [];
+    if (fast && v.every(finite)) {
+      // BioChartist: the axes do not change between permutations, only the species does
+      let over = 0;
+      const order = Float64Array.from(v);
+      for (let k = 0; k < permutations; k++) {
+        for (let i = n - 1; i > 0; i--) {
+          const r = Math.floor(rand() * (i + 1));
+          const t = order[i];
+          order[i] = order[r];
+          order[r] = t;
+        }
+        const r2 = fast(order);
+        if (r2 !== null && r2 >= fit.r2 - 1e-12) over++;
+      }
+      return [{
+        index: j,
+        x: fit.x,
+        y: fit.y,
+        r2: fit.r2,
+        p: (over + 1) / (permutations + 1)
+      }];
+    }
     let over = 0;
     const order = v.slice();
     for (let k = 0; k < permutations; k++) {
@@ -17787,8 +18008,14 @@ function render$y(svgNode, data, visualOptions, mapping, originalData, styles) {
   const chartHeight = height - margin.top - margin.bottom;
   d3.select(svgNode).append('rect').attr('width', showLegend ? width + legendWidth : width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
   const svg = d3.select(svgNode).append('g').attr('transform', `translate(${margin.left},${margin.top})`).attr('id', 'viz');
-  if (fromTable && solved.problem) {
-    svg.append('text').attr('class', 'ig-ord-message').attr('data-kind', solved.problem.kind).attr('data-n', data.length).styles(styles.labelPrimary).attr('x', chartWidth / 2).attr('y', chartHeight / 2).attr('text-anchor', 'middle').text(solved.problem.text);
+
+  // BioChartist: with no placeable row (an empty table) the axes went to NaN; say so as the ordination does
+  const problem = fromTable ? solved.problem : valid.length ? null : {
+    kind: 'few',
+    text: 'At least 4 samples are needed'
+  };
+  if (problem) {
+    svg.append('text').attr('class', 'ig-ord-message').attr('data-kind', problem.kind).attr('data-n', data.length).styles(styles.labelPrimary).attr('x', chartWidth / 2).attr('y', chartHeight / 2).attr('text-anchor', 'middle').text(problem.text);
     return;
   }
 
@@ -18314,11 +18541,13 @@ const mapData$w = function (data, mapping, dataTypes, dimensions) {
   // that will be passed to the render
   let results = [];
   d3.rollups(data, v => {
+    // BioChartist: the colour of the group, once (it was aggregated again for every row: n² per group)
+    const color = colorAggregator(v.map(e => e[mapping.color.value]));
     v.forEach(d => {
       const item = {
         group: d[mapping.group.value],
         value: d[mapping.value.value],
-        color: colorAggregator(v.map(e => e[mapping.color.value]))
+        color
       };
       results.push(item);
     });
@@ -18459,7 +18688,7 @@ function render$x(svgNode, data, visualOptions, mapping, originalData, styles) {
   const baseline = i => top * step + i * step;
   const heightOf = (i, d) => d / (sameScale ? globalPeak : peak(curves[i])) * top * step;
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3.axisBottom(xScale)).append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 32).attr('text-anchor', 'middle').text(mapping.value.value);
-  const clipId = 'ig-ridge-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-ridge-clip', 0, -margin.top, chartWidth, chartHeight + margin.top);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', 0).attr('y', -margin.top).attr('width', chartWidth).attr('height', chartHeight + margin.top);
   const layer = svg.append('g').attr('id', 'ridges').attr('clip-path', range ? `url(#${clipId})` : null);
 
@@ -19646,7 +19875,7 @@ function render$u(svgNode, data, visualOptions, mapping, originalData, styles) {
     });
   }
   svg.append('g').attr('id', 'x axis').attr('transform', `translate(0,${chartHeight})`).call(d3.axisBottom(xScale).ticks(Math.max(2, Math.min(10, Math.floor(chartWidth / 70))))).append('text').styles(styles.axisLabel).attr('x', chartWidth / 2).attr('y', 36).attr('text-anchor', 'middle').text(mapping.value.value);
-  const clipId = 'ig-hist-clip-' + Math.random().toString(36).slice(2, 8);
+  const clipId = geometryId('ig-hist-clip', -1, -1, chartWidth + 2, chartHeight + 2);
   svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -1).attr('y', -1).attr('width', chartWidth + 2).attr('height', chartHeight + 2);
   const layer = svg.append('g').attr('id', 'bars').attr('clip-path', `url(#${clipId})`);
   const pad = Math.max(0, barPadding);
@@ -25736,7 +25965,7 @@ function render$e(svgNode, data, visualOptions, mapping, originalData, styles) {
   const inner = d3.scaleLinear().domain(domain).range([0, chartWidth]);
   const xScale = log ? d3.scaleLog().domain(domain.map(Math.exp)).range([0, chartWidth]) : inner;
   const yScale = d3.scaleLinear().domain([deepest, 0]).range([chartHeight, 0]);
-  const clip = 'ig-funnel-clip-' + Math.random().toString(36).slice(2, 8);
+  const clip = geometryId('ig-funnel-clip', 0, 0, chartWidth, chartHeight);
   svg.append('clipPath').attr('id', clip).append('rect').attr('width', chartWidth).attr('height', chartHeight);
   const behind = svg.append('g').attr('clip-path', `url(#${clip})`);
   const triangle = (middle, z) => `M${inner(middle)},0L${inner(middle + z * deepest)},${chartHeight}L${inner(middle - z * deepest)},${chartHeight}Z`;
@@ -26669,6 +26898,7 @@ function render$b(svgNode, data, visualOptions, mapping, originalData, styles) {
     layer.append('g').selectAll('circle').data(points.filter(d => d.kind === kind)).join('circle').attr('class', `ig-ma-point ig-ma-${kind}`).attr('cx', d => xScale(d.x)).attr('cy', d => yScale(d.effect)).attr('r', Math.max(1, dotsDiameter / 2)).attr('fill', colors[kind]).attr('fill-opacity', pointsOpacity);
   });
   if (showTrend) {
+    // with thousands of genes lowessFit interpolates within 1% of the range of x (R's default delta)
     const fit = fitCurve(points.map(d => ({
       x: d.x,
       y: d.effect
@@ -27522,8 +27752,14 @@ function render$8(svgNode, data, visualOptions, mapping, originalData, styles) {
   const chartWidth = width - margin.left - margin.right;
   const chartHeight = height - margin.top - margin.bottom;
 
+  // the weighted Voronoi fails ("when linking, twin is null") on cells of no size or of a
+  // negative or unreadable one: cells of size 0 have no area anyway and are left out
+  if (data.some(d => d.size < 0)) throw new Error('"Size" values cannot be negative');
+  const sized = data.filter(d => d.size > 0);
+  if (!sized.length) throw new Error('"Size" needs values above zero');
+
   // create the hierarchical structure
-  const nest = d3.rollup(data, v => v[0], ...mapping.hierarchy.value.map(level => d => d.hierarchy.get(level)));
+  const nest = d3.rollup(sized, v => v[0], ...mapping.hierarchy.value.map(level => d => d.hierarchy.get(level)));
   const hierarchy = d3.hierarchy(nest).sum(d => d[1] instanceof Map ? 0 : d[1].size); // since maps have a .size porperty in native javascript, sum only values for leaves, and not for Maps
 
   // sets the pseudorandom number generator which is used when randomness is required
@@ -27922,6 +28158,9 @@ function render$7(node, data, visualOptions, mapping, originalData, styles) {
     axisLabelStyles: styles.axisLabel
   });
   const vizLayer = svg.append('g').attr('transform', 'translate(' + margin.left + ',' + (margin.top + extraTop) + ')').attr('id', 'visualization');
+
+  // BioChartist: a point without x or y has no cell (one NaN spoils the whole triangulation)
+  data = data.filter(d => Number.isFinite(xScale(d.x)) && Number.isFinite(yScale(d.y)));
   let points = data.map(d => [xScale(d.x), yScale(d.y)]);
   const delaunay = d3.Delaunay.from(points);
   const voronoi = delaunay.voronoi([0, 0, chartWidth, chartHeight]);
@@ -28212,7 +28451,7 @@ const mapData$5 = function (data, mapping, dataTypes, dimensions) {
     };
     results.push(item);
     return item;
-  }, d => d[mapping.source.value] + d[mapping.target.value] // crossgrup functions. aggregate links among same source and target
+  }, d => JSON.stringify([d[mapping.source.value], d[mapping.target.value]]) // crossgrup functions. aggregate links among same source and target. BioChartist: a pair as the key ("A"+"BC" and "AB"+"C", or 1+2 and 2+1, were one link)
   );
   return results;
 };
@@ -29776,9 +30015,10 @@ const tricube = u => u >= 1 ? 0 : (1 - u * u * u) ** 3;
  * @param pts  [{x, y}]
  * @param frac share of the points in each local fit
  * @param iter robustness iterations after the first fit
+ * @param delta points this close (in x) to the last one fitted are interpolated, as in R and statsmodels
  * @returns [{x, y}] sorted by x
  */
-function lowess(pts, frac = 2 / 3, iter = 3) {
+function lowess(pts, frac = 2 / 3, iter = 3, delta = 0) {
   const s = pts.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y)).sort((a, b) => a.x - b.x);
   const n = s.length;
   if (n < 3) return s.map(p => ({
@@ -29789,17 +30029,19 @@ function lowess(pts, frac = 2 / 3, iter = 3) {
   const ns = Math.max(2, Math.min(n, Math.floor(frac * n + 1e-7)));
   const robust = new Array(n).fill(1);
   let out = new Array(n);
+  // one buffer for the weights: only the window is written and read (a new array of n per point made
+  // the smoother allocate n² numbers)
+  const w = new Float64Array(n);
   for (let it = 0; it <= iter; it++) {
     let left = 0;
     let right = ns - 1;
-    for (let i = 0; i < n; i++) {
+    const fitAt = i => {
       // slide the window of the ns nearest points
       while (right < n - 1 && x[i] - x[left] > x[right + 1] - x[i]) {
         left++;
         right++;
       }
       const h = Math.max(x[i] - x[left], x[right] - x[i]);
-      const w = new Array(n).fill(0);
       let sw = 0;
       for (let j = left; j <= right; j++) {
         const d = Math.abs(x[j] - x[i]);
@@ -29809,7 +30051,7 @@ function lowess(pts, frac = 2 / 3, iter = 3) {
       }
       if (!(sw > 0)) {
         out[i] = y[i];
-        continue;
+        return;
       }
       let mx = 0;
       let my = 0;
@@ -29825,6 +30067,29 @@ function lowess(pts, frac = 2 / 3, iter = 3) {
       }
       const range = x[n - 1] - x[0];
       out[i] = Math.sqrt(sxx / sw) > 0.001 * range ? my + sxy / sxx * (x[i] - mx) : my;
+    };
+    let last = -1;
+    let i = 0;
+    while (i < n) {
+      fitAt(i);
+      for (let j = last + 1; j < i; j++) {
+        const t = (x[j] - x[last]) / (x[i] - x[last]);
+        out[j] = t * out[i] + (1 - t) * out[last];
+      }
+      last = i;
+      if (!(delta > 0)) {
+        i++;
+        continue;
+      }
+      let next = last + 1;
+      for (; next < n; next++) {
+        if (x[next] > x[last] + delta) break;
+        if (x[next] === x[last]) {
+          out[next] = out[last];
+          last = next;
+        }
+      }
+      i = Math.max(last + 1, next - 1);
     }
     if (it === iter) break;
     const res = y.map((v, i) => Math.abs(v - out[i]));
@@ -29967,10 +30232,13 @@ function render$2(svgNode, data, visualOptions, mapping, originalData, styles) {
       dots.append('circle').attr('class', 'ig-rd-point').attr('data-row', p.row).attr('cx', x(vx)).attr('cy', y(vy)).attr('r', r).attr('fill', pointColor).attr('fill-opacity', opacity).append('title').text(`${nameOf(p)}: fitted ${num$1(p.fitted)}, residual ${num$1(p.residual)}, standardized ${num$1(p.std)}, leverage ${num$1(p.lever)}, Cook ${num$1(p.cook)}`);
     });
     if (showSmooth && kind !== 'qq' && pts.length >= 5 && pts.length <= 5000) {
-      const curve = lowess(pts.map(p => ({
+      const xy2 = pts.map(p => ({
         x: xy(p)[0],
         y: xy(p)[1]
-      })));
+      }));
+      // past a thousand points the smoother interpolates within 1% of the range (R's default delta)
+      const xr = d3.extent(xy2, q => q.x);
+      const curve = lowess(xy2, 2 / 3, 3, xy2.length > 1000 ? 0.01 * (xr[1] - xr[0]) : 0);
       g.append('path').attr('class', 'ig-rd-smooth').attr('d', d3.line().x(q => x(q.x)).y(q => y(q.y))(curve)).attr('stroke', smoothColor).attr('stroke-width', 1.8).attr('fill', 'none');
     }
 

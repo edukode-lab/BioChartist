@@ -92,9 +92,10 @@ const tricube = (u) => (u >= 1 ? 0 : (1 - u * u * u) ** 3)
  * @param pts  [{x, y}]
  * @param frac share of the points in each local fit
  * @param iter robustness iterations after the first fit
+ * @param delta points this close (in x) to the last one fitted are interpolated, as in R and statsmodels
  * @returns [{x, y}] sorted by x
  */
-export function lowess(pts, frac = 2 / 3, iter = 3) {
+export function lowess(pts, frac = 2 / 3, iter = 3, delta = 0) {
   const s = pts.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)).sort((a, b) => a.x - b.x)
   const n = s.length
   if (n < 3) return s.map((p) => ({ ...p }))
@@ -103,17 +104,19 @@ export function lowess(pts, frac = 2 / 3, iter = 3) {
   const ns = Math.max(2, Math.min(n, Math.floor(frac * n + 1e-7)))
   const robust = new Array(n).fill(1)
   let out = new Array(n)
+  // one buffer for the weights: only the window is written and read (a new array of n per point made
+  // the smoother allocate n² numbers)
+  const w = new Float64Array(n)
   for (let it = 0; it <= iter; it++) {
     let left = 0
     let right = ns - 1
-    for (let i = 0; i < n; i++) {
+    const fitAt = (i) => {
       // slide the window of the ns nearest points
       while (right < n - 1 && x[i] - x[left] > x[right + 1] - x[i]) {
         left++
         right++
       }
       const h = Math.max(x[i] - x[left], x[right] - x[i])
-      const w = new Array(n).fill(0)
       let sw = 0
       for (let j = left; j <= right; j++) {
         const d = Math.abs(x[j] - x[i])
@@ -123,7 +126,7 @@ export function lowess(pts, frac = 2 / 3, iter = 3) {
       }
       if (!(sw > 0)) {
         out[i] = y[i]
-        continue
+        return
       }
       let mx = 0
       let my = 0
@@ -139,6 +142,29 @@ export function lowess(pts, frac = 2 / 3, iter = 3) {
       }
       const range = x[n - 1] - x[0]
       out[i] = Math.sqrt(sxx / sw) > 0.001 * range ? my + (sxy / sxx) * (x[i] - mx) : my
+    }
+    let last = -1
+    let i = 0
+    while (i < n) {
+      fitAt(i)
+      for (let j = last + 1; j < i; j++) {
+        const t = (x[j] - x[last]) / (x[i] - x[last])
+        out[j] = t * out[i] + (1 - t) * out[last]
+      }
+      last = i
+      if (!(delta > 0)) {
+        i++
+        continue
+      }
+      let next = last + 1
+      for (; next < n; next++) {
+        if (x[next] > x[last] + delta) break
+        if (x[next] === x[last]) {
+          out[next] = out[last]
+          last = next
+        }
+      }
+      i = Math.max(last + 1, next - 1)
     }
     if (it === iter) break
     const res = y.map((v, i) => Math.abs(v - out[i]))

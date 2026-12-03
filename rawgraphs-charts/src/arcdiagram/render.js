@@ -56,18 +56,21 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
 
   //compute nodes modularity
   if (orderNodesBy == 'Minimize overlaps') {
+    // louvain keeps its graph in plain objects keyed by node name: a node called
+    // "__proto__" would write into Object.prototype, so it gets index keys instead
+    const key = new Map(graph.nodes.map((d, i) => [d.id, 'n' + i]))
     let community = louvain
       .jLouvain()
-      .nodes(graph.nodes.map((d) => d.id))
+      .nodes(graph.nodes.map((d) => key.get(d.id)))
       .edges(
         graph.links.map((d) => ({
-          source: d.source.id,
-          target: d.target.id,
+          source: key.get(d.source.id),
+          target: key.get(d.target.id),
           weight: d.value,
         }))
       )
     let results = community()
-    graph.nodes.forEach((n) => (n.community = results[n.id]))
+    graph.nodes.forEach((n) => (n.community = results[key.get(n.id)]))
   }
 
   // sort nodes

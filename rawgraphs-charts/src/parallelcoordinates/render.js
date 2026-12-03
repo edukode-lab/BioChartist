@@ -104,7 +104,8 @@ export function render(
     horizontal ? chartHeight : chartWidth,
   ])
 
-  const line = d3.line()
+  // BioChartist: an empty cell leaves a gap instead of a NaN that blanks the whole path
+  const line = d3.line().defined((d, i) => Number.isFinite(axesScales.get(keys[i])(d)))
 
   if (horizontal) {
     line.x((d, i) => axesScales.get(keys[i])(d)).y((d, i) => catScales(keys[i]))

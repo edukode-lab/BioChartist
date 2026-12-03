@@ -34,7 +34,7 @@ export const mapData = function (data, mapping, dataTypes, dimensions) {
         results.push(item)
         return item
       },
-      (d) => d[step1] + '_' + d[step2]
+      (d) => JSON.stringify([d[step1], d[step2]]) // BioChartist: a pair as the key ('a_b'+'c' and 'a'+'b_c' were one flow)
     )
   })
 

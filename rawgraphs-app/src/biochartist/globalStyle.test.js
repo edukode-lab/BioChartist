@@ -274,7 +274,7 @@ describe('shapes and numbers', () => {
     applyGlobalStyle(container, { ...PLAIN, patterns: true })
     const f = fills(svg)
     expect(f[0]).not.toMatch(/url/)
-    expect(f[1]).toMatch(/^url\("?#ig-pattern-\d+-1"?\)$/)
+    expect(f[1]).toMatch(/^url\("?#ig-pattern-diagUp-[0-9a-f]{6}"?\)$/)
     expect(svg.querySelectorAll('defs pattern')).toHaveLength(2)
   })
   it('uses the pattern chosen for a category, by its name', () => {
