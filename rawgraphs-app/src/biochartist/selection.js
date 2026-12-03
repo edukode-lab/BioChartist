@@ -116,6 +116,7 @@ export function startMarquee(e, svg, previous, cb) {
   const up = (ev) => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
     cb.onBox(null)
     if (!moved) return cb.onSelect(extra)
     eatNextClick()
@@ -124,6 +125,7 @@ export function startMarquee(e, svg, previous, cb) {
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
   return true
 }
 
@@ -177,12 +179,14 @@ export function startGroupDrag(e, svg, scale, offsets, keys, onDone, snap = 0, o
   const up = (ev) => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
     if (!moved) return
     eatNextClick()
     onDone({ ...(offsets || {}), ...put(ev, true) })
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
   return true
 }
 

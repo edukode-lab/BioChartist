@@ -201,6 +201,7 @@ export function startDrag(e, svg, scale, offsets, onDone, onMove = null) {
   const up = (ev) => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
     if (!moved) return
     // the click that follows a drag must not open the panel
     const eat = (c) => c.stopPropagation()
@@ -216,6 +217,7 @@ export function startDrag(e, svg, scale, offsets, onDone, onMove = null) {
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
   return true
 }
 

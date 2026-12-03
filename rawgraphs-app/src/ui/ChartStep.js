@@ -8,6 +8,22 @@ import { analyzeStructure } from '../biochartist/structure'
 import { dimensionName } from '../biochartist/dimensionHelp'
 
 const PREVIEW_ROWS = 2000
+// BioChartist: charts that draw one element per row and took over a second for 2 000 rows (jsdom,
+// docs/AUDIT-2026-12.md §3) preview fewer, so the grid of thumbnails is not held up by them
+const HEAVY_PREVIEW_ROWS = 500
+const HEAVY = new Set([
+  'rawgraphs.beeswarm',
+  'rawgraphs.bubblechart',
+  'rawgraphs.convexhull',
+  'rawgraphs.radarchart',
+  'rawgraphs.slopechart',
+  'rawgraphs.voronoidiagram',
+  'igraphs.doseresponse',
+  'igraphs.forestplot',
+  'igraphs.pyramid',
+  'igraphs.regdiag',
+  'igraphs.scattermatrix',
+])
 
 // Thumbnails are drawn one at a time so the page stays responsive.
 let queue = Promise.resolve()
@@ -93,6 +109,13 @@ export default function ChartStep({ charts, data, profiles, style, onPick, onTem
         : data,
     [data]
   )
+  const heavySample = useMemo(
+    () =>
+      data.dataset.length > HEAVY_PREVIEW_ROWS
+        ? { ...data, dataset: data.dataset.slice(0, HEAVY_PREVIEW_ROWS) }
+        : data,
+    [data]
+  )
 
   const recommended = useMemo(() => {
     const s = analyzeStructure(data)
@@ -121,7 +144,7 @@ export default function ChartStep({ charts, data, profiles, style, onPick, onTem
     <button key={chart.metadata.id} type="button" className={S.chartCard} onClick={() => onPick(chart, auto.mapping)}>
       <ChartThumb
         chart={chart}
-        data={sample}
+        data={HEAVY.has(chart.metadata.id) ? heavySample : sample}
         mapping={auto.mapping}
         style={style}
         lang={lang}
@@ -179,9 +202,9 @@ export default function ChartStep({ charts, data, profiles, style, onPick, onTem
         </>
       )}
 
-      {data.dataset.length > PREVIEW_ROWS && (
+      {data.dataset.length > HEAVY_PREVIEW_ROWS && (
         <p className={S.small} style={{ marginTop: 12 }}>
-          {t('chart.sample', { n: PREVIEW_ROWS })}
+          {t('chart.sample', { n: PREVIEW_ROWS, m: HEAVY_PREVIEW_ROWS })}
         </p>
       )}
 

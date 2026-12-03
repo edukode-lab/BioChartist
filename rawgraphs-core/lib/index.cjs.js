@@ -9474,7 +9474,13 @@ function matrixToObjects(matrix, columns) {
   return matrix.map(function (record) {
     var obj = {};
     for (var i = 0; i < columns.length; i++) {
-      obj[columns[i]] = record[i];
+      // BioChartist: a column called "__proto__" would set the prototype of the row (or vanish)
+      if (columns[i] !== "__proto__") obj[columns[i]] = record[i];else Object.defineProperty(obj, columns[i], {
+        value: record[i],
+        writable: true,
+        enumerable: true,
+        configurable: true
+      });
     }
     return obj;
   });

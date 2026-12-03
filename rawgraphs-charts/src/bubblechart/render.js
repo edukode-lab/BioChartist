@@ -225,7 +225,9 @@ export function render(
     const seriesHeight =
       serie.height - margin.top - margin.bottom - extraTop - extraBottom
     // get series data
-    const serieData = serie[1]
+    // BioChartist: a row without x or y cannot be placed (its circle had no position and its label
+    // went to translate(undefined,undefined))
+    const serieData = serie[1].filter((d) => d.x != null && d.y != null && d.x === d.x && d.y === d.y)
 
     // calculate domains
     // y domain

@@ -4,7 +4,10 @@ import { inferTypes, parseDataset } from '@rawgraphs/rawgraphs-core'
 import charts from '../charts'
 import { renderChart } from './render'
 import { buildDimensionMapping } from './autoMap'
-import { permanova } from '../../../rawgraphs-charts/src/ordination/community'
+import { permanova, seeded, speciesVectors } from '../../../rawgraphs-charts/src/ordination/community'
+import { fitArrow } from '../../../rawgraphs-charts/src/ordination/stats'
+import { parseAndCheckData, normalizeJsonArray } from '../hooks/useDataLoaderUtils/parser'
+import { matrixToObjects } from '../../../rawgraphs-core/src/importExport/utils'
 import { rarefaction } from '../../../rawgraphs-charts/src/rarefaction/stats'
 import { geometryId } from '../../../rawgraphs-charts/src/charts-utils'
 import { jacobiEigen } from '../../../rawgraphs-charts/src/linalg'
@@ -205,5 +208,98 @@ describe('heavy algorithms', () => {
     expect(performance.now() - t).toBeLessThan(2000)
     expect(out).toHaveLength(20000)
     expect(new Set(out.map((d) => d.color)).size).toBe(1)
+  })
+})
+
+describe('low-severity fixes', () => {
+  it('B1: a column called __proto__ or constructor is renamed on import, not lost', () => {
+    const [, rows] = parseAndCheckData(['__proto__,constructor,v', 'a,b,1', 'c,d,2'].join('\n'), {})
+    expect(rows.columns).toEqual(['__proto___', 'constructor_', 'v'])
+    expect(rows[0]).toEqual({ __proto___: 'a', constructor_: 'b', v: '1' })
+    expect(Object.getPrototypeOf(rows[0])).toBe(Object.prototype)
+    const json = normalizeJsonArray(JSON.parse('[{"__proto__":"x","toString":"y","v":1}]'))
+    expect(json[0]).toEqual({ __proto___: 'x', toString_: 'y', v: 1 })
+  })
+  it('B1: a renamed column does not clash with one that already has that name', () => {
+    const [, rows] = parseAndCheckData(['constructor,constructor_', '1,2'].join('\n'), {})
+    expect(rows.columns).toEqual(['constructor__', 'constructor_'])
+  })
+  it('B2: opening a project keeps a __proto__ column as data', () => {
+    const [row] = matrixToObjects([[{ polluted: true }, 2]], ['__proto__', 'v'])
+    expect(Object.keys(row)).toEqual(['__proto__', 'v'])
+    expect(Object.getPrototypeOf(row)).toBe(Object.prototype)
+    expect(row.polluted).toBeUndefined()
+  })
+  it('B4: empty cells and zero sizes leave no NaN or undefined in the SVG', () => {
+    const holes = [
+      { a: 'x', b: 'p', v: '3', w: '2', u: '1' },
+      { a: '', b: 'q', v: '', w: '', u: '' },
+      { a: 'y', b: '', v: '4', w: '5', u: '2' },
+      { a: 'z', b: 'p', v: '2', w: '1', u: '3' },
+    ]
+    const cases = [
+      ['rawgraphs.bubblechart', holes, { x: ['v'], y: ['w'], label: ['a'] }],
+      ['rawgraphs.matrixplot', holes, { x: ['a'], y: ['b'], size: ['v'] }],
+      ['rawgraphs.radarchart', holes, { axes: ['v', 'w', 'u'], series: ['a'] }],
+    ]
+    for (const [id, rows, map] of cases) {
+      const { r, svg } = draw(id, rows, map)
+      expect(r.error, id).toBeFalsy()
+      expect(svg.outerHTML, id).not.toMatch(/NaN|undefined/)
+    }
+    const zeros = ['a', 'b'].map((k) => ({ k, v: '0' }))
+    expect(draw('rawgraphs.circlepacking', zeros, { hierarchy: ['k'], size: ['v'] }).r.error).toMatch(/above zero/)
+  })
+  it('B5: an ordination with no rows says so instead of drawing NaN axes', () => {
+    const chart = chartOf('igraphs.ordination')
+    const dataTypes = { x: 'number', y: 'number' }
+    const mapping = {
+      x: buildDimensionMapping(chart.dimensions.find((d) => d.id === 'x'), ['x'], dataTypes),
+      y: buildDimensionMapping(chart.dimensions.find((d) => d.id === 'y'), ['y'], dataTypes),
+    }
+    const node = document.createElement('div')
+    const r = renderChart(node, { chart, data: { dataset: [], dataTypes, errors: [] }, mapping, visualOptions: {} })
+    expect(r.error).toBeFalsy()
+    const svg = node.querySelector('svg')
+    expect(svg.outerHTML).not.toMatch(/NaN/)
+    expect(svg.querySelector('.ig-ord-message')).toBeTruthy()
+  })
+  it('B8: species arrows give the same p-values as before, to the last bit', () => {
+    // the code before the fix: fitArrow on every permutation
+    const before = (coords, table, permutations, seed) => {
+      const rand = seeded(seed)
+      const n = coords.length
+      return table[0].flatMap((_, j) => {
+        const v = table.map((r) => r[j])
+        const fit = fitArrow(coords.map((c, i) => ({ x: c[0], y: c[1], v: v[i] })))
+        if (!fit) return []
+        let over = 0
+        const order = v.slice()
+        for (let k = 0; k < permutations; k++) {
+          for (let i = n - 1; i > 0; i--) {
+            const r = Math.floor(rand() * (i + 1))
+            ;[order[i], order[r]] = [order[r], order[i]]
+          }
+          const f = fitArrow(coords.map((c, i) => ({ x: c[0], y: c[1], v: order[i] })))
+          if (f && f.r2 >= fit.r2 - 1e-12) over++
+        }
+        return [{ index: j, x: fit.x, y: fit.y, r2: fit.r2, p: (over + 1) / (permutations + 1) }]
+      })
+    }
+    const rand = seeded(11)
+    const coords = Array.from({ length: 40 }, () => [rand() - 0.5, rand() - 0.5])
+    const table = coords.map(([x, y]) => [x * 3 + rand(), rand(), 0, y - x + rand() * 0.1, Math.round(rand() * 4)])
+    expect(speciesVectors(coords, table, 199, 3)).toEqual(before(coords, table, 199, 3))
+  })
+})
+
+describe('single-file build', () => {
+  it('B11: "<!--" in the inlined code is escaped and the code still means the same', async () => {
+    const { safeScript } = await import('../../vite.single.js')
+    const code = 'globalThis.__b11 = ["<!--<script>", /<!--/u.test("<!--"), `</script>`]'
+    const safe = safeScript(code)
+    expect(safe).not.toMatch(/<!--|<\/script/i)
+    new Function(safe)()
+    expect(globalThis.__b11).toEqual(['<!--<script>', true, '</script>'])
   })
 })

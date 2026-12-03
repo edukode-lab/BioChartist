@@ -88,6 +88,8 @@ export function render(
       .size([chartWidth, chartHeight])
       .padding(showHierarchyLabels ? padding + 4 : padding)(hierarchy)
 
+  // BioChartist: with every size at 0 the pack has nothing to share out (every circle at NaN)
+  if (!(hierarchy.value > 0)) throw new Error('"Size" needs values above zero')
   const root = pack(nest)
   root.leaves().forEach((d, i) => (d.segId = 'cp' + i))
 

@@ -398,9 +398,11 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
   }
   // pins a label for each point: a text with the chosen columns of its row, and a line to the point; the two move together
   const pinLabels = (items, columns) => {
@@ -497,10 +499,12 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
       if (cur !== a0) onAnnotations(list.map((x) => (annotationKey(x) === annSel ? cur : x)))
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
   }
   // the annotation whose line passes close to the pointer (8 screen pixels)
   const nearAnnotation = (cx, cy) => {
@@ -673,11 +677,13 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     const up = (ev) => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
       setPanning(false)
       if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) setSelected([]) // a click on empty space
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
   }
 
   // turns the selection (the angle is the one of its first part)
@@ -829,6 +835,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     const up = (ev) => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
       setDrawing(null)
       const to = pointAt(ev)
       // a click without a drag draws nothing: the tool stays for another try
@@ -837,6 +844,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up) // BioChartist: a cancelled pointer ends the drag too
   }
 
   const onDown = (e) => {

@@ -1,6 +1,38 @@
 import { dsvFormat } from 'd3'
 import { DefaultSeparator, separatorsList } from '../../constants'
 
+// BioChartist: a column called like a property every object has (__proto__, constructor, toString…) gets a
+// "_" appended. As "__proto__" the column vanished (assigning it sets the prototype); as "constructor",
+// checks such as `column in dataTypes` were always true.
+export function safeColumnName(name, taken = new Set()) {
+  let out = String(name)
+  if (!(out in Object.prototype)) return out
+  do out += '_'
+  while (out in Object.prototype || taken.has(out))
+  return out
+}
+
+// d3's dsv parse builds each row with an object literal, so it has the same problem: build the rows here
+function parseDsv(separator, text) {
+  const [header = [], ...body] = dsvFormat(separator).parseRows(text)
+  const taken = new Set(header)
+  const columns = header.map((h) => {
+    if (!(h in Object.prototype)) return h
+    const safe = safeColumnName(h, taken)
+    taken.add(safe)
+    return safe
+  })
+  const rows = body.map((cells) => {
+    const row = {}
+    columns.forEach((c, i) => {
+      row[c] = cells[i] === undefined ? '' : cells[i]
+    })
+    return row
+  })
+  rows.columns = columns
+  return rows
+}
+
 function JsonParser(dataString) {
   //Removing white lines (useful when pasting from sheets, ecc)
   const trimmedDataString = dataString
@@ -24,7 +56,7 @@ function CsvParser(dataString, opts) {
   // Use the separator the user gives me, if any
   if (opts.separator) {
     return [
-      dsvFormat(opts.separator).parse(trimmedDataString),
+      parseDsv(opts.separator, trimmedDataString),
       {
         separator: opts.separator,
       },
@@ -38,8 +70,7 @@ function CsvParser(dataString, opts) {
       .replace(/\\n/g, '\n')
       .replace(/\\t/g, '\t')
     try {
-      const parser = dsvFormat(separator)
-      const parsed = parser.parse(trimmedDataString)
+      const parsed = parseDsv(separator, trimmedDataString)
       if (
         (parsed.length > 0 && Object.keys(parsed[0]).length > 1) ||
         separator === DefaultSeparator
@@ -113,8 +144,9 @@ export function normalizeJsonArray(jsonArray) {
         iterateElement = { value: iterateElement }
       }
       const outElement = {}
-      for (const property in iterateElement) {
-        const value = iterateElement[property]
+      for (const key of Object.keys(iterateElement)) {
+        const value = iterateElement[key]
+        const property = key in Object.prototype ? safeColumnName(key) : key
         const valueType = typeof value
         if (Array.isArray(value)) {
           outElement[property] = value.filter(isScalarType).join(' ')

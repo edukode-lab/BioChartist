@@ -444,6 +444,53 @@ export function permdisp(dist, labels, permutations = 999, seed = 1) {
   }
 }
 
+const finite = (x) => typeof x === 'number' && Number.isFinite(x)
+
+/**
+ * The R² of fitArrow for many species on the same axes: the centred axes and their sums of squares are
+ * computed once. Same operations in the same order as fitArrow, so the same result to the last bit.
+ * @returns (v) => r2 | null, or null when some coordinate is not a number (fitArrow then drops rows)
+ */
+function arrowR2(coords) {
+  const n = coords.length
+  if (n < 3 || !coords.every((c) => finite(c[0]) && finite(c[1]))) return null
+  let mx = 0
+  let my = 0
+  for (let i = 0; i < n; i++) mx += coords[i][0]
+  for (let i = 0; i < n; i++) my += coords[i][1]
+  mx /= n
+  my /= n
+  const dx = new Float64Array(n)
+  const dy = new Float64Array(n)
+  let sxx = 0
+  let syy = 0
+  let sxy = 0
+  for (let i = 0; i < n; i++) {
+    dx[i] = coords[i][0] - mx
+    dy[i] = coords[i][1] - my
+  }
+  for (let i = 0; i < n; i++) sxx += dx[i] * dx[i]
+  for (let i = 0; i < n; i++) syy += dy[i] * dy[i]
+  for (let i = 0; i < n; i++) sxy += dx[i] * dy[i]
+  const det = sxx * syy - sxy * sxy
+  return (v) => {
+    let mv = 0
+    for (let i = 0; i < n; i++) mv += v[i]
+    mv /= n
+    let sxv = 0
+    let syv = 0
+    let svv = 0
+    for (let i = 0; i < n; i++) sxv += dx[i] * (v[i] - mv)
+    for (let i = 0; i < n; i++) syv += dy[i] * (v[i] - mv)
+    for (let i = 0; i < n; i++) svv += (v[i] - mv) * (v[i] - mv)
+    if (!(det > 1e-12 * sxx * syy) || !(svv > 0)) return null
+    const bx = (syy * sxv - sxy * syv) / det
+    const by = (sxx * syv - sxy * sxv) / det
+    if (!(Math.hypot(bx, by) > 0)) return null
+    return Math.min(1, Math.max(0, (bx * sxv + by * syv) / svv))
+  }
+}
+
 /**
  * Species as arrows over the ordination, as vegan's envfit: each species (as transformed for the
  * distance) is regressed on the two axes; the arrow points where it grows fastest and its length is
@@ -455,10 +502,27 @@ export function permdisp(dist, labels, permutations = 999, seed = 1) {
 export function speciesVectors(coords, table, permutations = 999, seed = 1) {
   const rand = seeded(seed)
   const n = coords.length
+  const fast = arrowR2(coords)
   return table[0].flatMap((_, j) => {
     const v = table.map((r) => r[j])
     const fit = fitArrow(coords.map((c, i) => ({ x: c[0], y: c[1], v: v[i] })))
     if (!fit) return []
+    if (fast && v.every(finite)) {
+      // BioChartist: the axes do not change between permutations, only the species does
+      let over = 0
+      const order = Float64Array.from(v)
+      for (let k = 0; k < permutations; k++) {
+        for (let i = n - 1; i > 0; i--) {
+          const r = Math.floor(rand() * (i + 1))
+          const t = order[i]
+          order[i] = order[r]
+          order[r] = t
+        }
+        const r2 = fast(order)
+        if (r2 !== null && r2 >= fit.r2 - 1e-12) over++
+      }
+      return [{ index: j, x: fit.x, y: fit.y, r2: fit.r2, p: (over + 1) / (permutations + 1) }]
+    }
     let over = 0
     const order = v.slice()
     for (let k = 0; k < permutations; k++) {

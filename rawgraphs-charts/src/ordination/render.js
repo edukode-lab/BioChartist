@@ -110,17 +110,19 @@ export function render(svgNode, data, visualOptions, mapping, originalData, styl
     .attr('transform', `translate(${margin.left},${margin.top})`)
     .attr('id', 'viz')
 
-  if (fromTable && solved.problem) {
+  // BioChartist: with no placeable row (an empty table) the axes went to NaN; say so as the ordination does
+  const problem = fromTable ? solved.problem : valid.length ? null : { kind: 'few', text: 'At least 4 samples are needed' }
+  if (problem) {
     svg
       .append('text')
       .attr('class', 'ig-ord-message')
-      .attr('data-kind', solved.problem.kind)
+      .attr('data-kind', problem.kind)
       .attr('data-n', data.length)
       .styles(styles.labelPrimary)
       .attr('x', chartWidth / 2)
       .attr('y', chartHeight / 2)
       .attr('text-anchor', 'middle')
-      .text(solved.problem.text)
+      .text(problem.text)
     return
   }
 

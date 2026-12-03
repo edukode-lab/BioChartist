@@ -625,7 +625,8 @@ export default function BioChartistApp() {
     writePreview()
     w.focus()
   }
-  useEffect(writePreview) // eslint-disable-line react-hooks/exhaustive-deps
+  // BioChartist: only after a new drawing (it copied svg.outerHTML on every render of the app)
+  useEffect(writePreview, [rendered]) // eslint-disable-line react-hooks/exhaustive-deps
   const inspectorPane = chart && (
     <InspectorPane
       chart={chart}

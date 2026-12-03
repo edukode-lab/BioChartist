@@ -1426,17 +1426,17 @@ function rankAll(groups) {
     N: all.length
   };
 }
-const finite$1 = values => values.filter(x => typeof x === 'number' && Number.isFinite(x));
+const finite$2 = values => values.filter(x => typeof x === 'number' && Number.isFinite(x));
 const medianOf = values => {
-  const v = finite$1(values).sort((p, q) => p - q);
+  const v = finite$2(values).sort((p, q) => p - q);
   const m = v.length >> 1;
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 };
 
 /** Mann-Whitney U (Wilcoxon rank sum), two-sided, normal approximation with tie and continuity corrections. */
 function mannWhitney(a, b) {
-  const x = finite$1(a);
-  const y = finite$1(b);
+  const x = finite$2(a);
+  const y = finite$2(b);
   const n1 = x.length;
   const n2 = y.length;
   if (n1 < 1 || n2 < 1) return {
@@ -1467,7 +1467,7 @@ function mannWhitney(a, b) {
 
 /** Kruskal-Wallis H test with tie correction. @param groups arrays of numbers */
 function kruskal(groups) {
-  const g = groups.map(finite$1).filter(v => v.length > 0);
+  const g = groups.map(finite$2).filter(v => v.length > 0);
   const {
     rankSum,
     ties,
@@ -1499,7 +1499,7 @@ function holm(ps) {
 
 /** Dunn's comparisons of every pair after Kruskal-Wallis, p adjusted with Holm. */
 function dunn(groups) {
-  const g = groups.map(finite$1);
+  const g = groups.map(finite$2);
   const {
     rankSum,
     ties,
@@ -4573,7 +4573,7 @@ function jacobiEigen(matrix) {
 }
 
 // BioChartist: curved trends: polynomials by least squares and LOWESS (Cleveland's local regression).
-const finite = points => points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+const finite$1 = points => points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
 const SUP = ['', '', '²', '³'];
 const number$1 = v => {
   const a = Math.abs(v);
@@ -4599,7 +4599,7 @@ function polynomialText(coefficients, yName = 'y', xName = 'x') {
  *   without more points than coefficients and enough different x values.
  */
 function polynomialFit(points, degree = 2) {
-  const pts = finite(points);
+  const pts = finite$1(points);
   const n = pts.length;
   const k = degree + 1;
   if (n <= k || new Set(pts.map(p => p.x)).size < k) return null;
@@ -4675,7 +4675,7 @@ const median = values => {
  * @returns {null | {kind, n, span, xs, ys, at}} xs are the sorted values of x, ys the curve there
  */
 function lowessFit(points, span = 0.66, iterations = 3, delta) {
-  const pts = finite(points).sort((a, b) => a.x - b.x);
+  const pts = finite$1(points).sort((a, b) => a.x - b.x);
   const n = pts.length;
   if (n < 3 || pts[0].x === pts[n - 1].x) return null;
   if (delta === undefined || delta === null) delta = n > 1000 ? 0.01 * (pts[n - 1].x - pts[0].x) : 0;
@@ -5115,7 +5115,9 @@ function render$_(svgNode, data, visualOptions, mapping, originalData, styles) {
     const seriesWidth = serie.width - margin.right - margin.left;
     const seriesHeight = serie.height - margin.top - margin.bottom - extraTop - extraBottom;
     // get series data
-    const serieData = serie[1];
+    // BioChartist: a row without x or y cannot be placed (its circle had no position and its label
+    // went to translate(undefined,undefined))
+    const serieData = serie[1].filter(d => d.x != null && d.y != null && d.x === d.x && d.y === d.y);
 
     // calculate domains
     // y domain
@@ -6435,6 +6437,9 @@ function render$Y(svgNode, data, visualOptions, mapping, originalData, styles) {
     }
   });
   const pack = data => d3__namespace.pack().size([chartWidth, chartHeight]).padding(showHierarchyLabels ? padding + 4 : padding)(hierarchy);
+
+  // BioChartist: with every size at 0 the pack has nothing to share out (every circle at NaN)
+  if (!(hierarchy.value > 0)) throw new Error('"Size" needs values above zero');
   const root = pack();
   root.leaves().forEach((d, i) => d.segId = 'cp' + i);
   const circle = d3__namespace.arc().innerRadius(0).outerRadius(d => d).startAngle(-Math.PI).endAngle(Math.PI);
@@ -10396,10 +10401,14 @@ function render$O(svgNode, data, visualOptions, mapping, originalData, styles) {
   .attr('dy', -Math.sqrt(12)) // proportional to text size. @TODO we should use a variable.
   .attr('transform', 'rotate(-45)').style('text-anchor', 'start').text(mapping.x.value).styles(styles.axisLabel);
 
+  // BioChartist: a cell without row, column or a size the scale can place (an empty cell) is left out:
+  // it was a rect at NaN
+  const drawn = data.filter(d => d.x != null && d.y != null && Number.isFinite(sizeScale(d.size)));
+
   // draw squares or circles for each value
-  svg.selectAll().data(data).enter().append('rect').attr('x', d => x(d.x) + (cellSize - sizeScale(d.size)) / 2).attr('y', d => y(d.y) + (cellSize - sizeScale(d.size)) / 2).attr('rx', d => roundingScale(rounding) * sizeScale(d.size) / 100).attr('ry', d => roundingScale(rounding) * sizeScale(d.size) / 100).attr('width', d => sizeScale(d.size)).attr('height', d => sizeScale(d.size)).style('fill', d => colorScale(d.color));
+  svg.selectAll().data(drawn).enter().append('rect').attr('x', d => x(d.x) + (cellSize - sizeScale(d.size)) / 2).attr('y', d => y(d.y) + (cellSize - sizeScale(d.size)) / 2).attr('rx', d => roundingScale(rounding) * sizeScale(d.size) / 100).attr('ry', d => roundingScale(rounding) * sizeScale(d.size) / 100).attr('width', d => sizeScale(d.size)).attr('height', d => sizeScale(d.size)).style('fill', d => colorScale(d.color));
   const labelsLayer = svg.append('g').attr('id', 'labels');
-  labelsLayer.selectAll('g').data(mapping.label.value ? data : []).join('g').attr('transform', d => `translate(${x(d.x) + cellSize / 2},${y(d.y) + cellSize / 2})`).append('text').attr('x', 0).attr('y', 0).attr('text-anchor', 'middle').attr('dominant-baseline', 'text-before-edge').selectAll('tspan').data(d => Array.isArray(d.label) ? d.label : [d.label]).join('tspan').attr('x', 0).attr('y', 0).attr('dy', (d, i) => i * (+styles[labelStyles[i]].fontSize.replace('px', '') + 2)).text((d, i) => {
+  labelsLayer.selectAll('g').data(mapping.label.value ? drawn : []).join('g').attr('transform', d => `translate(${x(d.x) + cellSize / 2},${y(d.y) + cellSize / 2})`).append('text').attr('x', 0).attr('y', 0).attr('text-anchor', 'middle').attr('dominant-baseline', 'text-before-edge').selectAll('tspan').data(d => Array.isArray(d.label) ? d.label : [d.label]).join('tspan').attr('x', 0).attr('y', 0).attr('dy', (d, i) => i * (+styles[labelStyles[i]].fontSize.replace('px', '') + 2)).text((d, i) => {
     if (d && mapping.label.dataType[i].type === 'date') {
       return d3__namespace.timeFormat(rawgraphsCore.dateFormats[mapping.label.dataType[i].dateFormat])(d);
     } else {
@@ -11464,7 +11473,9 @@ function render$L(svgNode, data, visualOptions, mapping, originalData, styles) {
     plots.append('path').attr('d', d => radarLine(d[1])).attr('stroke', d => colorScale(d[1][0].color)) //first item of the data list
     .attr('fill', d => colorScale(d[1][0].color)).attr('fill-opacity', fillOpacity);
     if (showDots) {
-      plots.append('g').attr('id', 'dots').selectAll('circle').data(d => d[1]).enter().append('circle').attr('cx', d => Math.cos(radialScale(d.axes)) * axesScale(d.value)).attr('cy', d => Math.sin(radialScale(d.axes)) * axesScale(d.value)).attr('r', dotsDiameter / 2).attr('stroke', 'none').attr('fill', d => colorScale(d.color));
+      plots.append('g').attr('id', 'dots').selectAll('circle')
+      // BioChartist: no dot for an empty value (the line already leaves a gap there)
+      .data(d => d[1].filter(e => Number.isFinite(axesScale(e.value)))).enter().append('circle').attr('cx', d => Math.cos(radialScale(d.axes)) * axesScale(d.value)).attr('cy', d => Math.sin(radialScale(d.axes)) * axesScale(d.value)).attr('r', dotsDiameter / 2).attr('stroke', 'none').attr('fill', d => colorScale(d.color));
     }
 
     // add series titles
@@ -17739,6 +17750,52 @@ function permdisp(dist, labels, permutations = 999, seed = 1) {
     })
   };
 }
+const finite = x => typeof x === 'number' && Number.isFinite(x);
+
+/**
+ * The R² of fitArrow for many species on the same axes: the centred axes and their sums of squares are
+ * computed once. Same operations in the same order as fitArrow, so the same result to the last bit.
+ * @returns (v) => r2 | null, or null when some coordinate is not a number (fitArrow then drops rows)
+ */
+function arrowR2(coords) {
+  const n = coords.length;
+  if (n < 3 || !coords.every(c => finite(c[0]) && finite(c[1]))) return null;
+  let mx = 0;
+  let my = 0;
+  for (let i = 0; i < n; i++) mx += coords[i][0];
+  for (let i = 0; i < n; i++) my += coords[i][1];
+  mx /= n;
+  my /= n;
+  const dx = new Float64Array(n);
+  const dy = new Float64Array(n);
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (let i = 0; i < n; i++) {
+    dx[i] = coords[i][0] - mx;
+    dy[i] = coords[i][1] - my;
+  }
+  for (let i = 0; i < n; i++) sxx += dx[i] * dx[i];
+  for (let i = 0; i < n; i++) syy += dy[i] * dy[i];
+  for (let i = 0; i < n; i++) sxy += dx[i] * dy[i];
+  const det = sxx * syy - sxy * sxy;
+  return v => {
+    let mv = 0;
+    for (let i = 0; i < n; i++) mv += v[i];
+    mv /= n;
+    let sxv = 0;
+    let syv = 0;
+    let svv = 0;
+    for (let i = 0; i < n; i++) sxv += dx[i] * (v[i] - mv);
+    for (let i = 0; i < n; i++) syv += dy[i] * (v[i] - mv);
+    for (let i = 0; i < n; i++) svv += (v[i] - mv) * (v[i] - mv);
+    if (!(det > 1e-12 * sxx * syy) || !(svv > 0)) return null;
+    const bx = (syy * sxv - sxy * syv) / det;
+    const by = (sxx * syv - sxy * sxv) / det;
+    if (!(Math.hypot(bx, by) > 0)) return null;
+    return Math.min(1, Math.max(0, (bx * sxv + by * syv) / svv));
+  };
+}
 
 /**
  * Species as arrows over the ordination, as vegan's envfit: each species (as transformed for the
@@ -17751,6 +17808,7 @@ function permdisp(dist, labels, permutations = 999, seed = 1) {
 function speciesVectors(coords, table, permutations = 999, seed = 1) {
   const rand = seeded(seed);
   const n = coords.length;
+  const fast = arrowR2(coords);
   return table[0].flatMap((_, j) => {
     const v = table.map(r => r[j]);
     const fit = fitArrow(coords.map((c, i) => ({
@@ -17759,6 +17817,28 @@ function speciesVectors(coords, table, permutations = 999, seed = 1) {
       v: v[i]
     })));
     if (!fit) return [];
+    if (fast && v.every(finite)) {
+      // BioChartist: the axes do not change between permutations, only the species does
+      let over = 0;
+      const order = Float64Array.from(v);
+      for (let k = 0; k < permutations; k++) {
+        for (let i = n - 1; i > 0; i--) {
+          const r = Math.floor(rand() * (i + 1));
+          const t = order[i];
+          order[i] = order[r];
+          order[r] = t;
+        }
+        const r2 = fast(order);
+        if (r2 !== null && r2 >= fit.r2 - 1e-12) over++;
+      }
+      return [{
+        index: j,
+        x: fit.x,
+        y: fit.y,
+        r2: fit.r2,
+        p: (over + 1) / (permutations + 1)
+      }];
+    }
     let over = 0;
     const order = v.slice();
     for (let k = 0; k < permutations; k++) {
@@ -17955,8 +18035,14 @@ function render$y(svgNode, data, visualOptions, mapping, originalData, styles) {
   const chartHeight = height - margin.top - margin.bottom;
   d3__namespace.select(svgNode).append('rect').attr('width', showLegend ? width + legendWidth : width).attr('height', height).attr('x', 0).attr('y', 0).attr('fill', background).attr('id', 'background');
   const svg = d3__namespace.select(svgNode).append('g').attr('transform', `translate(${margin.left},${margin.top})`).attr('id', 'viz');
-  if (fromTable && solved.problem) {
-    svg.append('text').attr('class', 'ig-ord-message').attr('data-kind', solved.problem.kind).attr('data-n', data.length).styles(styles.labelPrimary).attr('x', chartWidth / 2).attr('y', chartHeight / 2).attr('text-anchor', 'middle').text(solved.problem.text);
+
+  // BioChartist: with no placeable row (an empty table) the axes went to NaN; say so as the ordination does
+  const problem = fromTable ? solved.problem : valid.length ? null : {
+    kind: 'few',
+    text: 'At least 4 samples are needed'
+  };
+  if (problem) {
+    svg.append('text').attr('class', 'ig-ord-message').attr('data-kind', problem.kind).attr('data-n', data.length).styles(styles.labelPrimary).attr('x', chartWidth / 2).attr('y', chartHeight / 2).attr('text-anchor', 'middle').text(problem.text);
     return;
   }
 
