@@ -10,7 +10,7 @@ import { findAxes } from '../biochartist/axesStyle'
 import { candidateRows, labelText, rowsOfPoints } from '../biochartist/pointRows'
 import { usePointCardEnabled } from '../biochartist/pointCardFlag'
 import PointCard, { PIN_MAX } from './PointCard'
-import { addAnnotation, ANN_TOOLS, annotationHandles, annotationKey, annotationSegments, constrainDrag, isAnnotationKey, nearestAnnotation, newAnnotation, refreshAnnotationNode, removeAnnotations, resizeAnnotation, resizeText, setAnnotationText } from '../biochartist/annotations'
+import { addAnnotation, ANN_TOOLS, annotationHandles, annotationKey, annotationSegments, constrainDrag, isAnnotationKey, nearestAnnotation, newAnnotation, pinnedPoints, refreshAnnotationNode, removeAnnotations, resizeAnnotation, resizeText, setAnnotationText, unpinPoints } from '../biochartist/annotations'
 import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../biochartist/figurePick'
 
 // The chart is drawn at its real size and scaled down with a CSS transform to
@@ -419,15 +419,21 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
       const py = (b.top + b.height / 2 - r.top) / scale
       const tx = px + 28
       const ty = py - 22
-      const text = { ...newAnnotation(list, 'text', { x1: tx, y1: ty, text: labelText(rows[it.index], columns) }), size: 12 }
+      const text = { ...newAnnotation(list, 'text', { x1: tx, y1: ty, text: labelText(rows[it.index], columns) }), size: 12, pin: it.key }
       list = addAnnotation(list, text)
-      const line = { ...newAnnotation(list, 'line', { x1: px + 4, y1: py - 4, x2: tx - 3, y2: ty - 4 }), width: 1.2 }
+      const line = { ...newAnnotation(list, 'line', { x1: px + 4, y1: py - 4, x2: tx - 3, y2: ty - 4 }), width: 1.2, pin: it.key }
       list = addAnnotation(list, line)
       joined.push([annotationKey(text), annotationKey(line)])
     })
     if (!joined.length) return
     onAnnotations(list)
     if (onGroups) onGroups([...((style && style.groups) || []), ...joined])
+  }
+  // removes the labels pinned to these points: their texts and lines, and with them their group, moves and locks
+  const unpinLabels = (pointKeys) => {
+    const list = (style && style.annotations) || []
+    const next = unpinPoints(list, pointKeys)
+    if ((next || []).length !== list.length) onAnnotations(next)
   }
 
   // ---- annotations: handles to resize them, and picking a thin line without hitting its few pixels
@@ -916,6 +922,8 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
             types={data.dataTypes}
             mapping={mapping}
             onPin={onAnnotations ? pinLabels : null}
+            pinned={pinnedPoints(style && style.annotations)}
+            onUnpin={onAnnotations ? unpinLabels : null}
             onHot={setHot}
             onClose={() => setSelected([])}
             onGrab={grabCard}

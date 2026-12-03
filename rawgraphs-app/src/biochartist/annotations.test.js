@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addAnnotation, annotationHandles, annotationSegments, constrainDrag, drawAnnotations, forgetAnnotations, isAnnotationKey, nearestAnnotation, newAnnotation, refreshAnnotationNode, removeAnnotations, resizeAnnotation, resizeText, segmentDistance, setAnnotationText } from './annotations'
+import { addAnnotation, annotationHandles, annotationSegments, constrainDrag, drawAnnotations, forgetAnnotations, isAnnotationKey, nearestAnnotation, newAnnotation, pinnedPoints, refreshAnnotationNode, removeAnnotations, resizeAnnotation, resizeText, segmentDistance, setAnnotationText, unpinPoints } from './annotations'
 import { applyOffsets, itemKeys } from './labelDrag'
 
 const NS = 'http://www.w3.org/2000/svg'
@@ -43,6 +43,50 @@ describe('annotation list', () => {
     expect(out.groups).toBeNull()
     expect(out.annotations).toHaveLength(1)
     expect(forgetAnnotations({ labelOffsets: { 'ann:1': { dx: 1 } } }, null).labelOffsets).toBeNull()
+  })
+})
+
+describe('labels pinned to data points', () => {
+  // what the point card pins for a point: a text and a line that carry its key, grouped together
+  const pin = (list, key) => {
+    const text = { ...newAnnotation(list, 'text', { x1: 10, y1: 10, text: key }), pin: key }
+    const withText = addAnnotation(list, text)
+    const line = { ...newAnnotation(withText, 'line', { x1: 0, y1: 0, x2: 9, y2: 9 }), pin: key }
+    return addAnnotation(withText, line)
+  }
+  const own = newAnnotation(null, 'rect', { x1: 0, y1: 0, x2: 5, y2: 5 }) // drawn by hand: no point
+
+  it('knows which points have a label', () => {
+    const list = pin(pin([own], '+circle:2'), '+circle:5')
+    expect([...pinnedPoints(list)].sort()).toEqual(['+circle:2', '+circle:5'])
+    expect(pinnedPoints(null).size).toBe(0)
+    expect(pinnedPoints([own]).size).toBe(0)
+  })
+
+  it('removing one label takes its text and its line and nothing else', () => {
+    const list = pin(pin([own], '+circle:2'), '+circle:5')
+    const out = unpinPoints(list, ['+circle:2'])
+    expect(out.map((a) => a.pin || 'own')).toEqual(['own', '+circle:5', '+circle:5'])
+    expect([...pinnedPoints(out)]).toEqual(['+circle:5'])
+    // a point without a label changes nothing
+    expect(unpinPoints(list, ['+circle:9'])).toEqual(list)
+  })
+
+  it('removing all the labels undoes exactly what pinning did', () => {
+    const before = { annotations: [own], groups: [['~rect:1', '~rect:2']], locked: ['~rect:1'], labelOffsets: { '~rect:1': { dx: 1, dy: 0, rot: 0 } } }
+    const list = pin(pin(before.annotations, '+circle:2'), '+circle:5')
+    const pinned = {
+      ...before,
+      annotations: list,
+      groups: [...before.groups, ['ann:2', 'ann:3'], ['ann:4', 'ann:5']],
+      labelOffsets: { ...before.labelOffsets, 'ann:2': { dx: 4, dy: 2, rot: 0 } }, // a label moved by hand
+      locked: [...before.locked, 'ann:5'],
+    }
+    const after = forgetAnnotations(pinned, unpinPoints(list, ['+circle:2', '+circle:5']))
+    expect(after).toEqual(before)
+    // with no annotation of the user's, nothing is left
+    const bare = forgetAnnotations({ annotations: pin(null, 'a'), groups: [['ann:1', 'ann:2']] }, unpinPoints(pin(null, 'a'), ['a']))
+    expect(bare).toEqual({ annotations: null, groups: null })
   })
 })
 

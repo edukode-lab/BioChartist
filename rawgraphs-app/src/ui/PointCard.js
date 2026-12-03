@@ -1,5 +1,5 @@
 // The card of the selected data points: the row of one point, or a summary and a list for several, with
-// the actions to copy the rows and to pin them to the figure as labels.
+// the actions to copy the rows, to pin them to the figure as labels and to remove those labels again.
 import React, { useEffect, useState } from 'react'
 import S from './ui.module.scss'
 import { useT } from '../biochartist/i18n'
@@ -16,11 +16,13 @@ const num = (v) => (Math.round(v * 100) / 100).toLocaleString()
  * @param {object} types    column name -> type
  * @param {object} mapping  the chart's variables
  * @param {function} onPin  (items, columns) pins one label per point; absent where it is not possible
+ * @param {Set} pinned     keys of the points that have a pinned label
+ * @param {function} onUnpin  (keys) removes the labels pinned to these points; absent where it is not possible
  * @param {function} onHot  (key | null) while the pointer is over a line of the list
  * @param {function} onGrab  pointer down on the header: the card is dragged by it
  * @param {function} onResetPos  double-click on the header: the card places itself again
  */
-export default function PointCard({ items, rows, types, mapping, onPin, onHot, onClose, onGrab, onResetPos }) {
+export default function PointCard({ items, rows, types, mapping, onPin, pinned, onUnpin, onHot, onClose, onGrab, onResetPos }) {
   const t = useT()
   const [pinning, setPinning] = useState(false)
   const [cols, setCols] = useState([])
@@ -28,6 +30,8 @@ export default function PointCard({ items, rows, types, mapping, onPin, onHot, o
   const columns = Object.keys(types || {})
   const single = items.length === 1
   const indexes = items.map((it) => it.index)
+  const hasPin = (it) => !!(onUnpin && pinned && pinned.has(it.key))
+  const withPin = items.filter(hasPin).map((it) => it.key)
 
   // another selection: back to the card
   useEffect(() => {
@@ -117,6 +121,11 @@ export default function PointCard({ items, rows, types, mapping, onPin, onHot, o
               {t('point.pin')}
             </button>
           )}
+          {hasPin(it) && (
+            <button type="button" className={S.btnSm} onClick={() => onUnpin([it.key])}>
+              {t('point.unpin')}
+            </button>
+          )}
         </div>
       </div>
     )
@@ -177,7 +186,7 @@ export default function PointCard({ items, rows, types, mapping, onPin, onHot, o
             <div
               key={it.key}
               className={S.infoLine}
-              style={{ gridTemplateColumns: `34px repeat(${listColumns.length}, minmax(0, 1fr))` }}
+              style={{ gridTemplateColumns: `34px repeat(${listColumns.length}, minmax(0, 1fr))${withPin.length ? ' 18px' : ''}` }}
               onMouseEnter={() => onHot && onHot(it.key)}
               onMouseLeave={() => onHot && onHot(null)}
             >
@@ -185,6 +194,14 @@ export default function PointCard({ items, rows, types, mapping, onPin, onHot, o
               {listColumns.map((c) => (
                 <span key={c}>{showValue(rows[it.index][c])}</span>
               ))}
+              {withPin.length > 0 &&
+                (hasPin(it) ? (
+                  <button type="button" className={S.infoUnpin} onClick={() => onUnpin([it.key])} aria-label={t('point.unpinOne', { n: it.index + 1 })} title={t('point.unpinOne', { n: it.index + 1 })}>
+                    ×
+                  </button>
+                ) : (
+                  <span />
+                ))}
             </div>
           ))}
         </div>
@@ -198,6 +215,11 @@ export default function PointCard({ items, rows, types, mapping, onPin, onHot, o
         {onPin && (
           <button type="button" className={S.btnSm} onClick={startPin} disabled={tooMuchToPin} title={tooMuchToPin ? t('point.pinLimit') : undefined}>
             {t('point.pinMany')}
+          </button>
+        )}
+        {withPin.length > 0 && (
+          <button type="button" className={S.btnSm} onClick={() => onUnpin(withPin)}>
+            {t('point.unpinMany', { n: withPin.length })}
           </button>
         )}
       </div>

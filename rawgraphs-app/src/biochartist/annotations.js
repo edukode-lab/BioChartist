@@ -34,6 +34,21 @@ export function removeAnnotations(list, keys) {
   return rest.length ? rest : null
 }
 
+/**
+ * The keys of the data points that have a label pinned from the point card. A pinned label (its text and
+ * its line) carries the key of its point in `pin`; labels pinned before that was recorded are not known.
+ */
+export const pinnedPoints = (list) => new Set((list || []).filter((a) => a.pin).map((a) => a.pin))
+
+/** The list without the labels pinned to the points `pointKeys` (their texts and their lines). */
+export function unpinPoints(list, pointKeys) {
+  const keys = new Set(pointKeys)
+  return removeAnnotations(
+    list,
+    (list || []).filter((a) => a.pin && keys.has(a.pin)).map(annotationKey)
+  )
+}
+
 /** The list with the text of one annotation changed (an empty text removes it). */
 export function setAnnotationText(list, key, text) {
   if (!String(text).trim()) return removeAnnotations(list, [key])
