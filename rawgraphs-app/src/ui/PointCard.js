@@ -6,7 +6,6 @@ import { useT } from '../biochartist/i18n'
 import { columnStats, countBy, defaultLabelColumns, groupColumn, labelText, mappedColumns, showValue, typeName } from '../biochartist/pointRows'
 
 const LIST_MAX = 50 // more points than this are not listed one by one
-export const PIN_MAX = 10 // labels that can be pinned at once
 
 const num = (v) => (Math.round(v * 100) / 100).toLocaleString()
 
@@ -57,7 +56,6 @@ export default function PointCard({ items, rows, types, mapping, onPin, pinned, 
     setPinning(true)
   }
   const toggle = (c) => setCols((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]))
-  const tooMuchToPin = items.length > PIN_MAX
 
   // ---- pinning: which columns the label holds
   if (pinning) {
@@ -213,7 +211,7 @@ export default function PointCard({ items, rows, types, mapping, onPin, pinned, 
           {copied ? t('point.copied') : t('point.copy')}
         </button>
         {onPin && (
-          <button type="button" className={S.btnSm} onClick={startPin} disabled={tooMuchToPin} title={tooMuchToPin ? t('point.pinLimit') : undefined}>
+          <button type="button" className={S.btnSm} onClick={startPin}>
             {t('point.pinMany')}
           </button>
         )}

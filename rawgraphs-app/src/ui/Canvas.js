@@ -9,7 +9,7 @@ import { ALIGN_MODES, alignKeys, allKeys, freeKeys, hiddenKeys, hideKeys, keepLo
 import { findAxes } from '../biochartist/axesStyle'
 import { candidateRows, labelText, rowsOfPoints } from '../biochartist/pointRows'
 import { usePointCardEnabled } from '../biochartist/pointCardFlag'
-import PointCard, { PIN_MAX } from './PointCard'
+import PointCard from './PointCard'
 import { addAnnotation, ANN_TOOLS, annotationHandles, annotationKey, annotationSegments, constrainDrag, isAnnotationKey, nearestAnnotation, newAnnotation, pinnedPoints, refreshAnnotationNode, removeAnnotations, resizeAnnotation, resizeText, setAnnotationText, unpinPoints } from '../biochartist/annotations'
 import { colorMatrixValues, CVD_MATRICES, pickCategory } from '../biochartist/figurePick'
 
@@ -411,7 +411,7 @@ export function Canvas({ chart, data, mapping, visualOptions, style, onRendered,
     const byKey = new Map(Array.from(itemKeys(svg), ([n, k]) => [k, n]))
     let list = (style && style.annotations) || []
     const joined = []
-    items.slice(0, PIN_MAX).forEach((it) => {
+    items.forEach((it) => {
       const node = byKey.get(it.key)
       if (!node) return
       const b = node.getBoundingClientRect()
